@@ -257,4 +257,140 @@ describe('AttendanceView Roll Call & Session workflow', () => {
     });
     expect(screen.queryByText('បានរក្សាទុក (ពីទិន្នន័យចាស់)')).toBeNull();
   });
+
+  it('filters roll-call students by Khmer/English name or studentId and saves all absences even while filtered', async () => {
+    const classId = await db.classes.add({
+      name: '៧ក',
+      gradeLevel: 7,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+
+    const s1 = await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'KD-01',
+      nameKm: 'កែវ ម៉ាលី',
+      nameEn: 'Keo Maly',
+      gender: 'ស្រី',
+      dateOfBirth: '01/01/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const s2 = await db.students.add({
+      classId,
+      order: 2,
+      studentId: 'KD-02',
+      nameKm: 'ចាន់ ដារ៉ា',
+      nameEn: 'Chan Dara',
+      gender: 'ប្រុស',
+      dateOfBirth: '02/01/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+
+    const testDate = findRecentWeekdayDateKey(new Date());
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: testDate.slice(0, 7),
+      useKhmerNumerals: false,
+      pendingRollCallDate: testDate,
+    });
+
+    const { container } = render(<AttendanceView profile={TEST_PROFILE} />);
+
+    const searchInput = await waitFor(() => {
+      const input = screen.getByLabelText('ស្វែងរកឈ្មោះសិស្ស') as HTMLInputElement;
+      expect(screen.getByText('កែវ ម៉ាលី')).toBeTruthy();
+      expect(screen.getByText('ចាន់ ដារ៉ា')).toBeTruthy();
+      return input;
+    });
+
+    // Mark s1 absent before filtering
+    fireEvent.click(container.querySelector<HTMLButtonElement>(`[data-rollcall-btn="${s1}-ច្ប"]`)!);
+
+    // Filter by s2's Khmer name -> only s2 shown, preserving original index 2
+    fireEvent.change(searchInput, { target: { value: 'ដារ៉ា' } });
+    expect(screen.queryByText('កែវ ម៉ាលី')).toBeNull();
+    expect(screen.getByText('ចាន់ ដារ៉ា')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.getByText('រកឃើញ 1 / 2 នាក់')).toBeTruthy();
+
+    // Mark s2 absent while filtered and save WHILE STILL FILTERED
+    fireEvent.click(container.querySelector<HTMLButtonElement>(`[data-rollcall-btn="${s2}-អច្ប"]`)!);
+    fireEvent.click(screen.getByText('រក្សាទុក'));
+
+    await waitFor(async () => {
+      const rows = await db.attendance.toArray();
+      expect(rows).toHaveLength(2);
+      expect(rows.find((r) => r.studentRef === s1)?.status).toBe('ច្ប');
+      expect(rows.find((r) => r.studentRef === s2)?.status).toBe('អច្ប');
+    });
+
+    // Search by English name and studentId (including Khmer digits)
+    fireEvent.change(searchInput, { target: { value: 'maly' } });
+    expect(screen.getByText('កែវ ម៉ាលី')).toBeTruthy();
+    expect(screen.queryByText('ចាន់ ដារ៉ា')).toBeNull();
+
+    fireEvent.change(searchInput, { target: { value: '០២' } });
+    expect(screen.getByText('ចាន់ ដារ៉ា')).toBeTruthy();
+    expect(screen.queryByText('កែវ ម៉ាលី')).toBeNull();
+
+    // No match state + reset button restores full list
+    fireEvent.change(searchInput, { target: { value: 'មិនមានឈ្មោះនេះ' } });
+    expect(screen.getByText('រកមិនឃើញសិស្សឈ្មោះ «មិនមានឈ្មោះនេះ» ទេ')).toBeTruthy();
+    fireEvent.click(screen.getByText('បង្ហាញសិស្សទាំងអស់'));
+    expect(searchInput.value).toBe('');
+    expect(screen.getByText('កែវ ម៉ាលី')).toBeTruthy();
+    expect(screen.getByText('ចាន់ ដារ៉ា')).toBeTruthy();
+  });
+
+  it('displays Khmer month name in the roll-call date picker label (e.g. 2 តុលា 2026) and respects Khmer numerals', async () => {
+    const classId = await db.classes.add({
+      name: '៩A',
+      gradeLevel: 9,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: '2026-10',
+      useKhmerNumerals: false,
+      pendingRollCallDate: '2026-10-02',
+    });
+
+    render(<AttendanceView profile={TEST_PROFILE} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('rollcall-date-label').textContent).toBe('2 តុលា 2026');
+    });
+
+    // Changing the underlying native date input updates the Khmer month label
+    const dateInput = screen.getByLabelText('ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: '2026-11-02' } });
+    await waitFor(() => {
+      expect(screen.getByTestId('rollcall-date-label').textContent).toBe('2 វិច្ឆិកា 2026');
+    });
+
+    // Respects Khmer numerals setting
+    cleanup();
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: '2026-10',
+      useKhmerNumerals: true,
+      pendingRollCallDate: '2026-10-02',
+    });
+
+    render(<AttendanceView profile={TEST_PROFILE} />);
+    await waitFor(() => {
+      expect(screen.getByTestId('rollcall-date-label').textContent).toBe('២ តុលា ២០២៦');
+    });
+  });
 });

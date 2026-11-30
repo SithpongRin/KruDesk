@@ -1,6 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Calendar,
   CalendarCheck,
   CheckCircle2,
   ChevronLeft,
@@ -8,9 +9,11 @@ import {
   Download,
   GraduationCap,
   Save,
+  Search,
   Settings as SettingsIcon,
   Table2,
   Trash2,
+  X,
 } from 'lucide-react';
 import { db } from '../../db/database';
 import { deleteAttendanceSession, saveAttendanceSession } from '../../db/attendanceRepo';
@@ -35,6 +38,7 @@ import {
   formatDateKhmer,
   formatDateTimeKm,
   formatKhmerMonthYear,
+  getKhmerMonthName,
   parseYearMonth,
   toLocalDateKey,
 } from '../../lib/khmerDate';
@@ -65,6 +69,15 @@ const EMPTY_STUDENT_MAP = new Map<string, AbsenceCode>();
 function shiftLocalDateKey(dateKey: string, deltaDays: number): string {
   const [y, m, d] = dateKey.split('-').map(Number);
   return toLocalDateKey(new Date(y, m - 1, d + deltaDays));
+}
+
+function formatRollCallDateButton(dateKey: string, useKhmerDigits: boolean): string {
+  const [yStr, mStr, dStr] = dateKey.split('-');
+  const year = Number(yStr) || new Date().getFullYear();
+  const month = Math.min(12, Math.max(1, Number(mStr) || 1));
+  const day = Number(dStr) || 1;
+  const raw = `${day} ${getKhmerMonthName(month)} ${year}`;
+  return useKhmerDigits ? toKhmerNumerals(raw) : raw;
 }
 
 function mapsEqual(a: Map<number, AbsenceCode>, b: Map<number, AbsenceCode>): boolean {
@@ -292,7 +305,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
   const todayKey = toLocalDateKey(new Date());
   const [tab, setTab] = useState<ViewTab>('rollcall');
   const [rollCallDate, setRollCallDate] = useState<string>(todayKey);
+  const [rollCallSearch, setRollCallSearch] = useState('');
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const dateInputRef = useRef<HTMLInputElement>(null);
 
   // Consume navigation request from Dashboard ("ហៅឈ្មោះថ្ងៃនេះ")
   useEffect(() => {
@@ -326,6 +341,24 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
     () => getActiveStudentsOrdered(classStudentsRaw || [], rollCallMonth),
     [classStudentsRaw, rollCallMonth]
   );
+
+  useEffect(() => {
+    setRollCallSearch('');
+  }, [currentClass?.id]);
+
+  const filteredRollCallStudents = useMemo(() => {
+    const q = rollCallSearch.trim().toLowerCase();
+    const indexed = rollCallStudents.map((student, index) => ({ student, index }));
+    if (!q) return indexed;
+    const qArabic = toArabicNumerals(q);
+    return indexed.filter(
+      ({ student }) =>
+        student.nameKm.toLowerCase().includes(q) ||
+        (student.nameEn && student.nameEn.toLowerCase().includes(q)) ||
+        student.studentId.toLowerCase().includes(q) ||
+        toArabicNumerals(student.studentId).toLowerCase().includes(qArabic)
+    );
+  }, [rollCallStudents, rollCallSearch]);
 
   const activeStudents = useMemo(
     () => getActiveStudentsOrdered(classStudentsRaw || [], selectedMonth),
@@ -821,14 +854,32 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <input
-                  type="date"
-                  aria-label="ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ"
-                  max={todayKey}
-                  value={rollCallDate}
-                  onChange={(e) => handleRequestDateChange(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                />
+                <div className="relative inline-flex items-center group rounded-xl focus-within:ring-2 focus-within:ring-[#0071e3]">
+                  <div
+                    data-testid="rollcall-date-label"
+                    aria-hidden="true"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.08] group-hover:bg-black/[0.08] dark:group-hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] transition-colors pointer-events-none select-none whitespace-nowrap"
+                  >
+                    <span>{formatRollCallDateButton(rollCallDate, useKhmerNumerals)}</span>
+                    <Calendar size={14} className="text-[#86868b] shrink-0" />
+                  </div>
+                  <input
+                    ref={dateInputRef}
+                    type="date"
+                    aria-label="ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ"
+                    max={todayKey}
+                    value={rollCallDate}
+                    onChange={(e) => handleRequestDateChange(e.target.value)}
+                    onClick={() => {
+                      try {
+                        dateInputRef.current?.showPicker?.();
+                      } catch {
+                        // Native click handles opening the date picker when showPicker is unsupported
+                      }
+                    }}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
                 <button
                   type="button"
                   disabled={rollCallDate >= todayKey}
@@ -907,18 +958,65 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
             />
           ) : (
             <div className="space-y-4">
-              <div className="space-y-2">
-                {rollCallStudents.map((s, idx) => (
-                  <RollCallStudentRow
-                    key={s.id!}
-                    student={s}
-                    index={idx}
-                    currentStatus={draftMap.get(s.id!) ?? null}
-                    useKhmerNumerals={useKhmerNumerals}
-                    onSelectStatus={setDraftStatus}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search
+                    size={15}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b] pointer-events-none"
                   />
-                ))}
+                  <input
+                    type="text"
+                    value={rollCallSearch}
+                    onChange={(e) => setRollCallSearch(e.target.value)}
+                    aria-label="ស្វែងរកឈ្មោះសិស្ស"
+                    placeholder="ស្វែងរកឈ្មោះសិស្ស ឬអត្តលេខ..."
+                    className="w-full pl-9 pr-9 py-2.5 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.06] dark:border-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+                  />
+                  {rollCallSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setRollCallSearch('')}
+                      aria-label="សម្អាតការស្វែងរក"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+                {rollCallSearch.trim() && (
+                  <span className="text-[11px] text-[#86868b] dark:text-[#98989d] shrink-0">
+                    រកឃើញ {fmtNum(filteredRollCallStudents.length)} / {fmtNum(rollCallStudents.length)} នាក់
+                  </span>
+                )}
               </div>
+
+              {filteredRollCallStudents.length === 0 ? (
+                <div className="py-8 text-center space-y-2.5 rounded-2xl bg-[#f5f5f7]/60 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06]">
+                  <p className="text-xs text-[#6e6e73] dark:text-[#98989d]">
+                    រកមិនឃើញសិស្សឈ្មោះ «{rollCallSearch.trim()}» ទេ
+                  </p>
+                  <AppleButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setRollCallSearch('')}
+                  >
+                    បង្ហាញសិស្សទាំងអស់
+                  </AppleButton>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredRollCallStudents.map(({ student: s, index: idx }) => (
+                    <RollCallStudentRow
+                      key={s.id!}
+                      student={s}
+                      index={idx}
+                      currentStatus={draftMap.get(s.id!) ?? null}
+                      useKhmerNumerals={useKhmerNumerals}
+                      onSelectStatus={setDraftStatus}
+                    />
+                  ))}
+                </div>
+              )}
 
               {/* Sticky bottom Save action */}
               <div className="sticky bottom-3 z-20 pt-2">
