@@ -72,7 +72,7 @@ const SealSlot: React.FC<{ slot: (typeof SLOTS)[number] }> = ({ slot }) => {
       // Real size (mm) scaled to the dialog: the same block and spacing as on the documents.
       <div
         style={{ zoom: Math.max(0.3, Math.min(0.6, widthPx / ((180 * 96) / 25.4))) }}
-        className="w-[180mm] pt-[14mm] pb-[10mm] text-black"
+        className="w-[180mm] pt-[14mm] pb-[10mm] text-black font-battambang"
       >
         <DocumentSignature
           profile={profile}

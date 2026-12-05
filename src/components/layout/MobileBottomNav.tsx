@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../features/auth/useAuthStore';
@@ -10,14 +10,43 @@ export const MobileBottomNav: React.FC = () => {
   const { activeView, setActiveView, useKhmerNumerals } = useAppStore();
   const { isAdmin, pendingUsersCount } = useAuthStore();
   const isPhone = useIsPhone();
+  const navRef = useRef<HTMLElement>(null);
 
   const phoneItems = getPhoneNavItems(isAdmin);
   const effectiveView =
     isPhone && !isPhoneAllowedView(activeView, isAdmin) ? 'attendance' : activeView;
 
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || typeof document === 'undefined') return;
+
+    const updateNavHeightVar = () => {
+      const h = el.offsetHeight;
+      if (h > 0) {
+        document.documentElement.style.setProperty('--mobile-nav-height', `${h}px`);
+      }
+    };
+
+    updateNavHeightVar();
+
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(updateNavHeightVar);
+      ro.observe(el);
+      return () => {
+        ro.disconnect();
+        document.documentElement.style.removeProperty('--mobile-nav-height');
+      };
+    }
+
+    return () => {
+      document.documentElement.style.removeProperty('--mobile-nav-height');
+    };
+  }, [phoneItems.length]);
+
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 dark:bg-[#1c1c1e]/95 backdrop-blur-2xl border-t border-black/[0.08] dark:border-white/[0.08] px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0.5rem))] flex items-center justify-around select-none shadow-[0_-4px_20px_rgba(0,0,0,0.04)] print:hidden"
+      ref={navRef}
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 dark:bg-[#1c1c1e]/95 backdrop-blur-2xl border-t border-black/[0.08] dark:border-white/[0.08] px-1.5 pt-2 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around select-none shadow-[0_-4px_20px_rgba(0,0,0,0.04)] print:hidden"
       aria-label="Mobile Navigation"
     >
       {phoneItems.map((tab) => {
@@ -50,7 +79,7 @@ export const MobileBottomNav: React.FC = () => {
             </div>
             <span
               className={clsx(
-                'text-[10px] font-battambang mt-1 leading-tight truncate max-w-full px-0.5',
+                'text-[10px] font-kantumruy mt-1 leading-[1.6] whitespace-nowrap px-0.5',
                 isActive ? 'font-bold text-[#0071e3]' : 'font-medium'
               )}
             >

@@ -336,7 +336,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul tracking-wide">
+        <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
           ការកំណត់
         </h1>
         <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">

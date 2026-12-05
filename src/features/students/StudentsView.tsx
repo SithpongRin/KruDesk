@@ -342,7 +342,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
         <>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul tracking-wide">
+              <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
                 ថ្នាក់រៀន និងសិស្ស
               </h1>
               <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
@@ -487,7 +487,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
                   className="w-3 h-3 rounded-full shrink-0"
                   style={{ backgroundColor: currentClass.color || '#0071e3' }}
                 />
-                <h1 className="text-lg font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul truncate">
+                <h1 className="text-lg font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy truncate">
                   ថ្នាក់ទី {currentClass.name}
                 </h1>
               </div>

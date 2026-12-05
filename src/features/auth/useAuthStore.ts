@@ -20,6 +20,7 @@ import {
 } from './authCache';
 import {
   checkUserApprovalAndAdmin,
+  isMobileOrTouchDevice,
   signInWithEmulatorGoogle,
   signInWithGoogle,
   signOutFirebase,
@@ -28,6 +29,12 @@ import {
   type AuthUserProfile,
   type ManagedUserRecord,
 } from './authService';
+
+function formatPopupCancelledMessage(): string {
+  return isMobileOrTouchDevice()
+    ? 'ការចូលប្រើត្រូវបានបោះបង់។ សូមព្យាយាមម្ដងទៀត ឬបើក krudesk.vercel.app ក្នុង Chrome'
+    : 'ការចូលប្រើត្រូវបានបោះបង់។';
+}
 
 interface AuthState {
   authReady: boolean;
@@ -244,7 +251,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           if (cancelled) return;
           const code = (err as { code?: string })?.code || '';
           if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-            set({ authError: 'ការចូលប្រើត្រូវបានបោះបង់។' });
+            set({ authError: formatPopupCancelledMessage() });
           } else if (err instanceof Error && err.message) {
             set({ authError: err.message });
           }
@@ -430,7 +437,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        set({ authError: 'ការចូលប្រើត្រូវបានបោះបង់។' });
+        set({ authError: formatPopupCancelledMessage() });
       } else {
         set({
           authError:

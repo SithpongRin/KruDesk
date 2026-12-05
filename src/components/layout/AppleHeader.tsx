@@ -1,13 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Calendar, BookOpen, LogOut } from 'lucide-react';
+import { Calendar, BookOpen, LogOut, ChevronDown } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
 import { useAuthStore } from '../../features/auth/useAuthStore';
 import { KHMER_MONTHS, parseYearMonth } from '../../lib/khmerDate';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { useIsPhone } from '../../utils/useIsPhone';
-import { isPhoneAllowedView } from './AppleSidebar';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { SyncStatusBadge } from './SyncStatusBadge';
 
 const VIEW_TITLES: Record<ActiveView, string> = {
@@ -24,13 +24,6 @@ const VIEW_TITLES: Record<ActiveView, string> = {
   settings: 'ការកំណត់',
 };
 
-const PHONE_VIEW_TITLES: Partial<Record<ActiveView, string>> = {
-  attendance: 'វត្តមាន',
-  students: 'សិស្ស',
-  settings: 'កំណត់',
-  adminUsers: 'អ្នកប្រើ',
-};
-
 export const AppleHeader: React.FC = () => {
   const {
     activeView,
@@ -40,13 +33,9 @@ export const AppleHeader: React.FC = () => {
     setSelectedMonth,
     useKhmerNumerals,
   } = useAppStore();
-  const { user, isAdmin, signOut } = useAuthStore();
+  const { user, signOut } = useAuthStore();
   const isPhone = useIsPhone();
-  const effectiveView =
-    isPhone && !isPhoneAllowedView(activeView, isAdmin) ? 'attendance' : activeView;
-  const headerTitle = isPhone
-    ? PHONE_VIEW_TITLES[effectiveView] ?? VIEW_TITLES[effectiveView]
-    : VIEW_TITLES[effectiveView];
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
   const classes = useLiveQuery(async () => {
     const list = await db.classes.toArray();
@@ -84,11 +73,14 @@ export const AppleHeader: React.FC = () => {
     useKhmerNumerals ? toKhmerNumerals(val) : toArabicNumerals(String(val));
 
   return (
+    <>
     <header className="h-14 sm:h-16 px-3 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#1c1c1e]/80 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-10 shrink-0 print:hidden">
       <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-        <h2 className="text-sm sm:text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight font-battambang truncate">
-          {headerTitle}
-        </h2>
+        {!isPhone && (
+          <h2 className="text-sm sm:text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight font-kantumruy truncate">
+            {VIEW_TITLES[activeView]}
+          </h2>
+        )}
 
         <SyncStatusBadge />
       </div>
@@ -121,37 +113,86 @@ export const AppleHeader: React.FC = () => {
         </div>
 
         {/* Month & Year Picker */}
-        <div className="flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.08] shrink-0">
+        <div className="flex items-center gap-1 px-2.5 py-1 sm:py-1.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.08] shrink-0">
           <Calendar size={14} className="text-[#0071e3] shrink-0 hidden sm:block" />
-          <select
-            aria-label="ជ្រើសខែ"
-            value={month}
-            onChange={(e) => handleMonthChange(Number(e.target.value))}
-            className="bg-transparent text-[11px] sm:text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none cursor-pointer"
-          >
-            {KHMER_MONTHS.map((mName, idx) => (
-              <option key={mName} value={idx + 1} className="dark:bg-[#1c1c1e]">
-                {mName}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="ជ្រើសឆ្នាំ"
-            value={year}
-            onChange={(e) => handleYearChange(Number(e.target.value))}
-            className="bg-transparent text-[11px] sm:text-xs font-medium text-[#6e6e73] dark:text-[#98989d] focus:outline-none cursor-pointer"
-          >
-            {yearOptions.map((y) => (
-              <option key={y} value={y} className="dark:bg-[#1c1c1e]">
-                {formatNum(y)}
-              </option>
-            ))}
-          </select>
+          {isPhone ? (
+            <>
+              <div className="relative inline-flex items-center">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] pointer-events-none select-none whitespace-nowrap"
+                >
+                  <span>{KHMER_MONTHS[month - 1]}</span>
+                  <ChevronDown size={11} className="text-[#86868b] shrink-0" />
+                </span>
+                <select
+                  aria-label="ជ្រើសខែ"
+                  value={month}
+                  onChange={(e) => handleMonthChange(Number(e.target.value))}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-xs"
+                >
+                  {KHMER_MONTHS.map((mName, idx) => (
+                    <option key={mName} value={idx + 1} className="dark:bg-[#1c1c1e]">
+                      {mName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="relative inline-flex items-center pl-1">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] pointer-events-none select-none whitespace-nowrap"
+                >
+                  <span>{formatNum(year)}</span>
+                  <ChevronDown size={11} className="text-[#86868b] shrink-0" />
+                </span>
+                <select
+                  aria-label="ជ្រើសឆ្នាំ"
+                  value={year}
+                  onChange={(e) => handleYearChange(Number(e.target.value))}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-xs"
+                >
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y} className="dark:bg-[#1c1c1e]">
+                      {formatNum(y)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          ) : (
+            <>
+              <select
+                aria-label="ជ្រើសខែ"
+                value={month}
+                onChange={(e) => handleMonthChange(Number(e.target.value))}
+                className="bg-transparent text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none cursor-pointer"
+              >
+                {KHMER_MONTHS.map((mName, idx) => (
+                  <option key={mName} value={idx + 1} className="dark:bg-[#1c1c1e]">
+                    {mName}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="ជ្រើសឆ្នាំ"
+                value={year}
+                onChange={(e) => handleYearChange(Number(e.target.value))}
+                className="bg-transparent text-xs font-medium text-[#6e6e73] dark:text-[#98989d] focus:outline-none cursor-pointer"
+              >
+                {yearOptions.map((y) => (
+                  <option key={y} value={y} className="dark:bg-[#1c1c1e]">
+                    {formatNum(y)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
 
         {/* Signed-in account pill & Sign out (§4.6) */}
         {user && (
-          <div className="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 border-l border-black/[0.06] dark:border-white/[0.08] shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 ml-1 sm:ml-0 pl-2 border-l border-black/[0.06] dark:border-white/[0.08] shrink-0">
             {user.photoURL ? (
               <img
                 src={user.photoURL}
@@ -172,7 +213,7 @@ export const AppleHeader: React.FC = () => {
             </span>
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => setIsLogoutConfirmOpen(true)}
               title="ចាកចេញ"
               aria-label="ចាកចេញ"
               className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-red-50 dark:hover:bg-red-500/15 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#ff3b30] dark:hover:text-red-300 border border-black/[0.05] dark:border-white/[0.08] transition-colors shrink-0"
@@ -184,5 +225,19 @@ export const AppleHeader: React.FC = () => {
         )}
       </div>
     </header>
+    <ConfirmDialog
+      isOpen={isLogoutConfirmOpen}
+      onClose={() => setIsLogoutConfirmOpen(false)}
+      onConfirm={() => {
+        setIsLogoutConfirmOpen(false);
+        void signOut();
+      }}
+      title="ចាកចេញពីគណនី?"
+      message="តើអ្នកពិតជាចង់ចាកចេញពីគណនីមែនទេ?"
+      confirmLabel="ចាកចេញ"
+      cancelLabel="បោះបង់"
+      variant="danger"
+    />
+    </>
   );
 };

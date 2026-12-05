@@ -446,8 +446,9 @@ describe('AttendanceView Roll Call & Session workflow', () => {
       return r!;
     });
 
-    // Single-line row with all 4 roll-call buttons
+    // Single-line row with 2-line clampable student name and all 4 roll-call buttons
     expect(row.className).toContain('flex-nowrap');
+    expect(screen.getByText('កែវ ម៉ាលី').className).toContain('line-clamp-2');
     expect(container.querySelector(`[data-rollcall-btn="${s1}-present"]`)).toBeTruthy();
     expect(container.querySelector(`[data-rollcall-btn="${s1}-ច្ប"]`)).toBeTruthy();
     expect(container.querySelector(`[data-rollcall-btn="${s1}-អច្ប"]`)).toBeTruthy();
@@ -463,10 +464,14 @@ describe('AttendanceView Roll Call & Session workflow', () => {
     expect(screen.getByTestId('rollcall-date-label')).toBeTruthy();
     expect(screen.getByLabelText('ស្វែងរកឈ្មោះសិស្ស')).toBeTruthy();
 
-    // Sticky save bar fixed above mobile bottom nav and saves cleanly
+    // Sticky save bar fixed above mobile bottom nav with 2-line tidy summary and saves cleanly
     const stickyBar = screen.getByTestId('rollcall-sticky-save-bar');
     expect(stickyBar.className).toContain('fixed');
+    expect(stickyBar.className).toContain('--mobile-nav-height');
+    expect(screen.getByText('សិស្ស 1 នាក់')).toBeTruthy();
     fireEvent.click(container.querySelector<HTMLButtonElement>(`[data-rollcall-btn="${s1}-ច្ប"]`)!);
+    expect(screen.getByText('មក 0')).toBeTruthy();
+    expect(screen.getByText('អវត្តមាន 1')).toBeTruthy();
     fireEvent.click(screen.getByText('រក្សាទុក'));
 
     await waitFor(async () => {

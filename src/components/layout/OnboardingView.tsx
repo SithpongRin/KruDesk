@@ -114,7 +114,7 @@ export const OnboardingView: React.FC = () => {
       <div className="w-full max-w-lg bg-white dark:bg-[#1c1c1e] rounded-3xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_20px_60px_rgba(0,0,0,0.08)] p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-2.5">
           <KruDeskWordmark className="text-4xl" />
-          <h1 className="font-moul text-lg text-[#1d1d1f] dark:text-[#f5f5f7]">
+          <h1 className="font-kantumruy font-bold text-lg text-[#1d1d1f] dark:text-[#f5f5f7]">
             ជំនួយការគ្រូបន្ទុកថ្នាក់
           </h1>
           <p className="text-xs text-[#86868b] dark:text-[#98989d] leading-relaxed">

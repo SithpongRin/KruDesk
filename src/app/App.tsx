@@ -228,7 +228,7 @@ export const App: React.FC = () => {
         <h2>
           <KruDeskWordmark className="text-4xl" />
         </h2>
-        <p className="text-xs text-[#6e6e73] dark:text-[#98989d] mt-2 font-battambang">
+        <p className="text-xs text-[#6e6e73] dark:text-[#98989d] mt-2 font-kantumruy">
           {firstSignInSlow ? 'អ៊ីនធឺណិតយឺត…' : progressLabel}
         </p>
         <div className="w-56 h-1.5 mt-4 rounded-full bg-black/[0.08] dark:bg-white/[0.1] overflow-hidden">
@@ -332,7 +332,7 @@ const AppInner: React.FC<{
         <h2 className="animate-pulse">
           <KruDeskWordmark className="text-4xl" />
         </h2>
-        <p className="text-xs text-[#86868b] mt-1 font-battambang">
+        <p className="text-xs text-[#86868b] mt-1 font-kantumruy">
           កំពុងរៀបចំប្រព័ន្ធ និងទិន្នន័យក្នុងម៉ាស៊ីន (IndexedDB)...
         </p>
       </div>

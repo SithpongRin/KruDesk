@@ -8,7 +8,13 @@ import {
   readCachedAuthStatus,
   writeCachedAuthStatus,
 } from '../authCache';
-import { isIosStandalonePwa, sanitizeDisplayName, sanitizePhotoURL } from '../authService';
+import {
+  isMobileOrTouchDevice,
+  isStandalonePwa,
+  sanitizeDisplayName,
+  sanitizePhotoURL,
+  signInWithGoogle,
+} from '../authService';
 import { LoginScreen } from '../LoginScreen';
 import { AuthStatusScreen } from '../AuthStatusScreen';
 import { AdminUsersView } from '../AdminUsersView';
@@ -22,6 +28,33 @@ import {
 } from '../useAuthStore';
 import { useTemplateStore } from '../../../store/useTemplateStore';
 import { AppleSidebar } from '../../../components/layout/AppleSidebar';
+
+const { mockSignInWithPopup, mockSignInWithRedirect, MockGoogleAuthProvider } = vi.hoisted(() => {
+  const popupMock = vi.fn();
+  const redirectMock = vi.fn();
+  class ProviderMock {
+    setCustomParameters = vi.fn();
+  }
+  return {
+    mockSignInWithPopup: popupMock,
+    mockSignInWithRedirect: redirectMock,
+    MockGoogleAuthProvider: ProviderMock,
+  };
+});
+
+vi.mock('../../../services/firebase/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/firebase/client')>();
+  return {
+    ...actual,
+    getFirebaseServices: vi.fn().mockResolvedValue({ auth: { currentUser: null } }),
+  };
+});
+
+vi.mock('firebase/auth', () => ({
+  GoogleAuthProvider: MockGoogleAuthProvider,
+  signInWithPopup: mockSignInWithPopup,
+  signInWithRedirect: mockSignInWithRedirect,
+}));
 
 describe('Auth & Admin UI and offline cache (§4)', () => {
   beforeEach(() => {
@@ -41,6 +74,8 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
     setPageReloadHandlerForTest(null);
     deactivateUserDatabase();
     cleanup();
@@ -80,52 +115,91 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
     expect(sanitizePhotoURL('https://example.com/' + 'a'.repeat(2100))).toBeNull();
   });
 
-  it('detects iOS standalone PWA for signInWithRedirect fallback', () => {
+  it('detects standalone PWA (Android and iOS) vs normal browser tabs', () => {
     // iPhone in standalone PWA mode (navigator.standalone = true)
     expect(
-      isIosStandalonePwa(
-        {
-          userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
-          standalone: true,
-        },
+      isStandalonePwa({ standalone: true }, false)
+    ).toBe(true);
+
+    // Android installed PWA (display-mode: standalone)
+    expect(
+      isStandalonePwa({ standalone: false }, true)
+    ).toBe(true);
+
+    // Normal mobile/desktop browser tab (not standalone)
+    expect(
+      isStandalonePwa({ standalone: false }, false)
+    ).toBe(false);
+    expect(isStandalonePwa(undefined, false)).toBe(false);
+
+    // Mobile vs desktop touch detection for popup-closed error hint
+    expect(
+      isMobileOrTouchDevice(
+        { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36', maxTouchPoints: 5 },
         false
       )
     ).toBe(true);
-
-    // iPadOS (MacIntel + maxTouchPoints > 1) in display-mode: standalone
     expect(
-      isIosStandalonePwa(
-        {
-          userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
-          platform: 'MacIntel',
-          maxTouchPoints: 5,
-        },
-        true
-      )
-    ).toBe(true);
-
-    // Regular iPhone Safari tab (not standalone) -> uses popup
-    expect(
-      isIosStandalonePwa(
-        {
-          userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
-          standalone: false,
-        },
+      isMobileOrTouchDevice(
+        { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 0 },
         false
       )
     ).toBe(false);
+  });
 
-    // Desktop Chrome PWA -> uses popup
-    expect(
-      isIosStandalonePwa(
-        {
-          userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          platform: 'Win32',
-          maxTouchPoints: 0,
-        },
-        true
-      )
-    ).toBe(false);
+  it('signInWithGoogle uses signInWithRedirect in Android/iOS standalone PWA and signInWithPopup in normal browser tab', async () => {
+    mockSignInWithRedirect.mockResolvedValueOnce(undefined);
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: query === '(display-mode: standalone)' }))
+    );
+    await signInWithGoogle();
+    expect(mockSignInWithRedirect).toHaveBeenCalledTimes(1);
+    expect(mockSignInWithPopup).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+
+    // iOS navigator.standalone === true
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+    vi.stubGlobal('navigator', { standalone: true, userAgent: 'iPhone', maxTouchPoints: 5 });
+    mockSignInWithRedirect.mockResolvedValueOnce(undefined);
+    await signInWithGoogle();
+    expect(mockSignInWithRedirect).toHaveBeenCalledTimes(1);
+    expect(mockSignInWithPopup).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+
+    // Normal browser tab
+    vi.stubGlobal('navigator', { standalone: false, userAgent: 'Chrome', maxTouchPoints: 0 });
+    mockSignInWithPopup.mockResolvedValueOnce(undefined);
+    await signInWithGoogle();
+    expect(mockSignInWithPopup).toHaveBeenCalledTimes(1);
+    expect(mockSignInWithRedirect).not.toHaveBeenCalled();
+  });
+
+  it('shows mobile Chrome hint when popup is closed on mobile/touch device, and concise error on desktop', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+    vi.stubGlobal('navigator', {
+      standalone: false,
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile',
+      maxTouchPoints: 5,
+    });
+    mockSignInWithPopup.mockRejectedValueOnce({ code: 'auth/popup-closed-by-user' });
+
+    await useAuthStore.getState().signIn();
+    expect(useAuthStore.getState().authError).toBe(
+      'ការចូលប្រើត្រូវបានបោះបង់។ សូមព្យាយាមម្ដងទៀត ឬបើក krudesk.vercel.app ក្នុង Chrome'
+    );
+
+    vi.stubGlobal('navigator', {
+      standalone: false,
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      maxTouchPoints: 0,
+    });
+    mockSignInWithPopup.mockRejectedValueOnce({ code: 'auth/popup-closed-by-user' });
+
+    await useAuthStore.getState().signIn();
+    expect(useAuthStore.getState().authError).toBe('ការចូលប្រើត្រូវបានបោះបង់។');
   });
 
   it('renders LoginScreen with Google sign-in button and admin approval notice', () => {

@@ -261,7 +261,7 @@ const RollCallStudentRow = memo<RollCallStudentRowProps>(
             {numLabel}
           </span>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <div className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-2 sm:truncate leading-[1.45] break-words">
               {student.nameKm}
             </div>
             <div className="hidden sm:block text-[11px] text-[#86868b] font-mono">
@@ -279,7 +279,7 @@ const RollCallStudentRow = memo<RollCallStudentRowProps>(
                 type="button"
                 data-rollcall-btn={`${sid}-${btn.code ?? 'present'}`}
                 onClick={() => onSelectStatus(sid, btn.code)}
-                className={`min-h-[40px] sm:min-h-[44px] min-w-[42px] sm:min-w-[56px] px-1.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all active:scale-95 ${
+                className={`min-h-[40px] sm:min-h-[44px] min-w-[44px] sm:min-w-[56px] px-1.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all active:scale-95 ${
                   active
                     ? btn.activeCls
                     : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#e5e5ea] border border-black/[0.06] dark:border-white/[0.1]'
@@ -935,7 +935,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
         data-testid="rollcall-sticky-save-bar"
         className={
           isPhone
-            ? 'fixed inset-x-2.5 bottom-[calc(3.75rem+env(safe-area-inset-bottom,0px))] z-20'
+            ? 'fixed inset-x-2.5 bottom-[calc(var(--mobile-nav-height,calc(4.25rem+env(safe-area-inset-bottom,0px)))+0.375rem)] z-20'
             : 'sticky bottom-3 z-20 pt-2'
         }
       >
@@ -946,11 +946,28 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
               : 'p-3 rounded-2xl bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.12] shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3'
           }
         >
-          <div className="text-[11px] sm:text-xs text-[#6e6e73] dark:text-[#d1d1d6] font-medium min-w-0 leading-tight">
-            សិស្សសកម្ម {fmtNum(rollCallStudents.length)} នាក់ ·{' '}
-            <span className="text-[#34c759] font-semibold">មក {fmtNum(draftPresentCount)}</span> ·{' '}
-            <span className="text-[#ff3b30] font-semibold">អវត្តមាន {fmtNum(draftAbsentCount)}</span>
-          </div>
+          {isPhone ? (
+            <div className="text-[11px] text-[#6e6e73] dark:text-[#d1d1d6] font-medium min-w-0 leading-[1.45] flex flex-col">
+              <span className="whitespace-nowrap">
+                សិស្ស {fmtNum(rollCallStudents.length)} នាក់
+              </span>
+              <span className="whitespace-nowrap">
+                <span className="text-[#34c759] font-semibold">
+                  មក {fmtNum(draftPresentCount)}
+                </span>
+                {' · '}
+                <span className="text-[#ff3b30] font-semibold">
+                  អវត្តមាន {fmtNum(draftAbsentCount)}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <div className="text-xs text-[#6e6e73] dark:text-[#d1d1d6] font-medium">
+              សិស្សសកម្ម {fmtNum(rollCallStudents.length)} នាក់ ·{' '}
+              <span className="text-[#34c759] font-semibold">មក {fmtNum(draftPresentCount)}</span> ·{' '}
+              <span className="text-[#ff3b30] font-semibold">អវត្តមាន {fmtNum(draftAbsentCount)}</span>
+            </div>
+          )}
           <AppleButton
             variant="primary"
             size={isPhone ? 'md' : 'lg'}
@@ -976,7 +993,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
       {!isPhone && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul tracking-wide">
+            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
               បញ្ជីវត្តមាន — ថ្នាក់ទី {currentClass.name}
             </h1>
             <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">

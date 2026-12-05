@@ -10,7 +10,7 @@ export const LoginScreen: React.FC = () => {
   const showEmulatorButtons = isEmulatorEnabled();
 
   return (
-    <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#f5f5f7] dark:bg-[#111214] p-4 font-battambang">
+    <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#f5f5f7] dark:bg-[#111214] p-4 font-kantumruy">
       <div className="w-full max-w-md bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.4)] border border-black/[0.06] dark:border-white/[0.08] p-7 sm:p-9 text-center">
         <h1 className="mb-1">
           <KruDeskWordmark className="text-5xl" />

@@ -70,6 +70,12 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'settings',
       'adminUsers',
     ]);
+    expect(getPhoneNavItems(true).map((item) => item.label)).toEqual([
+      'បញ្ជីវត្តមាន',
+      'សិស្ស',
+      'ការកំណត់',
+      'អ្នកប្រើ',
+    ]);
 
     expect(isPhoneAllowedView('attendance', false)).toBe(true);
     expect(isPhoneAllowedView('students', false)).toBe(true);

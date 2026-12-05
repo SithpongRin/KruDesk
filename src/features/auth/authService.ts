@@ -63,11 +63,8 @@ function toTimestampMs(val: unknown): number | null {
   return null;
 }
 
-export function isIosStandalonePwa(
+export function isStandalonePwa(
   nav: {
-    userAgent?: string;
-    platform?: string;
-    maxTouchPoints?: number;
     standalone?: boolean;
   } | undefined = typeof navigator !== 'undefined' ? (navigator as never) : undefined,
   isStandaloneDisplayMode: boolean =
@@ -75,13 +72,24 @@ export function isIosStandalonePwa(
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(display-mode: standalone)').matches
 ): boolean {
+  if (isStandaloneDisplayMode) return true;
+  return nav?.standalone === true;
+}
+
+export function isMobileOrTouchDevice(
+  nav: {
+    userAgent?: string;
+    maxTouchPoints?: number;
+  } | undefined = typeof navigator !== 'undefined' ? (navigator as never) : undefined,
+  isCoarsePointer: boolean =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+): boolean {
+  if (isCoarsePointer) return true;
   if (!nav) return false;
-  const ua = nav.userAgent || '';
-  const isIosDevice =
-    /\b(iPad|iPhone|iPod)\b/i.test(ua) ||
-    (nav.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1);
-  if (!isIosDevice) return false;
-  return nav.standalone === true || isStandaloneDisplayMode;
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent || '')) return true;
+  return (nav.maxTouchPoints ?? 0) > 0;
 }
 
 export async function signInWithGoogle(): Promise<void> {
@@ -89,8 +97,8 @@ export async function signInWithGoogle(): Promise<void> {
   const provider = new authMod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
 
-  // On iOS standalone PWA, popups do not return to the standalone context reliably — use redirect.
-  if (isIosStandalonePwa()) {
+  // On standalone installed PWAs (Android & iOS), popups do not reliably return to the standalone context — use redirect.
+  if (isStandalonePwa()) {
     await authMod.signInWithRedirect(auth, provider);
     return;
   }

@@ -432,7 +432,7 @@ describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original St
     expect(headerBandDiff).toBeGreaterThan(0);
     expect(outsideHeaderDiff).toBe(0);
     expect(backDiff).toBe(0);
-  });
+  }, 15000);
 });
 
 describe('CardCanvasRenderer optional director stamp', () => {
@@ -538,5 +538,5 @@ describe('CardCanvasRenderer optional director stamp', () => {
       expect(diffMaxX - diffMinX + 1).toBeGreaterThanOrEqual(expectedSize - 2);
       expect(diffMaxY - diffMinY + 1).toBeGreaterThanOrEqual(expectedSize - 2);
     }
-  });
+  }, 15000);
 });

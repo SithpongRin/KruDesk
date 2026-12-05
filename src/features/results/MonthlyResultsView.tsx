@@ -504,7 +504,7 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul tracking-wide">
+          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
             លទ្ធផលប្រចាំខែ — ថ្នាក់ទី {currentClass.name}
           </h1>
           <div className="flex flex-wrap items-center gap-2 mt-1.5">

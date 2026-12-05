@@ -82,7 +82,8 @@ export function getPhoneNavItems(isAdmin: boolean): NavItem[] {
     : ['attendance', 'students', 'settings'];
   return order
     .map((id) => allItems.find((item) => item.id === id))
-    .filter((item): item is NavItem => Boolean(item));
+    .filter((item): item is NavItem => Boolean(item))
+    .map((item) => (item.id === 'adminUsers' ? { ...item, label: 'អ្នកប្រើ' } : item));
 }
 
 export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
@@ -138,7 +139,7 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
                 >
                   {item.icon}
                 </span>
-                <span className="font-battambang leading-tight text-[13px] truncate flex-1">
+                <span className="font-kantumruy leading-tight text-[13px] truncate flex-1">
                   {item.label}
                 </span>
                 {item.id === 'adminUsers' && isAdmin && pendingUsersCount > 0 && (
@@ -175,7 +176,7 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
           >
             <Send size={13} />
           </span>
-          <span className="font-battambang text-[13px] truncate">ទាក់ទង Admin (Telegram)</span>
+          <span className="font-kantumruy text-[13px] truncate">ទាក់ទង Admin (Telegram)</span>
         </a>
         <div className="bg-white/80 dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.08] rounded-2xl p-3 shadow-sm">
           <div className="flex items-start justify-between gap-2">

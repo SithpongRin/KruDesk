@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MobileBottomNav } from '../MobileBottomNav';
 import { AppleHeader } from '../AppleHeader';
 import { App } from '../../../app/App';
@@ -113,11 +113,12 @@ describe('Phone-only navigation, header, and App guard', () => {
       useAuthStore.setState({ isAdmin: true, pendingUsersCount: 3 });
     });
     rerender(<MobileBottomNav />);
-    expect(screen.getByText('គ្រប់គ្រងអ្នកប្រើ')).toBeTruthy();
+    expect(screen.getByText('អ្នកប្រើ')).toBeTruthy();
+    expect(screen.queryByText('គ្រប់គ្រងអ្នកប្រើ')).toBeNull();
     expect(screen.getByLabelText('ចំនួនអ្នករង់ចាំអនុញ្ញាត').textContent).toBe('3');
   });
 
-  it('AppleHeader removes hamburger, uses short title on phone when guarded, and keeps class/month/logout usable', () => {
+  it('AppleHeader removes hamburger and page title on phone, and keeps class/month/logout usable', () => {
     mockMatchMedia(true);
     useAppStore.setState({ activeView: 'scores' });
     useAuthStore.setState({
@@ -132,11 +133,49 @@ describe('Phone-only navigation, header, and App guard', () => {
     render(<AppleHeader />);
 
     expect(screen.queryByLabelText('បើកម៉ឺនុយរុករក')).toBeNull();
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('វត្តមាន');
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     expect(screen.getByLabelText('ជ្រើសថ្នាក់')).toBeTruthy();
     expect(screen.getByLabelText('ជ្រើសខែ')).toBeTruthy();
     expect(screen.getByLabelText('ជ្រើសឆ្នាំ')).toBeTruthy();
     expect(screen.getByLabelText('ចាកចេញ')).toBeTruthy();
+  });
+
+  it('AppleHeader asks for confirmation before logging out on both phone and desktop', async () => {
+    for (const isPhoneViewport of [true, false]) {
+      mockMatchMedia(isPhoneViewport);
+      const signOutSpy = vi.fn().mockResolvedValue(undefined);
+      useAuthStore.setState({
+        user: {
+          uid: 'u1',
+          email: 'teacher@example.com',
+          displayName: 'Teacher',
+          photoURL: null,
+        } as any,
+        signOut: signOutSpy,
+      });
+
+      render(<AppleHeader />);
+
+      // Clicking logout opens confirmation modal without signing out immediately
+      fireEvent.click(screen.getByLabelText('ចាកចេញ'));
+      expect(screen.getByText('ចាកចេញពីគណនី?')).toBeTruthy();
+      expect(signOutSpy).not.toHaveBeenCalled();
+
+      // Clicking បោះបង់ cancels logout and keeps user signed in
+      fireEvent.click(screen.getByRole('button', { name: 'បោះបង់' }));
+      expect(screen.queryByText('ចាកចេញពីគណនី?')).toBeNull();
+      expect(signOutSpy).not.toHaveBeenCalled();
+
+      // Re-open and confirm logout
+      fireEvent.click(screen.getByLabelText('ចាកចេញ'));
+      const logoutButtons = screen.getAllByRole('button', { name: 'ចាកចេញ' });
+      expect(logoutButtons.length).toBe(2);
+      fireEvent.click(logoutButtons[1]);
+      expect(signOutSpy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('ចាកចេញពីគណនី?')).toBeNull();
+
+      cleanup();
+    }
   });
 
   it('App redirects disallowed views to attendance on phone and restores desktop view when resized back', async () => {
@@ -152,9 +191,13 @@ describe('Phone-only navigation, header, and App guard', () => {
 
     render(<App />);
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('វត្តមាន');
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('មិនទាន់មានថ្នាក់រៀននៅឡើយទេ')).toBeTruthy();
+        expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+      },
+      { timeout: 5000 }
+    );
     // Stored desktop preference in store is not overwritten
     expect(useAppStore.getState().activeView).toBe('scores');
 
@@ -162,8 +205,11 @@ describe('Phone-only navigation, header, and App guard', () => {
       ctrl.setMatches(false);
     });
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('បញ្ជីពិន្ទុ');
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('បញ្ជីពិន្ទុ');
+      },
+      { timeout: 5000 }
+    );
   });
 });

@@ -72,7 +72,7 @@ export class ErrorBoundary extends React.Component<
           </div>
 
           <div className="space-y-1.5">
-            <h1 className="font-moul text-lg text-[#1d1d1f] dark:text-[#f5f5f7]">
+            <h1 className="font-kantumruy font-bold text-lg text-[#1d1d1f] dark:text-[#f5f5f7]">
               មានបញ្ហាបច្ចេកទេសក្នុងកម្មវិធី
             </h1>
             <p className="text-xs text-[#6e6e73] dark:text-[#98989d] leading-relaxed">

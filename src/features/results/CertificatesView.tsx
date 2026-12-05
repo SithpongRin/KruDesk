@@ -220,7 +220,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul tracking-wide">
+          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
             ប័ណ្ណសរសើរ — ថ្នាក់ទី {currentClass.name}
           </h1>
           <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
