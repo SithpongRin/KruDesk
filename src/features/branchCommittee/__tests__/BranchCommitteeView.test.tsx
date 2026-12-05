@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import type { Profile } from '../../../types/domain';
@@ -54,22 +54,29 @@ describe('BranchCommitteeView', () => {
   it('lets teacher pick top 3 leaders, randomize remaining students, manually assign/remove, and preview print sheet', async () => {
     render(<BranchCommitteeView profile={profile} />);
 
-    const presSelect = (await screen.findByLabelText(
-      'ប្រធានសាខា',
-      {},
-      { timeout: 4000 }
-    )) as HTMLSelectElement;
-    const vp1Select = screen.getByLabelText('អនុប្រធានទី ១') as HTMLSelectElement;
-    const vp2Select = screen.getByLabelText('អនុប្រធានទី ២') as HTMLSelectElement;
+    await screen.findByRole('button', { name: 'ប្រធានសាខា' }, { timeout: 4000 });
 
     const allStudents = await db.students.where('classId').equals(classId).toArray();
-    const s1 = allStudents[0]!.id!;
-    const s2 = allStudents[1]!.id!;
-    const s3 = allStudents[2]!.id!;
+    const idOf = (name: string) => allStudents.find((s) => s.nameKm === name)!.id!;
+    const s1 = idOf('សិស្ស ទី1');
+    const s2 = idOf('សិស្ស ទី2');
+    const s3 = idOf('សិស្ស ទី3');
 
-    fireEvent.change(presSelect, { target: { value: String(s1) } });
-    fireEvent.change(vp1Select, { target: { value: String(s2) } });
-    fireEvent.change(vp2Select, { target: { value: String(s3) } });
+    const pickLeader = (slot: string, name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: slot }));
+      const list = screen.getByRole('listbox', { name: `បញ្ជីសិស្ស ${slot}` });
+      fireEvent.click(within(list).getByRole('button', { name: new RegExp(`^${name} \\(`) }));
+    };
+
+    pickLeader('ប្រធានសាខា', 'សិស្ស ទី1');
+    await waitFor(async () => {
+      expect((await db.classes.get(classId))?.branchCommittee?.presidentId).toBe(s1);
+    });
+    pickLeader('អនុប្រធានទី ១', 'សិស្ស ទី2');
+    await waitFor(async () => {
+      expect((await db.classes.get(classId))?.branchCommittee?.vicePresident1Id).toBe(s2);
+    });
+    pickLeader('អនុប្រធានទី ២', 'សិស្ស ទី3');
 
     await waitFor(async () => {
       const cls = await db.classes.get(classId);
@@ -95,6 +102,36 @@ describe('BranchCommitteeView', () => {
       expect(placed).not.toContain(s2);
       expect(placed).not.toContain(s3);
     });
+
+    // Manual move: click a member chip in sub-branch 1 and move it to sub-branch 2
+    const before = (await db.classes.get(classId))!.branchCommittee!;
+    const movingId = before.subBranches[0]!.leaderId!;
+    const movingName = allStudents.find((s) => s.id === movingId)!.nameKm;
+    await waitFor(() => screen.getByRole('button', { name: new RegExp(`^${movingName}`) }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${movingName}`) }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'ផ្លាស់ទៅអនុសាខា 2' }));
+    await waitFor(async () => {
+      const cls = await db.classes.get(classId);
+      expect(cls?.branchCommittee?.subBranches[1]?.memberIds).toContain(movingId);
+      expect(cls?.branchCommittee?.subBranches[0]?.leaderId).toBeNull();
+    });
+
+    // Drag that student onto the "unassigned" tray to take them out
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      getData: (k: string) => data.get(k) ?? '',
+      setData: (k: string, v: string) => void data.set(k, v),
+      dropEffect: 'move',
+      effectAllowed: 'move',
+    };
+    fireEvent.dragStart(screen.getByRole('button', { name: new RegExp(`^${movingName}`) }), { dataTransfer });
+    fireEvent.drop(screen.getByLabelText('សិស្សមិនទាន់ចែក'), { dataTransfer });
+    await waitFor(async () => {
+      const cls = await db.classes.get(classId);
+      const all = (cls?.branchCommittee?.subBranches ?? []).flatMap((g) => [g.leaderId, g.deputyId, ...g.memberIds]);
+      expect(all).not.toContain(movingId);
+    });
+    expect(screen.getByText(/សិស្សមិនទាន់ចែក \(1 នាក់\)/)).toBeTruthy();
 
     // Switch to Print Preview tab
     fireEvent.click(screen.getByRole('button', { name: /មើលទម្រង់ Print/ }));

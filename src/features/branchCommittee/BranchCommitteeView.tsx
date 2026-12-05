@@ -1,19 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowUp,
   Download,
   Eye,
   GitFork,
   Printer,
   RotateCcw,
+  Settings2,
   Shuffle,
   SlidersHorizontal,
   Trash2,
   Upload,
   User,
-  UserPlus,
-  X,
 } from 'lucide-react';
 import { db, saveProfile, setSetting } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
@@ -33,8 +31,15 @@ import {
   randomizeSubBranches,
   removeStudentFromSubBranch,
   resizeSubBranches,
+  type SubBranchRole,
   type TopCommitteeRole,
 } from '../../lib/branchCommittee';
+import {
+  DropZone,
+  LeaderSlot,
+  StudentChip,
+  type ChipMenuAction,
+} from './CommitteeEditorParts';
 import { blobToDataUrl } from '../../services/backup';
 import { cropAndCompressPhoto3x4 } from '../../utils/photo';
 import { isSealImage, type SealImage } from '../../utils/directorSeal';
@@ -42,6 +47,7 @@ import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
+import { AppleModal } from '../../components/common/AppleModal';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
 import { EmptyState } from '../../components/common/EmptyState';
 import { DocumentSignDialog } from '../../components/common/DocumentSignDialog';
@@ -62,30 +68,6 @@ interface BranchCommitteeViewProps {
 }
 
 type ViewTab = 'edit' | 'preview';
-
-const StudentAvatarThumb: React.FC<{ photoBlob?: Blob; name: string }> = ({ photoBlob, name }) => {
-  const [url, setUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!photoBlob) {
-      setUrl(null);
-      return;
-    }
-    const objUrl = URL.createObjectURL(photoBlob);
-    setUrl(objUrl);
-    return () => URL.revokeObjectURL(objUrl);
-  }, [photoBlob]);
-
-  return (
-    <div className="w-12 h-16 rounded-lg border border-[#1d4ed8]/40 bg-[#f5f5f7] dark:bg-white/[0.06] overflow-hidden flex items-center justify-center shrink-0">
-      {url ? (
-        <img src={url} alt={name} className="w-full h-full object-cover" />
-      ) : (
-        <User size={20} className="text-[#86868b]" />
-      )}
-    </div>
-  );
-};
 
 async function loadImageDimensions(dataUrl: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve) => {
@@ -189,6 +171,7 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
   const savedLunarRow = useLiveQuery(() => db.settings.get('documentLunarDate'), []);
 
   const [isSignOpen, setIsSignOpen] = useState(false);
+  const [isHeaderOpen, setIsHeaderOpen] = useState(false);
   const [printSignOptions, setPrintSignOptions] = useState<DocumentSignOptions | null>(null);
   const pdfStageRef = useRef<HTMLDivElement>(null);
   const previewWrapRef = useRef<HTMLDivElement>(null);
@@ -398,66 +381,75 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
     );
   }
 
-  const renderTopRoleSelector = (
-    role: TopCommitteeRole,
-    title: string,
-    badgeColor: 'red' | 'blue',
-    selectedId: number | null
-  ) => {
-    const selectedStudent = selectedId !== null ? studentMap.get(selectedId) : undefined;
-    return (
-      <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-[#f5f5f7]/60 dark:bg-white/[0.03] p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className={`text-xs font-bold font-kantumruy ${
-              badgeColor === 'red' ? 'text-[#dc2626]' : 'text-[#0071e3]'
-            }`}
-          >
-            {title}
-          </span>
-          {selectedId !== null && (
-            <button
-              type="button"
-              onClick={() => void handleTopRoleChange(role, '')}
-              aria-label={`ដក${title}`}
-              className="text-[#86868b] hover:text-[#ff3b30] p-1 rounded-lg transition-colors"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
+  const topRoleLabel = (id: number): string | null => {
+    if (committee.presidentId === id) return 'ប្រធានសាខា';
+    if (committee.vicePresident1Id === id) return 'អនុប្រធានទី ១';
+    if (committee.vicePresident2Id === id) return 'អនុប្រធានទី ២';
+    return null;
+  };
 
-        <div className="flex items-center gap-3">
-          <StudentAvatarThumb
-            photoBlob={selectedStudent?.photoBlob}
-            name={selectedStudent?.nameKm ?? title}
-          />
-          <div className="flex-1 min-w-0">
-            <select
-              aria-label={title}
-              value={selectedId ?? ''}
-              onChange={(e) => void handleTopRoleChange(role, e.target.value)}
-              className="w-full px-3 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-            >
-              <option value="" className="dark:bg-[#1c1c1e]">
-                -- ជ្រើសរើសសិស្ស --
-              </option>
-              {activeStudents.map((st) => (
-                <option key={st.id} value={st.id} className="dark:bg-[#1c1c1e]">
-                  {st.nameKm} ({st.gender})
-                </option>
-              ))}
-            </select>
-            {selectedStudent && (
-              <div className="text-[11px] text-[#86868b] dark:text-[#98989d] mt-1 truncate">
-                {selectedStudent.studentId} · {selectedStudent.gender}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+  const placementOf = (id: number): string | null => {
+    const top = topRoleLabel(id);
+    if (top) return top;
+    const gIdx = committee.subBranches.findIndex(
+      (g) => g.leaderId === id || g.deputyId === id || g.memberIds.includes(id)
+    );
+    return gIdx >= 0 ? `អនុសាខាទី ${fmt(gIdx + 1)}` : null;
+  };
+
+  const moveToGroup = (studentId: number, gIdx: number, role: SubBranchRole) => {
+    if (topRoleLabel(studentId)) return;
+    void updateCommittee((prev) => assignStudentToSubBranch(prev, studentId, gIdx, role));
+  };
+
+  const unassign = (studentId: number) => {
+    if (topRoleLabel(studentId)) return;
+    void updateCommittee((prev) => removeStudentFromSubBranch(prev, studentId));
+  };
+
+  const renderGroupChip = (
+    studentId: number,
+    gIdx: number,
+    role: SubBranchRole
+  ) => {
+    const st = studentMap.get(studentId);
+    if (!st) return null;
+    const actions: ChipMenuAction[] = [];
+    if (role !== 'leader')
+      actions.push({ label: 'ធ្វើជាប្រធានអនុសាខា', onSelect: () => moveToGroup(studentId, gIdx, 'leader') });
+    if (role !== 'deputy')
+      actions.push({ label: 'ធ្វើជាអនុប្រធានអនុសាខា', onSelect: () => moveToGroup(studentId, gIdx, 'deputy') });
+    if (role !== 'member')
+      actions.push({ label: 'ធ្វើជាសមាជិក', onSelect: () => moveToGroup(studentId, gIdx, 'member') });
+    actions.push({ label: 'ដកចេញពីអនុសាខា', danger: true, onSelect: () => unassign(studentId) });
+    return (
+      <StudentChip
+        key={`chip-${studentId}`}
+        student={st}
+        role={role}
+        actions={actions}
+        moveTargets={committee.subBranches
+          .map((_, i) => i)
+          .filter((i) => i !== gIdx)
+          .map((i) => ({ label: fmt(i + 1), onSelect: () => moveToGroup(studentId, i, 'member') }))}
+      />
     );
   };
+
+  const renderEmptySlot = (text: string) => (
+    <div className="px-2.5 py-1.5 rounded-xl border border-dashed border-black/[0.15] dark:border-white/[0.15] text-[11px] text-[#86868b]">
+      {text}
+    </div>
+  );
+
+  const sectionClass =
+    'rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-4 sm:p-5';
+
+  const stepBadge = (n: number) => (
+    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#0071e3] text-white text-xs font-bold shrink-0">
+      {fmt(n)}
+    </span>
+  );
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1500px] mx-auto space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
@@ -467,7 +459,7 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-              រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់ — ថ្នាក់ទី {currentClass.name}
+              គណៈកម្មាធិការសាខាថ្នាក់ទី {currentClass.name}
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-1.5">
               <span className="text-xs text-[#86868b] dark:text-[#98989d]">
@@ -477,7 +469,7 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
                 សិស្សសរុប {fmt(activeStudents.length)}
               </AppleBadge>
               <AppleBadge variant="green" size="sm">
-                បានបែងចែក {fmt(assignedIds.size)}
+                បានចែក {fmt(assignedIds.size)}
               </AppleBadge>
               {unassignedIds.length > 0 && (
                 <AppleBadge variant="orange" size="sm">
@@ -503,11 +495,20 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
               </select>
             )}
 
+            <AppleButton
+              variant="secondary"
+              size="sm"
+              icon={<Settings2 size={14} />}
+              onClick={() => setIsHeaderOpen(true)}
+            >
+              ក្បាលទំព័រ
+            </AppleButton>
+
             <AppleSegmentedControl<ViewTab>
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'edit', label: 'រៀបចំរចនាសម្ព័ន្ធ', icon: <SlidersHorizontal size={13} /> },
+                { value: 'edit', label: 'រៀបចំ', icon: <SlidersHorizontal size={13} /> },
                 { value: 'preview', label: 'មើលទម្រង់ Print', icon: <Eye size={13} /> },
               ]}
             />
@@ -572,138 +573,63 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
           </AppleCard>
         ) : (
           <div className="space-y-5">
-            {/* Section 1: Teacher Photo & District Header Info */}
-            <AppleCard
-              title="ព័ត៌មានទីប្រឹក្សា និងក្បាលទំព័រ"
-              subtitle="រូបថតគ្រូទទួលបន្ទុកថ្នាក់ និងឈ្មោះស្រុក/ខណ្ឌសម្រាប់បង្ហាញលើទម្រង់ Print"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-16 h-20 rounded-xl border border-[#1d4ed8]/40 bg-[#f5f5f7] dark:bg-white/[0.06] overflow-hidden flex items-center justify-center shrink-0">
-                    {teacherPhoto ? (
-                      <img
-                        src={teacherPhoto.dataUrl}
-                        alt={profile.teacherName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <User size={24} className="text-[#86868b]" />
-                    )}
-                  </div>
-                  <div className="space-y-2 min-w-0">
-                    <div>
-                      <div className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                        {profile.teacherName}
-                      </div>
-                      <div className="text-[11px] text-[#86868b]">
-                        ទីប្រឹក្សា (គ្រូទទួលបន្ទុកថ្នាក់)
-                      </div>
-                    </div>
-                    <input
-                      ref={teacherPhotoInputRef}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      aria-label="បញ្ចូលរូបថតគ្រូ"
-                      onChange={(e) => void handleTeacherPhotoPick(e)}
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <AppleButton
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        icon={<Upload size={13} />}
-                        onClick={() => teacherPhotoInputRef.current?.click()}
-                      >
-                        {teacherPhoto ? 'ប្ដូររូបគ្រូ' : 'បញ្ចូលរូបគ្រូ'}
-                      </AppleButton>
-                      {teacherPhoto && (
-                        <AppleButton
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          icon={<Trash2 size={13} />}
-                          onClick={() => void handleRemoveTeacherPhoto()}
-                        >
-                          លុប
-                        </AppleButton>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="branch-district-input"
-                    className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
-                  >
-                    ស្រុក / ខណ្ឌ (មិនចាំបាច់)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      id="branch-district-input"
-                      type="text"
-                      value={districtInput}
-                      onChange={(e) => setDistrictInput(e.target.value)}
-                      onBlur={() => void handleSaveDistrict()}
-                      placeholder="ឧ. ស្រុក អង្គស្នួល"
-                      className="flex-1 px-3 py-2 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                    />
-                    <AppleButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={
-                        isSavingDistrict ||
-                        districtInput.trim() === (profile.district ?? '').trim()
-                      }
-                      onClick={() => void handleSaveDistrict()}
-                    >
-                      រក្សាទុក
-                    </AppleButton>
-                  </div>
+            {/* Step 1: President + 2 Vice Presidents (teacher picks) */}
+            <section className={sectionClass}>
+              <div className="flex items-center gap-2.5 mb-3.5">
+                {stepBadge(1)}
+                <div>
+                  <h2 className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy">
+                    ជ្រើសថ្នាក់ដឹកនាំសាខា
+                  </h2>
                   <p className="text-[11px] text-[#86868b]">
-                    ខេត្ត ({profile.province || '—'}) និងសាលា ({profile.schoolName}) យកតាមការកំណត់។
+                    ចុចលើប្រអប់ ហើយវាយឈ្មោះដើម្បីស្វែងរក
                   </p>
                 </div>
               </div>
-            </AppleCard>
-
-            {/* Section 2: Top 3 Leaders (Teacher chooses President + 2 Vice Presidents) */}
-            <AppleCard
-              title="គណៈកម្មាធិការថ្នាក់ដឹកនាំសាខា (គ្រូអ្នកជ្រើសរើស)"
-              subtitle="ជ្រើសរើស ប្រធានសាខា និង អនុប្រធានទាំង ២ នាក់ — សិស្សដែលបានជ្រើសរើសនឹងត្រូវដកចេញពីបញ្ជី Random អនុសាខាដោយស្វ័យប្រវត្តិ"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                {renderTopRoleSelector('president', 'ប្រធានសាខា', 'red', committee.presidentId)}
-                {renderTopRoleSelector(
-                  'vicePresident1',
-                  'អនុប្រធានទី ១',
-                  'blue',
-                  committee.vicePresident1Id
-                )}
-                {renderTopRoleSelector(
-                  'vicePresident2',
-                  'អនុប្រធានទី ២',
-                  'blue',
-                  committee.vicePresident2Id
-                )}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {(
+                  [
+                    ['president', 'ប្រធានសាខា', 'red', committee.presidentId],
+                    ['vicePresident1', 'អនុប្រធានទី ១', 'blue', committee.vicePresident1Id],
+                    ['vicePresident2', 'អនុប្រធានទី ២', 'blue', committee.vicePresident2Id],
+                  ] as const
+                ).map(([role, title, accent, selectedId]) => (
+                  <LeaderSlot
+                    key={role}
+                    title={title}
+                    accent={accent}
+                    selected={selectedId !== null ? studentMap.get(selectedId) : undefined}
+                    students={activeStudents}
+                    placementOf={placementOf}
+                    onPick={(id) => void handleTopRoleChange(role, id === null ? '' : String(id))}
+                  />
+                ))}
               </div>
-            </AppleCard>
+            </section>
 
-            {/* Section 3: Sub-branches (Random or Manual Division) */}
-            <AppleCard
-              title="ការបែងចែកអនុសាខា (Random ឬ ចែកដោយដៃ)"
-              subtitle="ចុច Random ដើម្បីចែកសិស្សនៅសល់ដោយស្វ័យប្រវត្តិ ឬកែសម្រួល/ជ្រើសរើសដោយដៃតាមអនុសាខានីមួយៗ"
-              headerAction={
+            {/* Step 2: Sub-branches (Random or by hand) */}
+            <section className={sectionClass}>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2.5">
+                  {stepBadge(2)}
+                  <div>
+                    <h2 className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy">
+                      ចែកអនុសាខា
+                    </h2>
+                    <p className="text-[11px] text-[#86868b]">
+                      ចុច Random ហើយបើចង់កែ៖ អូសឈ្មោះទៅជួរផ្សេង ឬចុចលើឈ្មោះ
+                    </p>
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="inline-flex items-center gap-1.5 text-xs text-[#6e6e73] dark:text-[#98989d]">
-                    <span>ចំនួនអនុសាខា៖</span>
+                    <span>ចំនួន</span>
                     <select
                       aria-label="ចំនួនអនុសាខា"
                       value={committee.subBranches.length}
                       onChange={(e) => void handleSubBranchCountChange(Number(e.target.value))}
-                      className="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
                     >
                       {Array.from(
                         { length: MAX_SUB_BRANCH_COUNT - MIN_SUB_BRANCH_COUNT + 1 },
@@ -716,28 +642,6 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
                     </select>
                   </label>
 
-                  {hasAnySubBranchMember && unassignedIds.length > 0 && (
-                    <AppleButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Shuffle size={13} />}
-                      onClick={() => void handleRandomizeUnassigned()}
-                    >
-                      Random សិស្សនៅសល់ ({fmt(unassignedIds.length)})
-                    </AppleButton>
-                  )}
-
-                  <AppleButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    icon={<Shuffle size={13} />}
-                    onClick={() => void handleRandomizeAll()}
-                  >
-                    Random ចែកអនុសាខា
-                  </AppleButton>
-
                   {hasAnySubBranchMember && (
                     <AppleButton
                       type="button"
@@ -749,333 +653,224 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
                       សម្អាត
                     </AppleButton>
                   )}
-                </div>
-              }
-            >
-              <div className="space-y-4">
-                {/* Unassigned Student Pool for fast manual assignment */}
-                {unassignedIds.length > 0 && (
-                  <div className="rounded-2xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/[0.06] p-3.5 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                        សិស្សមិនទាន់បែងចែក ({fmt(unassignedIds.length)} នាក់)
-                      </div>
-                      <div className="text-[11px] text-[#6e6e73] dark:text-[#98989d]">
-                        ចុចលេខអនុសាខាខាងស្ដាំឈ្មោះ ដើម្បីដាក់ចូលដោយដៃភ្លាមៗ
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
+                  {hasAnySubBranchMember && unassignedIds.length > 0 && (
+                    <AppleButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Shuffle size={13} />}
+                      onClick={() => void handleRandomizeUnassigned()}
+                    >
+                      Random តែអ្នកនៅសល់ ({fmt(unassignedIds.length)})
+                    </AppleButton>
+                  )}
+
+                  <AppleButton
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    icon={<Shuffle size={15} />}
+                    onClick={() => void handleRandomizeAll()}
+                  >
+                    {hasAnySubBranchMember ? 'Random ម្ដងទៀត' : 'Random ចែកអនុសាខា'}
+                  </AppleButton>
+                </div>
+              </div>
+
+              {/* Sub-branch columns, laid out like the printed sheet */}
+              <div
+                className="grid gap-2.5"
+                style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}
+              >
+                {committee.subBranches.map((group, gIdx) => {
+                  const groupCount =
+                    (group.leaderId !== null ? 1 : 0) +
+                    (group.deputyId !== null ? 1 : 0) +
+                    group.memberIds.length;
+                  return (
+                    <DropZone
+                      key={`group-${gIdx}`}
+                      label={`អនុសាខាទី ${fmt(gIdx + 1)}`}
+                      onDropStudent={(id) => moveToGroup(id, gIdx, 'member')}
+                      className="rounded-2xl bg-[#f5f5f7] dark:bg-white/[0.04] p-2.5 flex flex-col gap-1.5 transition-shadow"
+                    >
+                      <div className="flex items-center justify-between px-0.5 pb-1">
+                        <h3 className="text-[13px] font-bold text-[#1e3a8a] dark:text-[#60a5fa] font-kantumruy">
+                          អនុសាខាទី {fmt(gIdx + 1)}
+                        </h3>
+                        <span className="text-[11px] text-[#86868b]">{fmt(groupCount)} នាក់</span>
+                      </div>
+
+                      <DropZone onDropStudent={(id) => moveToGroup(id, gIdx, 'leader')}>
+                        {group.leaderId !== null
+                          ? renderGroupChip(group.leaderId, gIdx, 'leader')
+                          : renderEmptySlot('ប្រធាន — អូសឈ្មោះមកទីនេះ')}
+                      </DropZone>
+                      <DropZone onDropStudent={(id) => moveToGroup(id, gIdx, 'deputy')}>
+                        {group.deputyId !== null
+                          ? renderGroupChip(group.deputyId, gIdx, 'deputy')
+                          : renderEmptySlot('អនុប្រធាន — អូសឈ្មោះមកទីនេះ')}
+                      </DropZone>
+
+                      <div className="flex flex-col gap-1.5 pt-1 mt-0.5 border-t border-black/[0.06] dark:border-white/[0.08] min-h-[40px]">
+                        {group.memberIds.map((id) => renderGroupChip(id, gIdx, 'member'))}
+                        {group.memberIds.length === 0 && (
+                          <div className="text-[11px] text-[#86868b] italic px-1 py-1">
+                            មិនទាន់មានសមាជិក
+                          </div>
+                        )}
+                      </div>
+                    </DropZone>
+                  );
+                })}
+              </div>
+
+              {/* Unassigned tray */}
+              <DropZone
+                label="សិស្សមិនទាន់ចែក"
+                onDropStudent={unassign}
+                className={`mt-3 rounded-2xl border border-dashed p-3 transition-shadow ${
+                  unassignedIds.length > 0
+                    ? 'border-amber-500/50 bg-amber-50/70 dark:bg-amber-500/[0.06]'
+                    : 'border-black/[0.12] dark:border-white/[0.12]'
+                }`}
+                activeClassName="ring-2 ring-amber-500"
+              >
+                <div className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
+                  សិស្សមិនទាន់ចែក ({fmt(unassignedIds.length)} នាក់)
+                </div>
+                {unassignedIds.length === 0 ? (
+                  <div className="text-[11px] text-[#86868b]">
+                    សិស្សទាំងអស់មានអនុសាខាហើយ។ អូសឈ្មោះមកទីនេះ ដើម្បីដកចេញពីអនុសាខា។
+                  </div>
+                ) : (
+                  <>
+                    <div className="text-[11px] text-[#6e6e73] dark:text-[#98989d] mb-2">
+                      អូសឈ្មោះទៅអនុសាខា ឬចុចលើឈ្មោះ ហើយជ្រើសលេខអនុសាខា
+                    </div>
+                    <div
+                      className="grid gap-1.5"
+                      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}
+                    >
                       {unassignedIds.map((id) => {
                         const st = studentMap.get(id);
                         if (!st) return null;
                         return (
-                          <div
-                            key={id}
-                            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08]"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                                {st.nameKm}
-                              </div>
-                              <div className="text-[10px] text-[#86868b]">{st.gender}</div>
-                            </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {committee.subBranches.map((_, gIdx) => (
-                                <button
-                                  key={gIdx}
-                                  type="button"
-                                  title={`ដាក់ចូលអនុសាខាទី ${fmt(gIdx + 1)}`}
-                                  onClick={() => void handleQuickAssignUnassigned(id, gIdx)}
-                                  className="w-6 h-6 rounded-lg text-[11px] font-bold bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-[#0071e3] hover:text-white text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors"
-                                >
-                                  {fmt(gIdx + 1)}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
+                          <StudentChip
+                            key={`tray-${id}`}
+                            student={st}
+                            role="unassigned"
+                            actions={[]}
+                            moveLabel="ដាក់ចូលអនុសាខា"
+                            moveTargets={committee.subBranches.map((_, gIdx) => ({
+                              label: fmt(gIdx + 1),
+                              onSelect: () => void handleQuickAssignUnassigned(id, gIdx),
+                            }))}
+                          />
                         );
                       })}
                     </div>
-                  </div>
+                  </>
                 )}
-
-                {/* Sub-branch Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {committee.subBranches.map((group, gIdx) => {
-                    const groupCount =
-                      (group.leaderId !== null ? 1 : 0) +
-                      (group.deputyId !== null ? 1 : 0) +
-                      group.memberIds.length;
-                    const candidateStudents = activeStudents.filter(
-                      (s) =>
-                        s.id !== undefined &&
-                        s.id !== committee.presidentId &&
-                        s.id !== committee.vicePresident1Id &&
-                        s.id !== committee.vicePresident2Id
-                    );
-
-                    return (
-                      <div
-                        key={`group-card-${gIdx}`}
-                        className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-[#f5f5f7]/50 dark:bg-white/[0.03] p-3.5 flex flex-col gap-3"
-                      >
-                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-                          <h3 className="text-sm font-bold text-[#1e3a8a] dark:text-[#60a5fa] font-kantumruy">
-                            អនុសាខាទី {fmt(gIdx + 1)}
-                          </h3>
-                          <AppleBadge variant="gray" size="sm">
-                            {fmt(groupCount)} នាក់
-                          </AppleBadge>
-                        </div>
-
-                        {/* Leader (ប្រធាន) */}
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                              ប្រធានអនុសាខា
-                            </span>
-                            {group.leaderId !== null && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updateCommittee((prev) =>
-                                    removeStudentFromSubBranch(prev, group.leaderId!)
-                                  )
-                                }
-                                aria-label={`ដកប្រធានអនុសាខាទី ${fmt(gIdx + 1)}`}
-                                className="text-[#86868b] hover:text-[#ff3b30] p-0.5"
-                              >
-                                <X size={13} />
-                              </button>
-                            )}
-                          </div>
-                          <select
-                            aria-label={`ប្រធានអនុសាខាទី ${fmt(gIdx + 1)}`}
-                            value={group.leaderId ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value ? Number(e.target.value) : null;
-                              if (val === null) {
-                                if (group.leaderId !== null) {
-                                  void updateCommittee((prev) =>
-                                    removeStudentFromSubBranch(prev, group.leaderId!)
-                                  );
-                                }
-                              } else {
-                                void updateCommittee((prev) =>
-                                  assignStudentToSubBranch(prev, val, gIdx, 'leader')
-                                );
-                              }
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-                          >
-                            <option value="" className="dark:bg-[#1c1c1e]">
-                              -- ជ្រើសរើសប្រធាន --
-                            </option>
-                            {candidateStudents.map((st) => (
-                              <option key={st.id} value={st.id} className="dark:bg-[#1c1c1e]">
-                                {st.nameKm}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Deputy (អនុប្រធាន) */}
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
-                              អនុប្រធានអនុសាខា
-                            </span>
-                            {group.deputyId !== null && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updateCommittee((prev) =>
-                                    removeStudentFromSubBranch(prev, group.deputyId!)
-                                  )
-                                }
-                                aria-label={`ដកអនុប្រធានអនុសាខាទី ${fmt(gIdx + 1)}`}
-                                className="text-[#86868b] hover:text-[#ff3b30] p-0.5"
-                              >
-                                <X size={13} />
-                              </button>
-                            )}
-                          </div>
-                          <select
-                            aria-label={`អនុប្រធានអនុសាខាទី ${fmt(gIdx + 1)}`}
-                            value={group.deputyId ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value ? Number(e.target.value) : null;
-                              if (val === null) {
-                                if (group.deputyId !== null) {
-                                  void updateCommittee((prev) =>
-                                    removeStudentFromSubBranch(prev, group.deputyId!)
-                                  );
-                                }
-                              } else {
-                                void updateCommittee((prev) =>
-                                  assignStudentToSubBranch(prev, val, gIdx, 'deputy')
-                                );
-                              }
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded-xl text-xs bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-                          >
-                            <option value="" className="dark:bg-[#1c1c1e]">
-                              -- ជ្រើសរើសអនុប្រធាន --
-                            </option>
-                            {candidateStudents.map((st) => (
-                              <option key={st.id} value={st.id} className="dark:bg-[#1c1c1e]">
-                                {st.nameKm}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Members (សមាជិក) */}
-                        <div className="space-y-1.5 flex-1">
-                          <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
-                            សមាជិក ({fmt(group.memberIds.length)})
-                          </div>
-                          {group.memberIds.length === 0 ? (
-                            <div className="text-[11px] text-[#86868b] italic py-1">
-                              មិនទាន់មានសមាជិក
-                            </div>
-                          ) : (
-                            <div className="space-y-1">
-                              {group.memberIds.map((memberId) => {
-                                const st = studentMap.get(memberId);
-                                if (!st) return null;
-                                return (
-                                  <div
-                                    key={memberId}
-                                    className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/[0.05] dark:border-white/[0.08]"
-                                  >
-                                    <span className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                                      {st.nameKm}
-                                    </span>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        title="ដំឡើងជាប្រធានអនុសាខា"
-                                        onClick={() =>
-                                          void updateCommittee((prev) =>
-                                            assignStudentToSubBranch(
-                                              prev,
-                                              memberId,
-                                              gIdx,
-                                              'leader'
-                                            )
-                                          )
-                                        }
-                                        className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#0071e3]/10 text-[#0071e3] hover:bg-[#0071e3] hover:text-white transition-colors inline-flex items-center gap-0.5"
-                                      >
-                                        <ArrowUp size={10} />
-                                        ប្រធាន
-                                      </button>
-                                      <button
-                                        type="button"
-                                        title="ដំឡើងជាអនុប្រធានអនុសាខា"
-                                        onClick={() =>
-                                          void updateCommittee((prev) =>
-                                            assignStudentToSubBranch(
-                                              prev,
-                                              memberId,
-                                              gIdx,
-                                              'deputy'
-                                            )
-                                          )
-                                        }
-                                        className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#0071e3]/15 hover:text-[#0071e3] transition-colors"
-                                      >
-                                        អនុ
-                                      </button>
-                                      <button
-                                        type="button"
-                                        title="ដកចេញពីអនុសាខា"
-                                        aria-label={`ដក ${st.nameKm}`}
-                                        onClick={() =>
-                                          void updateCommittee((prev) =>
-                                            removeStudentFromSubBranch(prev, memberId)
-                                          )
-                                        }
-                                        className="text-[#86868b] hover:text-[#ff3b30] p-0.5"
-                                      >
-                                        <X size={13} />
-                                      </button>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Add member dropdown */}
-                        <div className="pt-1 border-t border-black/[0.05] dark:border-white/[0.08]">
-                          <div className="relative flex items-center">
-                            <UserPlus
-                              size={13}
-                              className="absolute left-2.5 text-[#0071e3] pointer-events-none"
-                            />
-                            <select
-                              aria-label={`បន្ថែមសិស្សចូលអនុសាខាទី ${fmt(gIdx + 1)}`}
-                              value=""
-                              onChange={(e) => {
-                                const val = Number(e.target.value);
-                                if (val) {
-                                  void updateCommittee((prev) =>
-                                    assignStudentToSubBranch(prev, val, gIdx, 'member')
-                                  );
-                                }
-                              }}
-                              className="w-full pl-7 pr-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white dark:bg-[#1c1c1e] text-[#0071e3] border border-[#0071e3]/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3] cursor-pointer"
-                            >
-                              <option value="" className="dark:bg-[#1c1c1e]">
-                                + បន្ថែមសមាជិកដោយដៃ...
-                              </option>
-                              {unassignedIds.length > 0 && (
-                                <optgroup label="សិស្សមិនទាន់បែងចែក">
-                                  {unassignedIds.map((id) => {
-                                    const st = studentMap.get(id);
-                                    if (!st) return null;
-                                    return (
-                                      <option key={id} value={id} className="dark:bg-[#1c1c1e]">
-                                        {st.nameKm}
-                                      </option>
-                                    );
-                                  })}
-                                </optgroup>
-                              )}
-                              {candidateStudents.some((s) => s.id !== undefined && !unassignedIds.includes(s.id)) && (
-                                <optgroup label="ផ្លាស់ប្ដូរពីអនុសាខាផ្សេង">
-                                  {candidateStudents
-                                    .filter(
-                                      (s) =>
-                                        s.id !== undefined &&
-                                        !unassignedIds.includes(s.id) &&
-                                        group.leaderId !== s.id &&
-                                        group.deputyId !== s.id &&
-                                        !group.memberIds.includes(s.id)
-                                    )
-                                    .map((st) => (
-                                      <option key={st.id} value={st.id} className="dark:bg-[#1c1c1e]">
-                                        {st.nameKm}
-                                      </option>
-                                    ))}
-                                </optgroup>
-                              )}
-                            </select>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </AppleCard>
+              </DropZone>
+            </section>
           </div>
         )}
       </div>
+
+      {/* Header info (teacher photo + district) used on the printed sheet */}
+      <AppleModal
+        isOpen={isHeaderOpen}
+        onClose={() => setIsHeaderOpen(false)}
+        title="ក្បាលទំព័រ"
+        subtitle="រូបថតគ្រូទទួលបន្ទុកថ្នាក់ និងឈ្មោះស្រុក/ខណ្ឌ សម្រាប់ទម្រង់ Print"
+        maxWidth="md"
+      >
+        <div className="space-y-5">
+          <div className="flex items-center gap-3.5">
+            <div className="w-16 h-20 rounded-xl border border-[#1d4ed8]/40 bg-[#f5f5f7] dark:bg-white/[0.06] overflow-hidden flex items-center justify-center shrink-0">
+              {teacherPhoto ? (
+                <img src={teacherPhoto.dataUrl} alt={profile.teacherName} className="w-full h-full object-cover" />
+              ) : (
+                <User size={24} className="text-[#86868b]" />
+              )}
+            </div>
+            <div className="space-y-2 min-w-0">
+              <div>
+                <div className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                  {profile.teacherName}
+                </div>
+                <div className="text-[11px] text-[#86868b]">ទីប្រឹក្សា (គ្រូទទួលបន្ទុកថ្នាក់)</div>
+              </div>
+              <input
+                ref={teacherPhotoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                aria-label="បញ្ចូលរូបថតគ្រូ"
+                onChange={(e) => void handleTeacherPhotoPick(e)}
+              />
+              <div className="flex flex-wrap gap-2">
+                <AppleButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  icon={<Upload size={13} />}
+                  onClick={() => teacherPhotoInputRef.current?.click()}
+                >
+                  {teacherPhoto ? 'ប្ដូររូបគ្រូ' : 'បញ្ចូលរូបគ្រូ'}
+                </AppleButton>
+                {teacherPhoto && (
+                  <AppleButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 size={13} />}
+                    onClick={() => void handleRemoveTeacherPhoto()}
+                  >
+                    លុប
+                  </AppleButton>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="branch-district-input"
+              className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
+            >
+              ស្រុក / ខណ្ឌ (មិនចាំបាច់)
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="branch-district-input"
+                type="text"
+                value={districtInput}
+                onChange={(e) => setDistrictInput(e.target.value)}
+                onBlur={() => void handleSaveDistrict()}
+                placeholder="ឧ. ស្រុក អង្គស្នួល"
+                className="flex-1 px-3 py-2 rounded-xl text-sm bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+              />
+              <AppleButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={
+                  isSavingDistrict || districtInput.trim() === (profile.district ?? '').trim()
+                }
+                onClick={() => void handleSaveDistrict()}
+              >
+                រក្សាទុក
+              </AppleButton>
+            </div>
+            <p className="text-[11px] text-[#86868b]">
+              ខេត្ត ({profile.province || '—'}) និងសាលា ({profile.schoolName}) យកតាមការកំណត់។
+            </p>
+          </div>
+        </div>
+      </AppleModal>
 
       {/* Browser Direct Print Sheet (offscreen on screen, full-page in @media print) */}
       <div className="fixed left-[-10000px] top-0 pointer-events-none print:static print:pointer-events-auto">
