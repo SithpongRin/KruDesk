@@ -19,6 +19,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'certificates',
       'cards',
       'branchCommittee',
+      'cleaningDuty',
       'settings',
     ]);
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
@@ -32,6 +33,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'ប័ណ្ណសរសើរ',
       'កាតសិស្ស',
       'គណៈកម្មាធិការសាខា',
+      'វេនសម្អាតថ្នាក់',
       'ការកំណត់',
     ]);
   });
@@ -50,6 +52,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'certificates',
       'cards',
       'branchCommittee',
+      'cleaningDuty',
       'adminUsers',
       'settings',
     ]);
@@ -88,5 +91,6 @@ describe('AppleSidebar NAV_ITEMS', () => {
     expect(isPhoneAllowedView('dashboard', true)).toBe(false);
     expect(isPhoneAllowedView('scores', true)).toBe(false);
     expect(isPhoneAllowedView('cards', true)).toBe(false);
+    expect(isPhoneAllowedView('cleaningDuty', true)).toBe(false);
   });
 });

@@ -32,6 +32,26 @@ export interface BranchCommittee {
   subBranches: BranchSubGroup[];
 }
 
+export type DutyWeekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
+export type DutySession = 'morning' | 'afternoon';
+
+export interface CleaningDutyOfficer {
+  studentId: number | null;
+  roleLabel: string;
+  dutyLabel: string;
+}
+
+export interface CleaningDutyRoster {
+  /** Which (session, day) cells are active; e.g. afternoon only tue + wed. */
+  activeDays: Record<DutySession, DutyWeekday[]>;
+  /** Student IDs per session per day; array order = row order (ល.រ). */
+  slots: Record<DutySession, Partial<Record<DutyWeekday, number[]>>>;
+  /** The 3 officers shown at the top; default taken from branchCommittee. */
+  officers: CleaningDutyOfficer[];
+  /** Default true: officers are excluded from sweeping slots. */
+  excludeOfficers: boolean;
+}
+
 export interface SchoolClass {
   id?: number;
   name: string;
@@ -41,6 +61,7 @@ export interface SchoolClass {
   color: string;
   subjects: Subject[];
   branchCommittee?: BranchCommittee;
+  cleaningDuty?: CleaningDutyRoster;
   createdAt: number;
 }
 

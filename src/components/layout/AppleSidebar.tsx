@@ -12,6 +12,7 @@ import {
   Award,
   CreditCard,
   GitFork,
+  Sparkles,
   ShieldCheck,
   Settings,
   Wifi,
@@ -48,6 +49,11 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'branchCommittee',
     label: 'គណៈកម្មាធិការសាខា',
     icon: <GitFork size={18} />,
+  },
+  {
+    id: 'cleaningDuty',
+    label: 'វេនសម្អាតថ្នាក់',
+    icon: <Sparkles size={18} />,
   },
   { id: 'settings', label: 'ការកំណត់', icon: <Settings size={18} /> },
 ];

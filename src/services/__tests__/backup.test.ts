@@ -286,4 +286,57 @@ describe('Backup validation & helpers', () => {
     classes = await db.classes.toArray();
     expect(classes[0].track).toBe('social');
   });
+
+  it('validates and remaps cleaningDuty student IDs in replace and merge restore modes', async () => {
+    const payload = makeValidBackup();
+    payload.data.students.push({
+      id: 11,
+      classId: 1,
+      order: 2,
+      studentId: 'S002',
+      nameKm: 'គ ឃ',
+      gender: 'ស្រី',
+      dateOfBirth: '02/02/2013',
+      status: 'active',
+      createdAt: 1731800000000,
+      updatedAt: 1731800000000,
+    });
+    payload.data.classes[0] = {
+      ...payload.data.classes[0],
+      cleaningDuty: {
+        activeDays: { morning: ['mon', 'tue'], afternoon: ['wed'] },
+        slots: {
+          morning: { mon: [11], tue: [] },
+          afternoon: { wed: [] },
+        },
+        officers: [
+          { studentId: 10, roleLabel: 'ប្រធានថ្នាក់', dutyLabel: 'ទទួលបន្ទុក ក្តារខៀន' },
+          { studentId: null, roleLabel: 'អនុប្រធានទី១', dutyLabel: 'ទទួលបន្ទុក វិន័យ សណ្តាប់ធ្នាប់' },
+          { studentId: null, roleLabel: 'អនុប្រធានទី២', dutyLabel: 'ទទួលបន្ទុក អនាម័យ' },
+        ],
+        excludeOfficers: true,
+      },
+    };
+
+    const parsed = parseAndValidateBackup(JSON.stringify(payload));
+
+    // Replace mode
+    await restoreBackupPayload(parsed, 'replace');
+    let classes = await db.classes.toArray();
+    let students = await db.students.toArray();
+    let s1Id = students.find((s) => s.studentId === 'S001')!.id!;
+    let s2Id = students.find((s) => s.studentId === 'S002')!.id!;
+    expect(classes[0].cleaningDuty?.officers[0]?.studentId).toBe(s1Id);
+    expect(classes[0].cleaningDuty?.slots.morning.mon).toEqual([s2Id]);
+
+    // Merge mode into empty DB
+    await clearAllAppData();
+    await restoreBackupPayload(parsed, 'merge');
+    classes = await db.classes.toArray();
+    students = await db.students.toArray();
+    s1Id = students.find((s) => s.studentId === 'S001')!.id!;
+    s2Id = students.find((s) => s.studentId === 'S002')!.id!;
+    expect(classes[0].cleaningDuty?.officers[0]?.studentId).toBe(s1Id);
+    expect(classes[0].cleaningDuty?.slots.morning.mon).toEqual([s2Id]);
+  });
 });

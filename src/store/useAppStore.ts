@@ -14,6 +14,7 @@ export type ActiveView =
   | 'certificates'
   | 'cards'
   | 'branchCommittee'
+  | 'cleaningDuty'
   | 'adminUsers'
   | 'settings';
 

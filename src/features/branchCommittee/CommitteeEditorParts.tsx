@@ -70,6 +70,7 @@ interface LeaderSlotProps {
   /** Where each student currently sits (e.g. "អនុសាខាទី ២"), shown as a hint in the list. */
   placementOf: (id: number) => string | null;
   onPick: (studentId: number | null) => void;
+  showPhoto?: boolean;
 }
 
 /** One leadership slot: click it, type to search, pick a name. */
@@ -80,6 +81,7 @@ export const LeaderSlot: React.FC<LeaderSlotProps> = ({
   students,
   placementOf,
   onPick,
+  showPhoto = true,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -113,13 +115,15 @@ export const LeaderSlot: React.FC<LeaderSlotProps> = ({
   return (
     <div ref={boxRef} className="relative">
       <div
-        className={`flex items-center gap-3 rounded-2xl p-3 border transition-colors ${
+        className={`flex items-center gap-3 rounded-2xl ${showPhoto ? 'p-3' : 'px-3 py-2'} border transition-colors ${
           selected
             ? 'bg-[#f5f5f7] dark:bg-white/[0.05] border-black/[0.06] dark:border-white/[0.12]'
             : 'border-dashed border-black/[0.2] dark:border-white/[0.2] bg-transparent'
         }`}
       >
-        <StudentPhoto photoBlob={selected?.photoBlob} name={selected?.nameKm ?? title} />
+        {showPhoto && (
+          <StudentPhoto photoBlob={selected?.photoBlob} name={selected?.nameKm ?? title} />
+        )}
         <button
           type="button"
           aria-label={title}
@@ -222,20 +226,29 @@ export interface ChipMenuAction {
 interface StudentChipProps {
   student: Student;
   role?: 'leader' | 'deputy' | 'member' | 'unassigned';
+  /** Optional leading element (e.g. row number ល.រ). */
+  prefix?: React.ReactNode;
+  /** Optional custom tooltip text. */
+  title?: string;
   /** Single actions shown as rows. */
   actions: ChipMenuAction[];
-  /** Group numbers the student can move to, shown as a row of number buttons. */
+  /** Targets the student can move to, shown as a wrap of buttons. */
   moveTargets?: { label: string; onSelect: () => void }[];
   moveLabel?: string;
+  /** Allow target buttons to size to text labels (e.g. weekday names) instead of fixed 32×32 squares. */
+  moveTargetAutoWidth?: boolean;
 }
 
 /** A draggable name chip. Clicking it opens a small menu of actions. */
 export const StudentChip: React.FC<StudentChipProps> = ({
   student,
   role = 'member',
+  prefix,
+  title = 'ចុចដើម្បីកែ ឬអូសទៅអនុសាខាផ្សេង',
   actions,
   moveTargets = [],
   moveLabel = 'ផ្លាស់ទៅអនុសាខា',
+  moveTargetAutoWidth = false,
 }) => {
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -270,17 +283,20 @@ export const StudentChip: React.FC<StudentChipProps> = ({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="ចុចដើម្បីកែ ឬអូសទៅអនុសាខាផ្សេង"
+        title={title}
         className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left text-[13px] cursor-grab active:cursor-grabbing transition-colors border ${
           role === 'leader'
             ? 'bg-[#0071e3]/[0.07] border-[#0071e3]/30'
             : 'bg-white dark:bg-[#1c1c1e] border-black/[0.06] dark:border-white/[0.08]'
         } ${open ? 'ring-2 ring-[#0071e3]' : 'hover:border-[#0071e3]/40'}`}
       >
-        <span
-          className={`truncate font-battambang text-[#1d1d1f] dark:text-[#f5f5f7] ${role === 'leader' ? 'font-bold' : ''}`}
-        >
-          {student.nameKm}
+        <span className="flex items-center gap-1.5 min-w-0">
+          {prefix}
+          <span
+            className={`truncate font-battambang text-[#1d1d1f] dark:text-[#f5f5f7] ${role === 'leader' ? 'font-bold' : ''}`}
+          >
+            {student.nameKm}
+          </span>
         </span>
         {roleTag}
       </button>
@@ -317,7 +333,9 @@ export const StudentChip: React.FC<StudentChipProps> = ({
                     role="menuitem"
                     aria-label={`${moveLabel} ${t.label}`}
                     onClick={() => run(t.onSelect)}
-                    className="w-8 h-8 rounded-lg text-xs font-bold bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#0071e3] hover:text-white transition-colors"
+                    className={`${
+                      moveTargetAutoWidth ? 'px-2.5 py-1.5' : 'w-8 h-8'
+                    } rounded-lg text-xs font-bold bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#0071e3] hover:text-white transition-colors`}
                   >
                     {t.label}
                   </button>
