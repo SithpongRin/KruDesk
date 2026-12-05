@@ -2,6 +2,7 @@ import type { Student } from '../types/cardStudent';
 import { CardTemplate } from '../types/template';
 import { toKhmerNumerals, toArabicNumerals } from '../utils/khmerNumerals';
 import { DEFAULT_STUDENT_CARD_RULES } from '../db/defaultTemplates';
+import { STAMP_OPACITY, type SealImage } from '../utils/directorSeal';
 import {
   MOEYS_EMBLEM_DATA_URI,
   getMoeysEmblemUrl,
@@ -21,6 +22,7 @@ export interface RenderCardOptions {
   widthMm?: number;
   heightMm?: number;
   dpi?: number;
+  stamp?: SealImage | null;
 }
 
 const imageCache: Record<string, HTMLImageElement> = {};
@@ -182,6 +184,49 @@ function directorNameToPrint(template: CardTemplate): string {
 }
 
 /**
+ * Draws the optional director stamp over the director title on the front card,
+ * scaled to ~20mm tall (preserving aspect ratio) and clamped inside the blue frame.
+ */
+async function drawDirectorStamp(
+  ctx: CanvasRenderingContext2D,
+  stamp: SealImage,
+  centerX: number,
+  centerY: number,
+  scale: number,
+  frame: { x: number; y: number; w: number; h: number; lineWidth: number }
+): Promise<void> {
+  try {
+    const img = await loadImage(stamp.dataUrl);
+    const natW = img.naturalWidth || img.width || stamp.width || 1;
+    const natH = img.naturalHeight || img.height || stamp.height || 1;
+    const aspect = natW / natH;
+    const halfStroke = frame.lineWidth / 2;
+    const minX = frame.x + halfStroke;
+    const maxX = frame.x + frame.w - halfStroke;
+    const minY = frame.y + halfStroke;
+    const maxY = frame.y + frame.h - halfStroke;
+    const availW = Math.max(1, maxX - minX);
+    const availH = Math.max(1, maxY - minY);
+
+    let stampH = 20 * scale;
+    let stampW = stampH * aspect;
+    const fit = Math.min(1, availW / stampW, availH / stampH);
+    stampW *= fit;
+    stampH *= fit;
+
+    const x = Math.max(minX, Math.min(maxX - stampW, centerX - stampW / 2));
+    const y = Math.max(minY, Math.min(maxY - stampH, centerY - stampH / 2));
+
+    ctx.save();
+    ctx.globalAlpha = STAMP_OPACITY;
+    ctx.drawImage(img, x, y, stampW, stampH);
+    ctx.restore();
+  } catch (e) {
+    console.warn('Could not draw director stamp on card:', e);
+  }
+}
+
+/**
  * High-Resolution Canvas Renderer for Front Side
  * (Supports Variant 1 Top-Photo and Variant 2 Bottom-Photo)
  * Matches the Cambodian MoEYS physical student card 1:1 at 300 DPI print quality.
@@ -263,11 +308,13 @@ export async function renderFrontCardToCanvas(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
 
+  let stampAnchor: { x: number; y: number } | null = null;
+
   // ========================================================
   // LANDSCAPE LAYOUT (e.g. 86mm x 54mm CR80 / ATM Landscape)
   // ========================================================
   if (isLandscape) {
-    await renderLandscapeFrontCard(
+    stampAnchor = await renderLandscapeFrontCard(
       ctx,
       student,
       template,
@@ -279,13 +326,7 @@ export async function renderFrontCardToCanvas(
       bh - 2 * innerPad,
       blue
     );
-    return canvas;
-  }
-
-  // ========================================================
-  // VARIANT 1: TOP-PHOTO (Exact Clone of Reference Image 1)
-  // ========================================================
-  if (!isBottomPhoto) {
+  } else if (!isBottomPhoto) {
     let curY = cy + 2 * sRatio;
 
     // 1. Country Headers (Centered)
@@ -338,12 +379,12 @@ export async function renderFrontCardToCanvas(
 
     const deptX = cx + logoW + 4 * sRatio;
     ctx.textAlign = 'left';
-    const fDept = Math.round(9.5 * sRatio);
+    const fDept = Math.round(9 * sRatio);
     ctx.font = `bold ${fDept}px ${FONT_BATTAMBANG}`;
-    ctx.fillText(template.ministryDepartment, deptX, curY + 1 * sRatio);
+    ctx.fillText(template.ministryDepartment, deptX, curY - 0.5 * sRatio);
 
-    const ySchool = curY + 12 * sRatio;
-    const fSchool = Math.round(9 * sRatio);
+    const ySchool = curY + 13 * sRatio;
+    const fSchool = Math.round(8.5 * sRatio);
     ctx.font = `bold ${fSchool}px ${FONT_BATTAMBANG}`;
     ctx.fillText('អនុ/វិទ្យាល័យ', deptX, ySchool);
     const schoolLabelW = ctx.measureText('អនុ/វិទ្យាល័យ').width;
@@ -356,7 +397,7 @@ export async function renderFrontCardToCanvas(
 
     if (displaySchoolName) {
       // NO DOTS when filled! BOLD font with auto-scaling to prevent border cut-off
-      let sFont = 9.5;
+      let sFont = 9;
       ctx.font = `bold ${Math.round(sFont * sRatio)}px ${FONT_BATTAMBANG}`;
       const maxSchoolW = (cx + cw - 2 * sRatio) - schoolLineX1;
       while (ctx.measureText(displaySchoolName).width > maxSchoolW && sFont > 7.0) {
@@ -752,12 +793,15 @@ export async function renderFrontCardToCanvas(
       ctx.font = `bold ${Math.round(10 * sRatio)}px ${FONT_BATTAMBANG}`;
       ctx.fillText(rightName, rightCenterX, nameY, halfW);
     }
-  }
 
-  // ========================================================
-  // VARIANT 2: BOTTOM-PHOTO (Battambang Template Style)
-  // ========================================================
-  if (isBottomPhoto) {
+    stampAnchor = {
+      x: rightIsDirector ? rightCenterX : leftCenterX,
+      y: titleY + (9.5 * sRatio) / 2,
+    };
+  } else {
+    // ========================================================
+    // VARIANT 2: BOTTOM-PHOTO (Battambang Template Style)
+    // ========================================================
     let curY = cy + 2 * sRatio;
 
     const fMoul1 = Math.round(11 * sRatio);
@@ -961,6 +1005,21 @@ export async function renderFrontCardToCanvas(
       ctx.font = `bold ${Math.round(10.5 * sRatio)}px ${FONT_BATTAMBANG}`;
       ctx.fillText(dirName, sigX + sigW / 2, photoY + photoH - 24 * sRatio, sigW);
     }
+
+    stampAnchor = {
+      x: sigX + sigW / 2,
+      y: photoY + 38 * sRatio + (11 * sRatio) / 2,
+    };
+  }
+
+  if (options.stamp && stampAnchor) {
+    await drawDirectorStamp(ctx, options.stamp, stampAnchor.x, stampAnchor.y, scale, {
+      x: bx,
+      y: by,
+      w: bw,
+      h: bh,
+      lineWidth: 1.2 * sRatio,
+    });
   }
 
   return canvas;
@@ -1169,7 +1228,7 @@ async function renderLandscapeFrontCard(
   cw: number,
   _ch: number,
   blue: string
-) {
+): Promise<{ x: number; y: number }> {
   // 1. Photo Box on Left: EXACT 30mm x 40mm (3.0 cm x 4.0 cm)
   const photoW = Math.round((template.photoBoxWidthMm || 30) * scale);
   const photoH = Math.round((template.photoBoxHeightMm || 40) * scale);
@@ -1336,8 +1395,10 @@ async function renderLandscapeFrontCard(
   ctx.font = `normal ${fFoot}px ${FONT_BATTAMBANG}`;
   ctx.fillText(`${template.issueDateLine || 'ថ្ងៃទី...ខែ...ឆ្នាំ២០...'}`, rx, curY);
   ctx.font = `bold ${Math.round(9 * sRatio)}px ${FONT_BATTAMBANG}`;
+  const dirTitle = template.directorTitle || 'នាយក';
   const landscapeDir = directorNameToPrint(template);
-  ctx.fillText(landscapeDir ? `${template.directorTitle || 'នាយក'}: ${landscapeDir}` : (template.directorTitle || 'នាយក'), rx, curY + 11 * sRatio);
+  ctx.fillText(landscapeDir ? `${dirTitle}: ${landscapeDir}` : dirTitle, rx, curY + 11 * sRatio);
+  const dirTitleW = ctx.measureText(dirTitle).width;
 
   ctx.textAlign = 'right';
   ctx.font = `medium ${fFoot}px ${FONT_BATTAMBANG}`;
@@ -1346,6 +1407,11 @@ async function renderLandscapeFrontCard(
     ctx.font = `bold ${Math.round(9 * sRatio)}px ${FONT_BATTAMBANG}`;
     ctx.fillText(student.nameKm, rx + rw, curY + 11 * sRatio);
   }
+
+  return {
+    x: rx + dirTitleW / 2,
+    y: curY + 11 * sRatio + (9 * sRatio) / 2,
+  };
 }
 
 

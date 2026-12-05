@@ -3,8 +3,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { toCardStudent, applyProfileToTemplate } from '../../lib/cardAdapter';
-import { defaultReferenceTemplate } from '../../db/defaultTemplates';
+import { defaultReferenceTemplate, PREDEFINED_TEMPLATES } from '../../db/defaultTemplates';
 import type { Profile, SchoolClass, Student as DomainStudent } from '../../types/domain';
+import type { SealImage } from '../../utils/directorSeal';
 
 interface MockPixelImage {
   src: string;
@@ -241,72 +242,116 @@ const ORIGINAL_RENDERER_PATH = path.resolve(
 );
 const hasOriginalCardApp = fs.existsSync(ORIGINAL_RENDERER_PATH);
 
-describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original Student Card app', () => {
+function installCanvasMocks(stampRgba?: { url: string; width: number; height: number; rgba: Uint8ClampedArray }) {
   const origCreateElement = document.createElement.bind(document);
   const OrigImage = globalThis.Image;
+  const samplePhotoRgba = makeDeterministicPhotoRgba(120, 160);
+
+  class MockImage {
+    private _src = '';
+    crossOrigin = '';
+    width = 120;
+    height = 160;
+    naturalWidth = 120;
+    naturalHeight = 160;
+    rgba = samplePhotoRgba;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    get src() {
+      return this._src;
+    }
+    set src(val: string) {
+      this._src = val;
+      if (stampRgba && val === stampRgba.url) {
+        this.width = stampRgba.width;
+        this.height = stampRgba.height;
+        this.naturalWidth = stampRgba.width;
+        this.naturalHeight = stampRgba.height;
+        this.rgba = stampRgba.rgba;
+      }
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  vi.stubGlobal('Image', MockImage);
+
+  document.createElement = ((tag: string) => {
+    if (tag === 'canvas') {
+      const stub: any = {
+        width: 300,
+        height: 150,
+        _backing: null as ReturnType<typeof createRgbaCanvas> | null,
+        getContext() {
+          this._backing = createRgbaCanvas(this.width, this.height);
+          return this._backing.getContext();
+        },
+        get _rgba() {
+          return this._backing?.rgba;
+        },
+      };
+      return stub;
+    }
+    return origCreateElement(tag);
+  }) as typeof document.createElement;
+
+  return () => {
+    document.createElement = origCreateElement;
+    vi.stubGlobal('Image', OrigImage);
+  };
+}
+
+function makeFixture() {
+  const domainStudent: DomainStudent = {
+    id: 1,
+    classId: 1,
+    order: 1,
+    studentId: 'KD-001',
+    nameKm: 'កែវ ម៉ាលី',
+    gender: 'ស្រី',
+    dateOfBirth: '15/04/2013',
+    placeOfBirth: 'ភ្នំពេញ',
+    fatherName: 'កែវ សុខា',
+    fatherOccupation: 'កសិករ',
+    motherName: 'ចាន់ នារី',
+    motherOccupation: 'មេផ្ទះ',
+    address: 'ភូមិ១ ឃុំដំណាក់ព្រីង',
+    cardNumber: '001',
+    status: 'active',
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const cls: SchoolClass = {
+    id: 1,
+    name: '៧ក',
+    gradeLevel: 7,
+    academicYear: '2026-2027',
+    color: '#0071e3',
+    subjects: [],
+    createdAt: 1,
+  };
+  const profile: Profile = {
+    teacherName: 'លោកគ្រូ សុខ ដារ៉ា',
+    schoolName: 'អនុវិទ្យាល័យ ដំណាក់ព្រីង',
+    directorName: 'ជា សារ៉ា',
+    academicYear: '2026-2027',
+  };
+  const photoUrl = 'data:image/jpeg;base64,DETERMINISTIC_TEST_PHOTO';
+  const cardStudent = toCardStudent(domainStudent, cls, photoUrl);
+  const tpl = applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear);
+  return { cardStudent, tpl, profile, cls };
+}
+
+describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original Student Card app', () => {
+  let restoreMocks: (() => void) | undefined;
 
   beforeEach(() => {
-    const samplePhotoRgba = makeDeterministicPhotoRgba(120, 160);
-    // Deterministic Image loader returning real dimensions + pixel buffer
-    class MockImage {
-      src = '';
-      crossOrigin = '';
-      width = 120;
-      height = 160;
-      naturalWidth = 120;
-      naturalHeight = 160;
-      rgba = samplePhotoRgba;
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor() {
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    vi.stubGlobal('Image', MockImage);
-
-    document.createElement = ((tag: string) => {
-      if (tag === 'canvas') {
-        const stub: any = {
-          width: 300,
-          height: 150,
-          _backing: null as ReturnType<typeof createRgbaCanvas> | null,
-          getContext() {
-            this._backing = createRgbaCanvas(this.width, this.height);
-            return this._backing.getContext();
-          },
-          get _rgba() {
-            return this._backing?.rgba;
-          },
-        };
-        return stub;
-      }
-      return origCreateElement(tag);
-    }) as typeof document.createElement;
+    restoreMocks = installCanvasMocks();
   });
 
   afterEach(() => {
-    document.createElement = origCreateElement;
-    vi.stubGlobal('Image', OrigImage);
+    restoreMocks?.();
   });
 
-  it('keeps identical rendering implementation except the Student type import path', () => {
-    const origPath = ORIGINAL_RENDERER_PATH;
-    const copyPath = path.resolve(__dirname, '../CardCanvasRenderer.ts');
-
-    const norm = (text: string) =>
-      text
-        .replace(/\r\n/g, '\n')
-        .replace(
-          /^import (?:type )?\{ Student \} from '\.\.\/types\/(?:student|cardStudent)';/,
-          "import type { Student } from 'STUDENT_TYPE';"
-        );
-
-    const orig = fs.readFileSync(origPath, 'utf8');
-    const copy = fs.readFileSync(copyPath, 'utf8');
-    expect(norm(copy)).toBe(norm(orig));
-  });
-
-  it('renders identical pixels (0 differing pixels) at 300 DPI for Front and Back cards between Original app and KruDesk', async () => {
+  it('keeps back-card identical (0 diff pixels) and changes front-card ONLY in the Variant 1 header band (flourish bottom to photoY)', async () => {
     // Runtime path so Vite does not try to resolve it when the folder is missing (CI).
     // import.meta.glob matches nothing (instead of failing) when the folder is missing (CI).
     const originalLoaders = import.meta.glob<typeof import('../CardCanvasRenderer')>(
@@ -317,44 +362,7 @@ describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original St
     const origModule = await loadOriginal();
     const copyModule = await import('../CardCanvasRenderer');
 
-    const domainStudent: DomainStudent = {
-      id: 1,
-      classId: 1,
-      order: 1,
-      studentId: 'KD-001',
-      nameKm: 'កែវ ម៉ាលី',
-      gender: 'ស្រី',
-      dateOfBirth: '15/04/2013',
-      placeOfBirth: 'ភ្នំពេញ',
-      fatherName: 'កែវ សុខា',
-      fatherOccupation: 'កសិករ',
-      motherName: 'ចាន់ នារី',
-      motherOccupation: 'មេផ្ទះ',
-      address: 'ភូមិ១ ឃុំដំណាក់ព្រីង',
-      cardNumber: '001',
-      status: 'active',
-      createdAt: 1,
-      updatedAt: 1,
-    };
-    const cls: SchoolClass = {
-      id: 1,
-      name: '៧ក',
-      gradeLevel: 7,
-      academicYear: '2026-2027',
-      color: '#0071e3',
-      subjects: [],
-      createdAt: 1,
-    };
-    const profile: Profile = {
-      teacherName: 'លោកគ្រូ សុខ ដារ៉ា',
-      schoolName: 'អនុវិទ្យាល័យ ដំណាក់ព្រីង',
-      directorName: 'ជា សារ៉ា',
-      academicYear: '2026-2027',
-    };
-
-    const photoUrl = 'data:image/jpeg;base64,DETERMINISTIC_TEST_PHOTO';
-    const cardStudent = toCardStudent(domainStudent, cls, photoUrl);
-    const tpl = applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear);
+    const { cardStudent, tpl } = makeFixture();
 
     const origFront: any = await origModule.renderFrontCardToCanvas(cardStudent as any, tpl, {
       widthMm: 81,
@@ -377,20 +385,158 @@ describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original St
     expect(copyFront.width).toBe(origFront.width);
     expect(copyFront.height).toBe(origFront.height);
 
-    const countDiffPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
-      let diff = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) {
-          diff++;
+    // Compute exact Variant 1 header band rows: from flourish bottom to photoY
+    const scale = 300 / 25.4;
+    const marginPx = (tpl.whiteMarginMm || 3) * scale;
+    const sRatio = (copyFront.width - 2 * marginPx) / 233;
+    const cardPad = marginPx + 0.6 * sRatio;
+    const cy = cardPad + 4 * sRatio;
+    let curY = cy + 2 * sRatio;
+    curY += Math.round(11.5 * sRatio) + 2 * sRatio;
+    curY += Math.round(10 * sRatio) + 2 * sRatio;
+    const flourishBottomY = Math.floor(curY + 10 * sRatio);
+    curY += 10 * sRatio + 2 * sRatio;
+    const photoY = Math.ceil(curY + 22 * sRatio + 3 * sRatio);
+
+    let headerBandDiff = 0;
+    let outsideHeaderDiff = 0;
+    const w = copyFront.width;
+    const h = copyFront.height;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const differs =
+          origFront._rgba[i] !== copyFront._rgba[i] ||
+          origFront._rgba[i + 1] !== copyFront._rgba[i + 1] ||
+          origFront._rgba[i + 2] !== copyFront._rgba[i + 2] ||
+          origFront._rgba[i + 3] !== copyFront._rgba[i + 3];
+        if (differs) {
+          if (y >= flourishBottomY && y < photoY) headerBandDiff++;
+          else outsideHeaderDiff++;
         }
       }
-      return diff;
-    };
+    }
 
-    const frontDiff = countDiffPixels(origFront._rgba, copyFront._rgba);
-    const backDiff = countDiffPixels(origBack._rgba, copyBack._rgba);
+    let backDiff = 0;
+    for (let i = 0; i < origBack._rgba.length; i += 4) {
+      if (
+        origBack._rgba[i] !== copyBack._rgba[i] ||
+        origBack._rgba[i + 1] !== copyBack._rgba[i + 1] ||
+        origBack._rgba[i + 2] !== copyBack._rgba[i + 2] ||
+        origBack._rgba[i + 3] !== copyBack._rgba[i + 3]
+      ) {
+        backDiff++;
+      }
+    }
 
-    expect(frontDiff).toBe(0);
+    expect(headerBandDiff).toBeGreaterThan(0);
+    expect(outsideHeaderDiff).toBe(0);
     expect(backDiff).toBe(0);
+  });
+});
+
+describe('CardCanvasRenderer optional director stamp', () => {
+  const stampUrl = 'data:image/png;base64,TEST_DIRECTOR_STAMP';
+  const stampW = 100;
+  const stampH = 100;
+  let restoreMocks: (() => void) | undefined;
+
+  beforeEach(() => {
+    const stampRgba = new Uint8ClampedArray(stampW * stampH * 4);
+    for (let i = 0; i < stampRgba.length; i += 4) {
+      stampRgba[i] = 200;
+      stampRgba[i + 1] = 30;
+      stampRgba[i + 2] = 30;
+      stampRgba[i + 3] = 255;
+    }
+    restoreMocks = installCanvasMocks({ url: stampUrl, width: stampW, height: stampH, rgba: stampRgba });
+  });
+
+  afterEach(() => {
+    restoreMocks?.();
+  });
+
+  it('draws the stamp only inside the expected director-title rectangle and within the blue frame across all front variants', async () => {
+    const { renderFrontCardToCanvas } = await import('../CardCanvasRenderer');
+    const { cardStudent, profile, cls } = makeFixture();
+    const stamp: SealImage = { dataUrl: stampUrl, width: stampW, height: stampH };
+
+    const variant2Template = applyProfileToTemplate(
+      PREDEFINED_TEMPLATES.find((t) => t.variant === 'bottom-photo')!,
+      profile,
+      cls.academicYear
+    );
+    const landscapeTemplate = {
+      ...applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear),
+      cardWidthMm: 86,
+      cardHeightMm: 54,
+      whiteMarginMm: undefined,
+    };
+    const variant1Template = applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear);
+
+    for (const tpl of [variant1Template, variant2Template, landscapeTemplate]) {
+      const widthMm = tpl.cardWidthMm;
+      const heightMm = tpl.cardHeightMm;
+      const withoutStamp: any = await renderFrontCardToCanvas(cardStudent, tpl, { widthMm, heightMm });
+      const withStamp: any = await renderFrontCardToCanvas(cardStudent, tpl, {
+        widthMm,
+        heightMm,
+        stamp,
+      });
+
+      const w = withStamp.width;
+      const h = withStamp.height;
+      const scale = 300 / 25.4;
+      const isLandscape = widthMm > heightMm;
+      const margin = tpl.whiteMarginMm;
+      const sRatio =
+        !isLandscape && margin && margin > 0
+          ? (w - 2 * margin * scale) / 233
+          : isLandscape
+            ? w / 350
+            : w / 242;
+      const cardPad = !isLandscape && margin && margin > 0 ? margin * scale + 0.6 * sRatio : 4.5 * sRatio;
+      const frameMinX = cardPad;
+      const frameMaxX = w - cardPad;
+      const frameMinY = cardPad;
+      const frameMaxY = h - cardPad;
+
+      let diffMinX = Infinity;
+      let diffMaxX = -1;
+      let diffMinY = Infinity;
+      let diffMaxY = -1;
+      let diffCount = 0;
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const differs =
+            withoutStamp._rgba[i] !== withStamp._rgba[i] ||
+            withoutStamp._rgba[i + 1] !== withStamp._rgba[i + 1] ||
+            withoutStamp._rgba[i + 2] !== withStamp._rgba[i + 2] ||
+            withoutStamp._rgba[i + 3] !== withStamp._rgba[i + 3];
+          if (differs) {
+            diffCount++;
+            if (x < diffMinX) diffMinX = x;
+            if (x > diffMaxX) diffMaxX = x;
+            if (y < diffMinY) diffMinY = y;
+            if (y > diffMaxY) diffMaxY = y;
+          }
+        }
+      }
+
+      const expectedSize = Math.round(20 * scale);
+      expect(diffCount).toBeGreaterThan(0);
+      // Kept strictly inside the blue frame
+      expect(diffMinX).toBeGreaterThanOrEqual(Math.floor(frameMinX));
+      expect(diffMaxX).toBeLessThanOrEqual(Math.ceil(frameMaxX));
+      expect(diffMinY).toBeGreaterThanOrEqual(Math.floor(frameMinY));
+      expect(diffMaxY).toBeLessThanOrEqual(Math.ceil(frameMaxY));
+      // Bounding box matches ~20mm square stamp (within 2px rounding)
+      expect(diffMaxX - diffMinX + 1).toBeLessThanOrEqual(expectedSize + 2);
+      expect(diffMaxY - diffMinY + 1).toBeLessThanOrEqual(expectedSize + 2);
+      expect(diffMaxX - diffMinX + 1).toBeGreaterThanOrEqual(expectedSize - 2);
+      expect(diffMaxY - diffMinY + 1).toBeGreaterThanOrEqual(expectedSize - 2);
+    }
   });
 });

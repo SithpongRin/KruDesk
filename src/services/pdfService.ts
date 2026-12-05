@@ -3,6 +3,7 @@ import { CardTemplate } from '../types/template';
 import { PrintSettings, PrintMode } from '../types/print';
 import { renderFrontCardToCanvas, renderBackCardToCanvas } from './CardCanvasRenderer';
 import { computeSheetLayout } from '../utils/cardSizes';
+import type { SealImage } from '../utils/directorSeal';
 
 const MM_TO_PT = 72 / 25.4; // ~2.83465 pt/mm
 
@@ -88,7 +89,8 @@ export async function generateStudentCardsPdf(
   template: CardTemplate,
   settings: PrintSettings,
   mode: PrintMode = 'duplex',
-  onProgress?: (p: PdfGenerationProgress) => void
+  onProgress?: (p: PdfGenerationProgress) => void,
+  stamp?: SealImage | null
 ): Promise<Uint8Array> {
   const { PDFDocument, rgb } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
@@ -170,6 +172,7 @@ export async function generateStudentCardsPdf(
         const frontCanvas = await renderFrontCardToCanvas(student, template, {
           widthMm: cardWidthMm,
           heightMm: cardHeightMm,
+          stamp,
         });
         const frontBytes = await canvasToPngBuffer(frontCanvas);
         const frontImage = await pdfDoc.embedPng(frontBytes);

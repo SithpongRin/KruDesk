@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { Student } from '../../types/cardStudent';
 import { CardTemplate } from '../../types/template';
+import type { SealImage } from '../../utils/directorSeal';
 import { renderFrontCardToCanvas, renderBackCardToCanvas } from '../../services/CardCanvasRenderer';
 
 interface CanvasCardImageProps {
@@ -11,6 +12,7 @@ interface CanvasCardImageProps {
   scale?: number;
   className?: string;
   showCuttingBorder?: boolean;
+  stamp?: SealImage | null;
 }
 
 /**
@@ -24,6 +26,7 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
   scale = 1,
   className = '',
   showCuttingBorder = true,
+  stamp = null,
 }) => {
   const widthMm = template.cardWidthMm || 64;
   const heightMm = template.cardHeightMm || 92;
@@ -43,6 +46,7 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
     photoSig: side === 'front' ? `${student?.photoUrl || ''}:${student?.photoBlob?.size || 0}` : '',
     template,
     dpi,
+    stamp: side === 'front' ? stamp ?? null : null,
   });
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
       try {
         const canvas =
           side === 'front'
-            ? await renderFrontCardToCanvas(student, template, { dpi })
+            ? await renderFrontCardToCanvas(student, template, { dpi, stamp })
             : await renderBackCardToCanvas(template, { dpi });
         if (!cancelled) setSrc(canvas.toDataURL('image/png'));
       } catch (e) {

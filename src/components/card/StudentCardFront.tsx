@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Student } from '../../types/cardStudent';
 import { CardTemplate } from '../../types/template';
+import type { SealImage } from '../../utils/directorSeal';
 import { CanvasCardImage } from './CanvasCardImage';
 
 interface StudentCardFrontProps {
@@ -9,6 +10,7 @@ interface StudentCardFrontProps {
   scale?: number;
   className?: string;
   showCuttingBorder?: boolean;
+  stamp?: SealImage | null;
 }
 
 /**

@@ -11,8 +11,9 @@ import {
   Square,
   User,
 } from 'lucide-react';
-import { db } from '../../db/database';
+import { db, setSetting } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
+import { isSealImage } from '../../utils/directorSeal';
 import { useTemplateStore } from '../../store/useTemplateStore';
 import type { Profile, Student as DomainStudent } from '../../types/domain';
 import type { Student as CardStudent } from '../../types/cardStudent';
@@ -85,6 +86,12 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState<PdfGenerationProgress | null>(null);
+
+  const directorStampRow = useLiveQuery(() => db.settings.get('directorStamp'), []);
+  const showDirectorStampRow = useLiveQuery(() => db.settings.get('cardShowDirectorStamp'), []);
+  const directorStamp = isSealImage(directorStampRow?.value) ? directorStampRow.value : undefined;
+  const showDirectorStamp = showDirectorStampRow?.value === true;
+  const activeDirectorStamp = directorStamp && showDirectorStamp ? directorStamp : null;
 
   const fmtUi = (v: number | string) =>
     useKhmerNumerals ? toKhmerNumerals(v) : toArabicNumerals(String(v));
@@ -216,7 +223,8 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
         effectiveTemplate,
         effectiveSettings,
         printMode,
-        (p) => setProgress(p)
+        (p) => setProgress(p),
+        activeDirectorStamp
       );
 
       const fileName = buildExportFileName({
@@ -447,6 +455,32 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                     : `បង្កើត A4 PDF (${fmtUi(totalCards)} កាត)`}
                 </AppleButton>
               </div>
+            </div>
+
+            <div className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center gap-2 text-xs">
+              <label
+                className={`flex items-center gap-2 ${
+                  directorStamp ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(activeDirectorStamp)}
+                  disabled={!directorStamp}
+                  onChange={(e) =>
+                    void setSetting<boolean>('cardShowDirectorStamp', e.target.checked)
+                  }
+                  className="w-4 h-4 accent-[#0071e3]"
+                />
+                <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  ដាក់ត្រានាយកលើកាត
+                </span>
+              </label>
+              {!directorStamp && (
+                <span className="text-[11px] text-[#86868b] dark:text-[#98989d]">
+                  សូមបញ្ចូលរូបត្រានៅ ការកំណត់ ជាមុនសិន
+                </span>
+              )}
             </div>
 
             {showCalibration && (
@@ -713,6 +747,7 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                               template={effectiveTemplate}
                               scale={cardScale}
                               showCuttingBorder={false}
+                              stamp={activeDirectorStamp}
                             />
                           ) : (
                             <StudentCardBack
@@ -764,6 +799,7 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
         onClose={() => setIsPreviewOpen(false)}
         student={previewCardStudent}
         template={effectiveTemplate}
+        stamp={activeDirectorStamp}
       />
     </div>
   );

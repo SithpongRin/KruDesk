@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Student } from '../../types/cardStudent';
 import { CardTemplate } from '../../types/template';
+import type { SealImage } from '../../utils/directorSeal';
 import { AppleModal } from '../common/AppleModal';
 import { AppleSegmentedControl } from '../common/AppleSegmentedControl';
 import { AppleButton } from '../common/AppleButton';
@@ -13,6 +14,7 @@ interface CardPreviewModalProps {
   onClose: () => void;
   student?: Student;
   template: CardTemplate;
+  stamp?: SealImage | null;
 }
 
 export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
@@ -20,6 +22,7 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
   onClose,
   student,
   template,
+  stamp = null,
 }) => {
   const [side, setSide] = useState<'both' | 'front' | 'back'>('both');
   const [zoom, setZoom] = useState<number>(1);
@@ -102,6 +105,7 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
                     template={template}
                     scale={zoom}
                     showCuttingBorder={false}
+                    stamp={stamp}
                   />
                 </div>
               </div>
