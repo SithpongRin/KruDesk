@@ -544,7 +544,7 @@ export async function renderFrontCardToCanvas(
     // 3. Ministry Department & School Name (Emblem vertically centered with text)
     const logoH = 22 * sRatio;
     const logoW = Math.round(logoH * 0.77); // ~17 * sRatio
-    const logoY = curY;
+    const logoY = curY - 1 * sRatio;
     try {
       const emblemImg = await loadImage(
         template.emblemUrl && !template.emblemUrl.includes('moeys_emblem.svg')
@@ -558,9 +558,9 @@ export async function renderFrontCardToCanvas(
     ctx.textAlign = 'left';
     const fDept = Math.round(9 * sRatio);
     ctx.font = `bold ${fDept}px ${FONT_BATTAMBANG}`;
-    ctx.fillText(template.ministryDepartment, deptX, curY - 0.5 * sRatio);
+    ctx.fillText(template.ministryDepartment, deptX, curY + 0.5 * sRatio);
 
-    const ySchool = curY + 13 * sRatio;
+    const ySchool = curY + 13.5 * sRatio;
     const fSchool = Math.round(8.5 * sRatio);
     ctx.font = `bold ${fSchool}px ${FONT_BATTAMBANG}`;
     ctx.fillText('អនុ/វិទ្យាល័យ', deptX, ySchool);
