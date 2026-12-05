@@ -61,6 +61,7 @@ function createRgbaCanvas(width: number, height: number) {
     _clipRect: null as { x: number; y: number; w: number; h: number } | null,
     _pendingRect: null as { x: number; y: number; w: number; h: number } | null,
     _path: [] as Array<{ x: number; y: number; move: boolean }>,
+    _texts: [] as string[],
     save() {
       stateStack.push({
         fillStyle: this.fillStyle,
@@ -174,6 +175,7 @@ function createRgbaCanvas(width: number, height: number) {
     },
     fillText(text: string, x: number, y: number, maxWidth?: number) {
       if (!text) return;
+      this._texts.push(text);
       const rgb = parseColor(this.fillStyle);
       const match = /\b(\d+)px\b/.exec(this.font);
       const size = Math.max(6, match ? Number(match[1]) : 14);
@@ -247,6 +249,7 @@ function createRgbaCanvas(width: number, height: number) {
     width,
     height,
     rgba: buf,
+    texts: ctx._texts,
     getContext: () => ctx,
   };
 }
@@ -319,6 +322,9 @@ function installCanvasMocks(stampRgba?: { url: string; width: number; height: nu
         },
         get _rgba() {
           return this._backing?.rgba;
+        },
+        get _texts() {
+          return this._backing?.texts ?? [];
         },
       };
       return stub;
@@ -404,6 +410,7 @@ describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original St
     const copyFront: any = await copyModule.renderFrontCardToCanvas(cardStudent, tpl, {
       widthMm: 81,
       heightMm: 116,
+      useKhmerNumerals: true,
     });
 
     const origBack: any = await origModule.renderBackCardToCanvas(tpl, {
@@ -694,5 +701,36 @@ describe('CardCanvasRenderer optional director stamp', () => {
       }
     }
     expect(darkTextPixelsChecked).toBeGreaterThan(0);
+  }, 15000);
+
+  it('renders cardNumber in Arabic numerals by default and Khmer numerals when useKhmerNumerals is true', async () => {
+    const { renderFrontCardToCanvas } = await import('../CardCanvasRenderer');
+    const { cardStudent, profile, cls } = makeFixture();
+    const tpl = applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear);
+
+    const arabicInput = { ...cardStudent, cardNumber: '078' };
+    const defaultCanvas: any = await renderFrontCardToCanvas(arabicInput, tpl, {
+      widthMm: tpl.cardWidthMm,
+      heightMm: tpl.cardHeightMm,
+    });
+    expect(defaultCanvas._texts).toContain('078');
+    expect(defaultCanvas._texts).not.toContain('០៧៨');
+
+    const khmerInput = { ...cardStudent, cardNumber: '០៧៨' };
+    const normalizedArabicCanvas: any = await renderFrontCardToCanvas(khmerInput, tpl, {
+      widthMm: tpl.cardWidthMm,
+      heightMm: tpl.cardHeightMm,
+      useKhmerNumerals: false,
+    });
+    expect(normalizedArabicCanvas._texts).toContain('078');
+    expect(normalizedArabicCanvas._texts).not.toContain('០៧៨');
+
+    const khmerCanvas: any = await renderFrontCardToCanvas(arabicInput, tpl, {
+      widthMm: tpl.cardWidthMm,
+      heightMm: tpl.cardHeightMm,
+      useKhmerNumerals: true,
+    });
+    expect(khmerCanvas._texts).toContain('០៧៨');
+    expect(khmerCanvas._texts).not.toContain('078');
   }, 15000);
 });

@@ -183,6 +183,7 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
                     stampOffsetXMm={draftTransform.offsetXMm}
                     stampOffsetYMm={draftTransform.offsetYMm}
                     hideStampOnCanvas={Boolean(stamp)}
+                    useKhmerNumerals={useKhmerNumerals}
                   />
                   {stamp && (
                     <CardStampOverlay

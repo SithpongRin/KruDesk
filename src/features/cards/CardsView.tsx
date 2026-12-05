@@ -284,7 +284,8 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
         printMode,
         (p) => setProgress(p),
         activeDirectorStamp,
-        savedStampTransform
+        savedStampTransform,
+        useKhmerNumerals
       );
 
       const fileName = buildExportFileName({

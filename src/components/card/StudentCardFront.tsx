@@ -15,6 +15,7 @@ interface StudentCardFrontProps {
   stampOffsetXMm?: number;
   stampOffsetYMm?: number;
   hideStampOnCanvas?: boolean;
+  useKhmerNumerals?: boolean;
 }
 
 /**

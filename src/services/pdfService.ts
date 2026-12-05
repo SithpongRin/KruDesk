@@ -97,7 +97,8 @@ export async function generateStudentCardsPdf(
   mode: PrintMode = 'duplex',
   onProgress?: (p: PdfGenerationProgress) => void,
   stamp?: SealImage | null,
-  stampTransform?: CardStampTransform
+  stampTransform?: CardStampTransform,
+  useKhmerNumerals = false
 ): Promise<Uint8Array> {
   const { PDFDocument, rgb } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
@@ -183,6 +184,7 @@ export async function generateStudentCardsPdf(
           stampScale: stampTransform?.scale,
           stampOffsetXMm: stampTransform?.offsetXMm,
           stampOffsetYMm: stampTransform?.offsetYMm,
+          useKhmerNumerals,
         });
         const frontBytes = await canvasToPngBuffer(frontCanvas);
         const frontImage = await pdfDoc.embedPng(frontBytes);

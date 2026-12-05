@@ -26,6 +26,7 @@ export interface RenderCardOptions {
   stampScale?: number;
   stampOffsetXMm?: number;
   stampOffsetYMm?: number;
+  useKhmerNumerals?: boolean;
 }
 
 export interface CardStampMetrics {
@@ -501,7 +502,8 @@ export async function renderFrontCardToCanvas(
       cy,
       cw,
       bh - 2 * innerPad,
-      blue
+      blue,
+      Boolean(options.useKhmerNumerals)
     );
   } else if (!isBottomPhoto) {
     let curY = cy + 2 * sRatio;
@@ -635,9 +637,10 @@ export async function renderFrontCardToCanvas(
     // Card Number / Prefix
     const fNum = Math.round(9.5 * sRatio);
     const yNum = photoY + fTitle + 3 * sRatio;
-    const cardNumText = student?.cardNumber
-      ? toKhmerNumerals(student.cardNumber)
-      : (student?.studentId ? toKhmerNumerals(student.studentId) : '');
+    const rawCardNum = student?.cardNumber || student?.studentId || '';
+    const cardNumText = rawCardNum
+      ? (options.useKhmerNumerals ? toKhmerNumerals(rawCardNum) : toArabicNumerals(rawCardNum))
+      : '';
 
     ctx.textAlign = 'center';
     if (cardNumText) {
@@ -1397,7 +1400,8 @@ async function renderLandscapeFrontCard(
   cy: number,
   cw: number,
   _ch: number,
-  blue: string
+  blue: string,
+  useKhmerNumerals = false
 ): Promise<{ x: number; y: number }> {
   // 1. Photo Box on Left: EXACT 30mm x 40mm (3.0 cm x 4.0 cm)
   const photoW = Math.round((template.photoBoxWidthMm || 30) * scale);
@@ -1424,7 +1428,11 @@ async function renderLandscapeFrontCard(
   }
 
   // Label under photo: អត្តលេខៈ / លេខៈ
-  const cardIdText = student?.studentId || (student?.cardNumber ? toKhmerNumerals(student.cardNumber) : '');
+  const cardIdText =
+    student?.studentId ||
+    (student?.cardNumber
+      ? (useKhmerNumerals ? toKhmerNumerals(student.cardNumber) : toArabicNumerals(student.cardNumber))
+      : '');
   ctx.fillStyle = blue;
   ctx.textAlign = 'center';
   ctx.font = `bold ${Math.round(10 * sRatio)}px ${FONT_BATTAMBANG}`;

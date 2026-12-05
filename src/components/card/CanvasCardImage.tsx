@@ -3,6 +3,7 @@ import type { Student } from '../../types/cardStudent';
 import { CardTemplate } from '../../types/template';
 import type { SealImage } from '../../utils/directorSeal';
 import { renderFrontCardToCanvas, renderBackCardToCanvas } from '../../services/CardCanvasRenderer';
+import { useAppStore } from '../../store/useAppStore';
 
 interface CanvasCardImageProps {
   side: 'front' | 'back';
@@ -17,6 +18,7 @@ interface CanvasCardImageProps {
   stampOffsetXMm?: number;
   stampOffsetYMm?: number;
   hideStampOnCanvas?: boolean;
+  useKhmerNumerals?: boolean;
 }
 
 /**
@@ -35,7 +37,10 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
   stampOffsetXMm,
   stampOffsetYMm,
   hideStampOnCanvas = false,
+  useKhmerNumerals,
 }) => {
+  const storeUseKhmerNumerals = useAppStore((s) => s.useKhmerNumerals);
+  const effectiveUseKhmerNumerals = useKhmerNumerals ?? storeUseKhmerNumerals;
   const widthMm = template.cardWidthMm || 64;
   const heightMm = template.cardHeightMm || 92;
   const displayW = widthMm * 5 * scale;
@@ -60,6 +65,7 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
     stampScale: canvasStamp ? stampScale ?? 1 : null,
     stampOffsetXMm: canvasStamp ? stampOffsetXMm ?? 0 : null,
     stampOffsetYMm: canvasStamp ? stampOffsetYMm ?? 0 : null,
+    useKhmerNumerals: side === 'front' ? effectiveUseKhmerNumerals : false,
   });
 
   useEffect(() => {
@@ -74,6 +80,7 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
                 stampScale,
                 stampOffsetXMm,
                 stampOffsetYMm,
+                useKhmerNumerals: effectiveUseKhmerNumerals,
               })
             : await renderBackCardToCanvas(template, { dpi });
         if (!cancelled) setSrc(canvas.toDataURL('image/png'));
