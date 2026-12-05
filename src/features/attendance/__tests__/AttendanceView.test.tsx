@@ -446,9 +446,9 @@ describe('AttendanceView Roll Call & Session workflow', () => {
       return r!;
     });
 
-    // Single-line row with 2-line clampable student name and all 4 roll-call buttons
-    expect(row.className).toContain('flex-nowrap');
-    expect(screen.getByText('កែវ ម៉ាលី').className).toContain('line-clamp-2');
+    // Phone row: full student name on top (never clamped), 4 roll-call buttons below
+    expect(row.className).toContain('flex-col');
+    expect(screen.getByText('កែវ ម៉ាលី').className).not.toContain('line-clamp');
     expect(container.querySelector(`[data-rollcall-btn="${s1}-present"]`)).toBeTruthy();
     expect(container.querySelector(`[data-rollcall-btn="${s1}-ច្ប"]`)).toBeTruthy();
     expect(container.querySelector(`[data-rollcall-btn="${s1}-អច្ប"]`)).toBeTruthy();

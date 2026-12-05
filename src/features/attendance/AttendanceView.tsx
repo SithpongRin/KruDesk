@@ -254,14 +254,14 @@ const RollCallStudentRow = memo<RollCallStudentRowProps>(
     return (
       <div
         data-rollcall-row={sid}
-        className="flex flex-nowrap sm:flex-wrap items-center justify-between gap-2 sm:gap-3 px-2 py-1.5 sm:p-3 rounded-xl sm:rounded-2xl bg-[#f5f5f7]/70 dark:bg-white/[0.04] border border-black/[0.04] dark:border-white/[0.06]"
+        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-3 px-2.5 py-2 sm:p-3 rounded-xl sm:rounded-2xl bg-[#f5f5f7]/70 dark:bg-white/[0.04] border border-black/[0.04] dark:border-white/[0.06]"
       >
-        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
-          <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-white dark:bg-white/[0.08] text-[10px] sm:text-xs font-bold flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white dark:bg-white/[0.08] text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0">
             {numLabel}
           </span>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-2 sm:truncate leading-[1.45] break-words">
+            <div className="text-[15px] sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] sm:truncate leading-[1.5] break-words">
               {student.nameKm}
             </div>
             <div className="hidden sm:block text-[11px] text-[#86868b] font-mono">
@@ -270,7 +270,7 @@ const RollCallStudentRow = memo<RollCallStudentRowProps>(
           </div>
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 justify-end">
+        <div className="grid grid-cols-4 gap-1.5 sm:flex sm:items-center sm:shrink-0 sm:justify-end">
           {ROLLCALL_BUTTONS.map((btn) => {
             const active = currentStatus === btn.code;
             return (
@@ -278,8 +278,9 @@ const RollCallStudentRow = memo<RollCallStudentRowProps>(
                 key={String(btn.code)}
                 type="button"
                 data-rollcall-btn={`${sid}-${btn.code ?? 'present'}`}
+                aria-label={btn.label}
                 onClick={() => onSelectStatus(sid, btn.code)}
-                className={`min-h-[40px] sm:min-h-[44px] min-w-[44px] sm:min-w-[56px] px-1.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all active:scale-95 ${
+                className={`w-full sm:w-auto min-h-[40px] sm:min-h-[44px] sm:min-w-[56px] px-1.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl text-[13px] sm:text-xs font-semibold whitespace-nowrap transition-all active:scale-95 ${
                   active
                     ? btn.activeCls
                     : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#e5e5ea] border border-black/[0.06] dark:border-white/[0.1]'
