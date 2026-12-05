@@ -180,7 +180,7 @@ export const StudentListSheet: React.FC<StudentListSheetProps> = ({
                       </td>
                       <td
                         className="border border-black px-1.5 py-0.5 text-[8.2pt]"
-                        style={{ fontFamily: "'Kantumruy Pro', Arial, sans-serif" }}
+                        style={{ fontFamily: "'Battambang', 'Khmer OS Battambang', Arial, sans-serif" }}
                       >
                         <FitText text={s.nameEn || ''} basePt={8.2} minPt={6.5} lineHeight={1.2} />
                       </td>
