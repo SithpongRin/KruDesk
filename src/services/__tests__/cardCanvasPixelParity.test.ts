@@ -457,28 +457,49 @@ describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original St
       }
     }
 
-    const backSepY = Math.floor(cy + Math.round(26 * sRatio) + 6 * sRatio);
-    let backHeaderDiff = 0;
-    let backOutsideHeaderDiff = 0;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
+    const borderLw = Math.max(1, Math.round(1.2 * sRatio));
+    const frameTopRow = Math.round(cardPad);
+    let backFrameBorderDiff = 0;
+    for (let x = Math.ceil(cardPad); x <= Math.floor(w - cardPad); x++) {
+      const i = (frameTopRow * w + x) * 4;
+      if (
+        origBack._rgba[i] !== copyBack._rgba[i] ||
+        origBack._rgba[i + 1] !== copyBack._rgba[i + 1] ||
+        origBack._rgba[i + 2] !== copyBack._rgba[i + 2]
+      ) {
+        backFrameBorderDiff++;
+      }
+    }
+
+    // All non-white interior pixels on back card must stay inset by >= safe-zone margins
+    // (top >= 10.5*sRatio, bottom >= 13.5*sRatio, left/right >= 7.5*sRatio) so front cuts never clip text.
+    const safeLeftX = Math.floor(cardPad + 7.5 * sRatio);
+    const safeRightX = Math.ceil(w - cardPad - 7.5 * sRatio);
+    const safeTopY = Math.floor(cardPad + 10.5 * sRatio);
+    const safeBottomY = Math.ceil(h - cardPad - 13.5 * sRatio);
+    const borderStop = borderLw + 1;
+    let backUnsafeInteriorPixels = 0;
+    let backInteriorChecked = 0;
+    for (let y = Math.ceil(cardPad + borderStop); y <= Math.floor(h - cardPad - borderStop); y++) {
+      for (let x = Math.ceil(cardPad + borderStop); x <= Math.floor(w - cardPad - borderStop); x++) {
         const i = (y * w + x) * 4;
-        const differs =
-          origBack._rgba[i] !== copyBack._rgba[i] ||
-          origBack._rgba[i + 1] !== copyBack._rgba[i + 1] ||
-          origBack._rgba[i + 2] !== copyBack._rgba[i + 2] ||
-          origBack._rgba[i + 3] !== copyBack._rgba[i + 3];
-        if (differs) {
-          if (y < backSepY) backHeaderDiff++;
-          else backOutsideHeaderDiff++;
+        const isNonWhite =
+          copyBack._rgba[i] < 250 ||
+          copyBack._rgba[i + 1] < 250 ||
+          copyBack._rgba[i + 2] < 250;
+        if (!isNonWhite) continue;
+        backInteriorChecked++;
+        if (x < safeLeftX || x > safeRightX || y < safeTopY || y > safeBottomY) {
+          backUnsafeInteriorPixels++;
         }
       }
     }
 
     expect(headerBandDiff).toBeGreaterThan(0);
     expect(outsideHeaderDiff).toBe(0);
-    expect(backHeaderDiff).toBeGreaterThan(0);
-    expect(backOutsideHeaderDiff).toBe(0);
+    expect(backFrameBorderDiff).toBe(0);
+    expect(backInteriorChecked).toBeGreaterThan(0);
+    expect(backUnsafeInteriorPixels).toBe(0);
   }, 15000);
 });
 
@@ -745,5 +766,45 @@ describe('CardCanvasRenderer optional director stamp', () => {
     });
     expect(canvas._texts).toContain('អនុវិទ្យាល័យ ដំណាក់ព្រីង');
     expect(canvas._texts).not.toContain('អនុ/វិទ្យាល័យ');
+  }, 15000);
+
+  it('keeps all non-white back-card interior pixels inside safe top, bottom, and side margins', async () => {
+    const { renderBackCardToCanvas } = await import('../CardCanvasRenderer');
+    const { profile, cls } = makeFixture();
+    const tpl = applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear);
+    const canvas: any = await renderBackCardToCanvas(tpl, {
+      widthMm: tpl.cardWidthMm,
+      heightMm: tpl.cardHeightMm,
+    });
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const pxPerMm = 300 / 25.4;
+    const marginPx = (tpl.whiteMarginMm || 3) * pxPerMm;
+    const sRatio = (w - 2 * marginPx) / 233;
+    const cardPad = marginPx + 0.6 * sRatio;
+    const borderStop = Math.max(1, Math.round(1.2 * sRatio)) + 1;
+
+    const safeLeftX = Math.floor(cardPad + 7.5 * sRatio);
+    const safeRightX = Math.ceil(w - cardPad - 7.5 * sRatio);
+    const safeTopY = Math.floor(cardPad + 10.5 * sRatio);
+    const safeBottomY = Math.ceil(h - cardPad - 13.5 * sRatio);
+
+    let checked = 0;
+    let unsafe = 0;
+    for (let y = Math.ceil(cardPad + borderStop); y <= Math.floor(h - cardPad - borderStop); y++) {
+      for (let x = Math.ceil(cardPad + borderStop); x <= Math.floor(w - cardPad - borderStop); x++) {
+        const i = (y * w + x) * 4;
+        if (canvas._rgba[i] < 250 || canvas._rgba[i + 1] < 250 || canvas._rgba[i + 2] < 250) {
+          checked++;
+          if (x < safeLeftX || x > safeRightX || y < safeTopY || y > safeBottomY) {
+            unsafe++;
+          }
+        }
+      }
+    }
+
+    expect(checked).toBeGreaterThan(0);
+    expect(unsafe).toBe(0);
   }, 15000);
 });

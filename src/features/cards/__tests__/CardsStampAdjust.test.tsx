@@ -201,10 +201,10 @@ describe('CardsView & CardPreviewModal director stamp resize/position', () => {
     render(<CardsView profile={PROFILE} />);
     await screen.findByTestId('cards-stamp-toolbar');
 
-    // Switch to back side first and check default starts at 95%
+    // Switch to back side first and check default starts at 100%
     fireEvent.click(screen.getByText('ក្រោយ (Duplex)'));
     const defaultBackCards = await screen.findAllByTestId('mock-card-back');
-    expect(defaultBackCards[0].getAttribute('data-back-scale')).toBe('95');
+    expect(defaultBackCards[0].getAttribute('data-back-scale')).toBe('100');
 
     // Open calibration panel («គម្លាត & បន្ទាត់កាត់») and switch to 92%
     fireEvent.click(screen.getByText('គម្លាត & បន្ទាត់កាត់'));
@@ -219,7 +219,7 @@ describe('CardsView & CardPreviewModal director stamp resize/position', () => {
     await waitFor(() => expect(generatePdfMock).toHaveBeenCalledTimes(1));
     expect(generatePdfMock.mock.calls[0][2].backScalePercent).toBe(92);
 
-    // Reset back to default 95% cleanly for following tests
-    fireEvent.click(screen.getByTestId('back-scale-preset-95'));
+    // Reset back to default 100% cleanly for following tests
+    fireEvent.click(screen.getByTestId('back-scale-preset-100'));
   }, 15000);
 });

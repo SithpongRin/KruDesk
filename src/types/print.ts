@@ -24,6 +24,8 @@ export interface PrintSettings {
   duplexOffsetYmM: number; // vertical shift in mm for back pages
   /** Optional proportional shrink for back cards (80..100%, default 100%) to guard against duplex cut drift */
   backScalePercent?: number;
+  /** Marks that backScalePercent was intentionally customized by the user (prevents old 95% auto-default carryover) */
+  backScaleUserSet?: boolean;
 
   // Cutting guides
   showCuttingGuides: boolean;

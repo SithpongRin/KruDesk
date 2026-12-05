@@ -43,6 +43,7 @@ import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import {
   computeSheetLayout,
   downloadPdf,
+  generateDuplexCalibrationPdf,
   generateStudentCardsPdf,
   type PdfGenerationProgress,
 } from '../../services/pdfService';
@@ -714,9 +715,7 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                             : 'bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]'
                         }`}
                       >
-                        {pct === 100
-                          ? '100% (ដើម)'
-                          : pct === DEFAULT_BACK_SCALE_PERCENT
+                        {pct === DEFAULT_BACK_SCALE_PERCENT
                           ? `${fmtUi(pct)}% (លំនាំដើម)`
                           : `${fmtUi(pct)}%`}
                       </button>
@@ -754,19 +753,46 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                       បង្ហាញបន្ទាត់កាត់ (Cutting Guides)
                     </span>
                   </label>
-                  <AppleButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      void savePrintSettings();
-                      addToast({
-                        type: 'success',
-                        title: 'រក្សាទុកការកំណត់បោះពុម្ពរួចរាល់!',
-                      });
-                    }}
-                  >
-                    រក្សាទុកការកំណត់
-                  </AppleButton>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AppleButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        void (async () => {
+                          try {
+                            const bytes = await generateDuplexCalibrationPdf(
+                              effectiveTemplate,
+                              effectiveSettings
+                            );
+                            downloadPdf(bytes, 'តេស្តតម្រឹមមុខក្រោយ_A4.pdf');
+                            addToast({
+                              type: 'info',
+                              title: 'ទាញយកសន្លឹកតេស្តតម្រឹម (១ សន្លឹក) រួចរាល់',
+                              message:
+                                'Print Actual Size (100%) + Long Edge រួចឆ្លុះភ្លើងមើលលេខលើខ្សែខ្វែងក្រហមដែលត្រូវនឹងសញ្ញា + ខៀវ រួចបូកលេខនោះបន្ថែមលើ Duplex X/Y Offset បច្ចុប្បន្ន។',
+                            });
+                          } catch (err) {
+                            console.error('Calibration PDF failed:', err);
+                          }
+                        })();
+                      }}
+                    >
+                      តេស្តតម្រឹម (១ សន្លឹក)
+                    </AppleButton>
+                    <AppleButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        void savePrintSettings();
+                        addToast({
+                          type: 'success',
+                          title: 'រក្សាទុកការកំណត់បោះពុម្ពរួចរាល់!',
+                        });
+                      }}
+                    >
+                      រក្សាទុកការកំណត់
+                    </AppleButton>
+                  </div>
                 </div>
               </div>
             )}

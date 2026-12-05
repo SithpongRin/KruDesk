@@ -301,7 +301,7 @@ export interface SheetLayout {
   cuttingGuideLengthMm: number;
 }
 
-export const DEFAULT_BACK_SCALE_PERCENT = 95;
+export const DEFAULT_BACK_SCALE_PERCENT = 100;
 export const MIN_BACK_SCALE_PERCENT = 80;
 export const MAX_BACK_SCALE_PERCENT = 100;
 

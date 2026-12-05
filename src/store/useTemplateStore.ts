@@ -166,6 +166,7 @@ export const useTemplateStore = create<TemplateStoreState>((set, get) => ({
     const next: PrintSettings = {
       ...get().printSettings,
       [key]: value,
+      ...(key === 'backScalePercent' ? { backScaleUserSet: true } : {}),
     };
     set({ printSettings: next });
     void db.settings.put({ key: 'printSettings', value: next }).catch(() => {});
@@ -187,12 +188,26 @@ export const useTemplateStore = create<TemplateStoreState>((set, get) => ({
       (await db.templates.get(defaultReferenceTemplate.id)) ||
       defaultReferenceTemplate;
     const savedPrint = await db.settings.get('printSettings');
+    const rawSavedPrint = (savedPrint?.value as Partial<PrintSettings>) || undefined;
+    // One-time migration: v1 (e51ac4c) briefly defaulted backScalePercent to 95 and wrote
+    // the full object whenever any offset changed. Restore to 100 unless user explicitly set it.
+    const needsBackScaleMigration =
+      rawSavedPrint !== undefined &&
+      !rawSavedPrint.backScaleUserSet &&
+      rawSavedPrint.backScalePercent === 95;
+    const mergedPrint: PrintSettings = {
+      ...defaultPrintSettings,
+      ...(rawSavedPrint || {}),
+      ...(needsBackScaleMigration
+        ? { backScalePercent: 100, backScaleUserSet: true }
+        : {}),
+    };
+    if (needsBackScaleMigration) {
+      await db.settings.put({ key: 'printSettings', value: mergedPrint });
+    }
     set({
       currentTemplate: { ...saved },
-      printSettings: {
-        ...defaultPrintSettings,
-        ...((savedPrint?.value as Partial<PrintSettings>) || {}),
-      },
+      printSettings: mergedPrint,
       isCustomized: saved.id !== defaultReferenceTemplate.id,
       isInitialized: true,
     });

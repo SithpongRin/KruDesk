@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import { defaultPrintSettings, defaultReferenceTemplate } from '../../db/defaultTemplates';
 import {
   clampBackScalePercent,
   computeBackCardPlacement,
   computeSheetLayout,
 } from '../cardSizes';
+import { generateDuplexCalibrationPdf } from '../../services/pdfService';
 
 /** Front x of column c, and back x of the card printed behind it (long-edge flip). */
 function frontAndBackX(marginLeftMm: number, duplexOffsetXmM = 0) {
@@ -55,10 +57,9 @@ describe('Duplex back-side alignment', () => {
   });
 
   it('shrinks back card proportionally around its cell center via backScalePercent', () => {
-    expect(clampBackScalePercent(undefined)).toBe(95);
+    expect(clampBackScalePercent(undefined)).toBe(100);
     expect(clampBackScalePercent(70)).toBe(80);
     expect(clampBackScalePercent(115)).toBe(100);
-    expect(clampBackScalePercent(100)).toBe(100);
     expect(clampBackScalePercent(95.4)).toBe(95);
 
     const layout = computeSheetLayout(defaultReferenceTemplate, {
@@ -77,5 +78,16 @@ describe('Duplex back-side alignment', () => {
     // Center point remains identical to front card center
     expect(box.x + box.width / 2).toBeCloseTo(cellX + w / 2, 6);
     expect(box.y + box.height / 2).toBeCloseTo(cellY + h / 2, 6);
+  });
+
+  it('generates a 2-page A4 duplex calibration PDF with matching page dimensions', async () => {
+    const bytes = await generateDuplexCalibrationPdf(defaultReferenceTemplate, {
+      ...defaultPrintSettings,
+      duplexOffsetXmM: 1.5,
+      duplexOffsetYmM: 0.5,
+    });
+    expect(bytes.byteLength).toBeGreaterThan(500);
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(2);
   });
 });

@@ -1254,9 +1254,11 @@ export async function renderBackCardToCanvas(
   ctx.lineWidth = 1.2 * sRatio;
   ctx.strokeRect(bx, by, bw, bh);
 
-  const innerPad = 4 * sRatio;
+  const innerPad = 8 * sRatio;
+  const topPad = 11 * sRatio;
+  const bottomPad = 14 * sRatio;
   const cx = bx + innerPad;
-  let curY = by + innerPad;
+  let curY = by + topPad;
   const cw = bw - 2 * innerPad;
   installTextBoundsGuard(ctx, cx, cx + cw);
 
@@ -1322,7 +1324,7 @@ export async function renderBackCardToCanvas(
   const ruleFontSize = Math.round(8.5 * sRatio);
   ctx.font = `normal ${ruleFontSize}px ${FONT_BATTAMBANG}`;
 
-  const availableRulesHeight = (by + bh - 40 * sRatio) - curY;
+  const availableRulesHeight = (by + bh - bottomPad - 36 * sRatio) - curY;
   const ruleGap = Math.min(18 * sRatio, availableRulesHeight / (rules.length || 1));
 
   for (let i = 0; i < rules.length; i++) {
@@ -1344,8 +1346,8 @@ export async function renderBackCardToCanvas(
     curY += ruleGap;
   }
 
-  // Footer area: Clean separation and centered barcode (No phone numbers)
-  const footerY = by + bh - innerPad - 24 * sRatio;
+  // Footer area: Clean separation and centered barcode with extra bottom margin so front-cut never clips it
+  const footerY = by + bh - bottomPad - 24 * sRatio;
   ctx.strokeStyle = `${blue}30`;
   ctx.lineWidth = 0.8 * sRatio;
   ctx.beginPath();
