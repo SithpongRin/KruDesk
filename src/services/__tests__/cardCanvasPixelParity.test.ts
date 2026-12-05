@@ -42,6 +42,7 @@ function createRgbaCanvas(width: number, height: number) {
     strokeStyle: string;
     lineWidth: number;
     globalAlpha: number;
+    globalCompositeOperation: string;
     font: string;
     textAlign: string;
     textBaseline: string;
@@ -52,6 +53,7 @@ function createRgbaCanvas(width: number, height: number) {
     strokeStyle: '#000000',
     lineWidth: 1,
     globalAlpha: 1,
+    globalCompositeOperation: 'source-over',
     font: '14px Battambang',
     textAlign: 'left',
     textBaseline: 'top',
@@ -62,6 +64,7 @@ function createRgbaCanvas(width: number, height: number) {
         strokeStyle: this.strokeStyle,
         lineWidth: this.lineWidth,
         globalAlpha: this.globalAlpha,
+        globalCompositeOperation: this.globalCompositeOperation,
         font: this.font,
         textAlign: this.textAlign,
         textBaseline: this.textBaseline,
@@ -87,9 +90,18 @@ function createRgbaCanvas(width: number, height: number) {
       if (ix < 0 || ix >= width || iy < 0 || iy >= height) return;
       const idx = (iy * width + ix) * 4;
       const a = Math.max(0, Math.min(1, alpha * this.globalAlpha));
-      buf[idx] = Math.round(buf[idx] * (1 - a) + rgb[0] * a);
-      buf[idx + 1] = Math.round(buf[idx + 1] * (1 - a) + rgb[1] * a);
-      buf[idx + 2] = Math.round(buf[idx + 2] * (1 - a) + rgb[2] * a);
+      if (this.globalCompositeOperation === 'multiply') {
+        const mr = (buf[idx] * rgb[0]) / 255;
+        const mg = (buf[idx + 1] * rgb[1]) / 255;
+        const mb = (buf[idx + 2] * rgb[2]) / 255;
+        buf[idx] = Math.round(buf[idx] * (1 - a) + mr * a);
+        buf[idx + 1] = Math.round(buf[idx + 1] * (1 - a) + mg * a);
+        buf[idx + 2] = Math.round(buf[idx + 2] * (1 - a) + mb * a);
+      } else {
+        buf[idx] = Math.round(buf[idx] * (1 - a) + rgb[0] * a);
+        buf[idx + 1] = Math.round(buf[idx + 1] * (1 - a) + rgb[1] * a);
+        buf[idx + 2] = Math.round(buf[idx + 2] * (1 - a) + rgb[2] * a);
+      }
       buf[idx + 3] = 255;
     },
     fillRect(x: number, y: number, w: number, h: number) {
@@ -611,5 +623,48 @@ describe('CardCanvasRenderer optional director stamp', () => {
     expect(Math.abs(diffMinY - expectedY)).toBeLessThanOrEqual(2);
     expect(Math.abs(diffMaxX - diffMinX + 1 - expectedSize)).toBeLessThanOrEqual(2);
     expect(Math.abs(diffMaxY - diffMinY + 1 - expectedSize)).toBeLessThanOrEqual(2);
+  }, 15000);
+
+  it('blends the stamp with multiply so residual pale paper pixels never wash out dark blue card text', async () => {
+    restoreMocks?.();
+    const hazyUrl = 'data:image/png;base64,TEST_HAZY_STAMP';
+    const hazyRgba = new Uint8ClampedArray(stampW * stampH * 4);
+    for (let i = 0; i < hazyRgba.length; i += 4) {
+      hazyRgba[i] = 242;
+      hazyRgba[i + 1] = 242;
+      hazyRgba[i + 2] = 242;
+      hazyRgba[i + 3] = 190;
+    }
+    restoreMocks = installCanvasMocks({ url: hazyUrl, width: stampW, height: stampH, rgba: hazyRgba });
+
+    const { renderFrontCardToCanvas } = await import('../CardCanvasRenderer');
+    const { cardStudent, profile, cls } = makeFixture();
+    const tpl = applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear);
+    const withoutStamp: any = await renderFrontCardToCanvas(cardStudent, tpl, {
+      widthMm: tpl.cardWidthMm,
+      heightMm: tpl.cardHeightMm,
+    });
+    const withHazyStamp: any = await renderFrontCardToCanvas(cardStudent, tpl, {
+      widthMm: tpl.cardWidthMm,
+      heightMm: tpl.cardHeightMm,
+      stamp: { dataUrl: hazyUrl, width: stampW, height: stampH },
+    });
+
+    // Dark blue text pixels under the stamp must stay dark (never washed out above luminance 140)
+    let darkTextPixelsChecked = 0;
+    for (let i = 0; i < withoutStamp._rgba.length; i += 4) {
+      const r0 = withoutStamp._rgba[i];
+      const g0 = withoutStamp._rgba[i + 1];
+      const b0 = withoutStamp._rgba[i + 2];
+      // Identify dark blue text pixels rendered on the card
+      if (r0 < 50 && g0 < 90 && b0 > 100) {
+        darkTextPixelsChecked++;
+        const r1 = withHazyStamp._rgba[i];
+        const g1 = withHazyStamp._rgba[i + 1];
+        expect(r1).toBeLessThan(60);
+        expect(g1).toBeLessThan(100);
+      }
+    }
+    expect(darkTextPixelsChecked).toBeGreaterThan(0);
   }, 15000);
 });

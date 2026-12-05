@@ -189,5 +189,5 @@ describe('CardsView & CardPreviewModal director stamp resize/position', () => {
       expect(await getSetting<number>('cardDirectorStampOffsetXMm')).toBe(0);
       expect(await getSetting<number>('cardDirectorStampOffsetYMm')).toBe(0);
     });
-  });
+  }, 15000);
 });

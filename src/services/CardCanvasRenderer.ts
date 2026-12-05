@@ -353,6 +353,7 @@ async function drawDirectorStamp(
 
     ctx.save();
     ctx.globalAlpha = STAMP_OPACITY;
+    ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(
       img,
       box.xMm * pxPerMm,

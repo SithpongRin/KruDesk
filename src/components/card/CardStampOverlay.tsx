@@ -245,7 +245,7 @@ export const CardStampOverlay: React.FC<CardStampOverlayProps> = ({
         src={stamp.dataUrl}
         alt="ត្រានាយក"
         draggable={false}
-        className="w-full h-full object-contain pointer-events-none select-none"
+        className="w-full h-full object-contain pointer-events-none select-none mix-blend-multiply"
         style={{ opacity: STAMP_OPACITY }}
       />
 
