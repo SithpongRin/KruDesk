@@ -29,9 +29,19 @@ import {
 import { useTemplateStore } from '../../../store/useTemplateStore';
 import { AppleSidebar } from '../../../components/layout/AppleSidebar';
 
-const { mockSignInWithPopup, mockSignInWithRedirect, MockGoogleAuthProvider } = vi.hoisted(() => {
+const {
+  mockSignInWithPopup,
+  mockSignInWithRedirect,
+  MockGoogleAuthProvider,
+  mockOnAuthStateChanged,
+  mockGetRedirectResult,
+  mockIsFirebaseConfigured,
+} = vi.hoisted(() => {
   const popupMock = vi.fn();
   const redirectMock = vi.fn();
+  const onAuthStateChangedMock = vi.fn();
+  const getRedirectResultMock = vi.fn().mockResolvedValue(null);
+  const isFirebaseConfiguredMock = vi.fn().mockReturnValue(false);
   class ProviderMock {
     setCustomParameters = vi.fn();
   }
@@ -39,6 +49,9 @@ const { mockSignInWithPopup, mockSignInWithRedirect, MockGoogleAuthProvider } = 
     mockSignInWithPopup: popupMock,
     mockSignInWithRedirect: redirectMock,
     MockGoogleAuthProvider: ProviderMock,
+    mockOnAuthStateChanged: onAuthStateChangedMock,
+    mockGetRedirectResult: getRedirectResultMock,
+    mockIsFirebaseConfigured: isFirebaseConfiguredMock,
   };
 });
 
@@ -46,6 +59,7 @@ vi.mock('../../../services/firebase/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/firebase/client')>();
   return {
     ...actual,
+    isFirebaseConfigured: mockIsFirebaseConfigured,
     getFirebaseServices: vi.fn().mockResolvedValue({ auth: { currentUser: null } }),
   };
 });
@@ -54,6 +68,8 @@ vi.mock('firebase/auth', () => ({
   GoogleAuthProvider: MockGoogleAuthProvider,
   signInWithPopup: mockSignInWithPopup,
   signInWithRedirect: mockSignInWithRedirect,
+  onAuthStateChanged: mockOnAuthStateChanged,
+  getRedirectResult: mockGetRedirectResult,
 }));
 
 describe('Auth & Admin UI and offline cache (§4)', () => {
@@ -74,8 +90,11 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+    mockIsFirebaseConfigured.mockReturnValue(false);
+    mockGetRedirectResult.mockResolvedValue(null);
     setPageReloadHandlerForTest(null);
     deactivateUserDatabase();
     cleanup();
@@ -200,6 +219,49 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
 
     await useAuthStore.getState().signIn();
     expect(useAuthStore.getState().authError).toBe('ការចូលប្រើត្រូវបានបោះបង់។');
+  });
+
+  it('initAuth sets authReady=true with Khmer error after 15 s if onAuthStateChanged never fires, and normal handler still wins if it fires later', async () => {
+    vi.useFakeTimers();
+    mockIsFirebaseConfigured.mockReturnValue(true);
+    useAuthStore.setState({
+      authReady: false,
+      authRequired: true,
+      user: null,
+      status: null,
+      isAdmin: false,
+      authError: null,
+      userDbReady: false,
+    });
+
+    let capturedCallback: ((user: unknown) => Promise<void>) | null = null;
+    mockOnAuthStateChanged.mockImplementation((_auth, cb) => {
+      capturedCallback = cb;
+      return vi.fn();
+    });
+
+    const cleanupAuth = useAuthStore.getState().initAuth();
+    // Flush Promise.all([getFirebaseServices(), import('firebase/auth')])
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useAuthStore.getState().authReady).toBe(false);
+
+    // Advance 14.9 s -> still waiting
+    await vi.advanceTimersByTimeAsync(14_900);
+    expect(useAuthStore.getState().authReady).toBe(false);
+
+    // Advance past 15 s -> safety timeout shows LoginScreen with Khmer message
+    await vi.advanceTimersByTimeAsync(200);
+    expect(useAuthStore.getState().authReady).toBe(true);
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().authError).toBeTruthy();
+
+    // If Firebase fires later (e.g. signed-out null event), normal handler still wins and clears error
+    expect(capturedCallback).toBeTypeOf('function');
+    await capturedCallback!(null);
+    expect(useAuthStore.getState().authReady).toBe(true);
+    expect(useAuthStore.getState().authError).toBeNull();
+
+    cleanupAuth();
   });
 
   it('renders LoginScreen with Google sign-in button and admin approval notice', () => {

@@ -18,7 +18,7 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PdfPreviewModal } from '../components/common/PdfPreviewModal';
 import { AuthStatusScreen } from '../features/auth/AuthStatusScreen';
 import { LoginScreen } from '../features/auth/LoginScreen';
-import { useAuthStore } from '../features/auth/useAuthStore';
+import { triggerPageReload, useAuthStore } from '../features/auth/useAuthStore';
 import { FirstSignInConflictModal } from '../features/sync/FirstSignInConflictModal';
 import { LegacyImportModal } from '../features/sync/LegacyImportModal';
 import { useSyncStore } from '../services/sync/useSyncStore';
@@ -75,6 +75,7 @@ export const App: React.FC = () => {
     activeDbName,
     userDbReady,
     initAuth,
+    signOut,
   } = useAuthStore();
   const {
     enabled: syncEnabled,
@@ -283,10 +284,21 @@ export const App: React.FC = () => {
     );
   }
 
+  const diagnostics: StartupDiagnostics = {
+    auth: authReady,
+    user: !authRequired || Boolean(user),
+    approved: !authRequired || isAdmin || status === 'approved',
+    db: !authRequired || userDbReady,
+    profile: isProfileLoaded,
+    prefs: isReady,
+  };
+
   return (
     <AppInner
       key={activeDbName}
       isReady={isReady && isProfileLoaded && authReady && canAccessUserDb}
+      diagnostics={diagnostics}
+      onSignOutAndRetry={signOut}
       profile={profile}
       activeView={activeView}
       isAdmin={isAdmin}
@@ -295,16 +307,48 @@ export const App: React.FC = () => {
   );
 };
 
+export interface StartupDiagnostics {
+  auth: boolean;
+  user: boolean;
+  approved: boolean;
+  db: boolean;
+  profile: boolean;
+  prefs: boolean;
+}
+
+export function formatStartupDiagnostics(d: StartupDiagnostics): string {
+  return [
+    `auth:${d.auth ? '✓' : '✗'}`,
+    `user:${d.user ? '✓' : '✗'}`,
+    `approved:${d.approved ? '✓' : '✗'}`,
+    `db:${d.db ? '✓' : '✗'}`,
+    `profile:${d.profile ? '✓' : '✗'}`,
+    `prefs:${d.prefs ? '✓' : '✗'}`,
+  ].join(' ');
+}
+
 const AppInner: React.FC<{
   isReady: boolean;
+  diagnostics: StartupDiagnostics;
+  onSignOutAndRetry: () => Promise<void>;
   profile: Profile | undefined;
   activeView: ReturnType<typeof useAppStore.getState>['activeView'];
   isAdmin: boolean;
   toastPortal: React.ReactNode;
-}> = ({ isReady, profile, activeView, isAdmin, toastPortal }) => {
+}> = ({
+  isReady,
+  diagnostics,
+  onSignOutAndRetry,
+  profile,
+  activeView,
+  isAdmin,
+  toastPortal,
+}) => {
   const [provinceDismissed, setProvinceDismissed] = useState(false);
   const [selectedProvince, setSelectedProvince] = useState('កណ្ដាល');
   const [savingProvince, setSavingProvince] = useState(false);
+  const [stuckTimedOut, setStuckTimedOut] = useState(false);
+  const [retryingSignOut, setRetryingSignOut] = useState(false);
   const isPhone = useIsPhone();
   const {
     setActiveView,
@@ -326,15 +370,59 @@ const AppInner: React.FC<{
     }
   }, [activeView, isAdmin, isPhone, setActiveView]);
 
+  useEffect(() => {
+    if (isReady) {
+      setStuckTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setStuckTimedOut(true);
+    }, 12_000);
+    return () => clearTimeout(timer);
+  }, [isReady]);
+
   if (!isReady) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#f5f5f7] dark:bg-[#111214]">
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#f5f5f7] dark:bg-[#111214] px-6">
         <h2 className="animate-pulse">
           <KruDeskWordmark className="text-4xl" />
         </h2>
-        <p className="text-xs text-[#86868b] mt-1 font-kantumruy">
+        <p className="text-xs text-[#86868b] mt-1 font-kantumruy text-center">
           កំពុងរៀបចំប្រព័ន្ធ និងទិន្នន័យក្នុងម៉ាស៊ីន (IndexedDB)...
         </p>
+        <p
+          data-testid="startup-diagnostics"
+          className="text-[11px] font-mono text-[#86868b] dark:text-[#98989d] mt-1.5 text-center select-all"
+        >
+          {formatStartupDiagnostics(diagnostics)}
+        </p>
+        {stuckTimedOut && (
+          <div className="mt-5 flex flex-col items-center gap-3 max-w-sm">
+            <p className="text-xs text-[#6e6e73] dark:text-[#98989d] text-center font-kantumruy">
+              បើនៅតែជាប់ សូមថតអេក្រង់នេះផ្ញើមកអ្នកគ្រប់គ្រង
+            </p>
+            <div className="flex flex-col sm:flex-row items-center gap-2.5">
+              <AppleButton
+                variant="primary"
+                size="sm"
+                onClick={() => triggerPageReload()}
+              >
+                ព្យាយាមម្ដងទៀត
+              </AppleButton>
+              <AppleButton
+                variant="secondary"
+                size="sm"
+                disabled={retryingSignOut}
+                onClick={() => {
+                  setRetryingSignOut(true);
+                  void onSignOutAndRetry().finally(() => setRetryingSignOut(false));
+                }}
+              >
+                ចូលប្រើម្ដងទៀត
+              </AppleButton>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

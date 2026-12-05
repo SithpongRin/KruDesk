@@ -226,7 +226,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     let cancelled = false;
+    let authStateResolved = false;
     let unsubAuth: (() => void) | null = null;
+    let authFallbackTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      authFallbackTimer = null;
+      if (cancelled || authStateResolved) return;
+      set({
+        authReady: true,
+        user: null,
+        status: null,
+        isAdmin: false,
+        isChecking: false,
+        userDbReady: false,
+        authError: 'ការតភ្ជាប់ផ្ទៀងផ្ទាត់គណនីចំណាយពេលយូរពេក។ សូមព្យាយាមចូលប្រើម្ដងទៀត។',
+      });
+    }, 15_000);
+
+    const clearFallbackTimer = () => {
+      if (authFallbackTimer) {
+        clearTimeout(authFallbackTimer);
+        authFallbackTimer = null;
+      }
+    };
 
     const handleOnlineRecheck = () => {
       if (currentFirebaseUser) {
@@ -258,6 +279,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
 
         unsubAuth = authMod.onAuthStateChanged(auth, async (fbUser) => {
+          authStateResolved = true;
+          clearFallbackTimer();
           if (cancelled) return;
           cleanupDataSubscriptions();
           currentFirebaseUser = fbUser;
@@ -406,6 +429,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           }
         });
       } catch (err) {
+        authStateResolved = true;
+        clearFallbackTimer();
         if (cancelled) return;
         set({
           authReady: true,
@@ -418,6 +443,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     return () => {
       cancelled = true;
+      clearFallbackTimer();
       cleanupDataSubscriptions();
       stopSyncEngine();
       if (unsubAuth) {
@@ -493,10 +519,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     cleanupDataSubscriptions();
     currentFirebaseUser = null;
     deactivateUserDatabase();
+    let signOutTimer: ReturnType<typeof setTimeout> | null = null;
     try {
-      await signOutFirebase();
+      await Promise.race([
+        signOutFirebase().finally(() => {
+          if (signOutTimer) {
+            clearTimeout(signOutTimer);
+            signOutTimer = null;
+          }
+        }),
+        new Promise<void>((resolve) => {
+          signOutTimer = setTimeout(() => {
+            signOutTimer = null;
+            resolve();
+          }, 3_000);
+        }),
+      ]);
     } finally {
       set({
+        authReady: true,
         user: null,
         status: null,
         isAdmin: false,
