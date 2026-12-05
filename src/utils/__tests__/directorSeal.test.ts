@@ -103,10 +103,16 @@ describe('computeCardStampBox (student card director stamp)', () => {
     const maxX = baseInput.frameMm.x + baseInput.frameMm.w - baseInput.frameMm.lineWidthMm / 2;
     const minY = baseInput.frameMm.y + baseInput.frameMm.lineWidthMm / 2;
     const maxY = baseInput.frameMm.y + baseInput.frameMm.h - baseInput.frameMm.lineWidthMm / 2;
-    expect(clampedRight.xMm).toBeGreaterThanOrEqual(minX);
-    expect(clampedRight.xMm + clampedRight.widthMm).toBeCloseTo(maxX, 6);
-    expect(clampedRight.yMm).toBeGreaterThanOrEqual(minY);
-    expect(clampedRight.yMm + clampedRight.heightMm).toBeCloseTo(maxY, 6);
+    expect(clampedRight.xMm).toBeGreaterThanOrEqual(minX - clampedRight.widthMm * 0.45);
+    expect(clampedRight.xMm + clampedRight.widthMm).toBeCloseTo(
+      maxX + clampedRight.widthMm * 0.45,
+      6
+    );
+    expect(clampedRight.yMm).toBeGreaterThanOrEqual(minY - clampedRight.heightMm * 0.45);
+    expect(clampedRight.yMm + clampedRight.heightMm).toBeCloseTo(
+      maxY + clampedRight.heightMm * 0.45,
+      6
+    );
   });
 });
 
@@ -160,65 +166,5 @@ describe('director stamp / signature images', () => {
     expect(data[0]).toBeGreaterThanOrEqual(200);
     expect(data[1]).toBeLessThan(140);
     expect(data[2]).toBeLessThan(140);
-  });
-});
-
-describe('computeCardStampBox (student card director stamp)', () => {
-  const baseInput = {
-    cardWidthMm: 81,
-    cardHeightMm: 116,
-    frameMm: { x: 3.3, y: 3.3, w: 74.4, h: 109.4, lineWidthMm: 0.4 },
-    anchorMm: { x: 22, y: 92 },
-    aspectRatio: 1,
-  };
-
-  it('defaults to 20mm square centered on anchorMm', () => {
-    const box = computeCardStampBox(baseInput);
-    expect(box.scale).toBe(1);
-    expect(box.widthMm).toBeCloseTo(20, 6);
-    expect(box.heightMm).toBeCloseTo(20, 6);
-    expect(box.xMm).toBeCloseTo(12, 6);
-    expect(box.yMm).toBeCloseTo(82, 6);
-    expect(box.leftFrac).toBeCloseTo(12 / 81, 6);
-    expect(box.topFrac).toBeCloseTo(82 / 116, 6);
-    expect(box.widthFrac).toBeCloseTo(20 / 81, 6);
-    expect(box.heightFrac).toBeCloseTo(20 / 116, 6);
-  });
-
-  it('scales proportionally around center and clamps scale between 0.4 and 2.2', () => {
-    const small = computeCardStampBox({ ...baseInput, scale: 0.5 });
-    expect(small.widthMm).toBeCloseTo(10, 6);
-    expect(small.heightMm).toBeCloseTo(10, 6);
-    expect(small.xMm + small.widthMm / 2).toBeCloseTo(22, 6);
-    expect(small.yMm + small.heightMm / 2).toBeCloseTo(92, 6);
-
-    expect(computeCardStampBox({ ...baseInput, scale: 0.1 }).scale).toBe(0.4);
-    expect(computeCardStampBox({ ...baseInput, scale: 5 }).scale).toBe(2.2);
-  });
-
-  it('shifts by offsets and clamps strictly inside the card blue frame', () => {
-    const moved = computeCardStampBox({
-      ...baseInput,
-      offsetXMm: 10,
-      offsetYMm: -15,
-    });
-    expect(moved.xMm).toBeCloseTo(22, 6);
-    expect(moved.yMm).toBeCloseTo(67, 6);
-    expect(moved.clampedOffsetXMm).toBeCloseTo(10, 6);
-    expect(moved.clampedOffsetYMm).toBeCloseTo(-15, 6);
-
-    const clampedRight = computeCardStampBox({
-      ...baseInput,
-      offsetXMm: 60,
-      offsetYMm: 60,
-    });
-    const minX = baseInput.frameMm.x + baseInput.frameMm.lineWidthMm / 2;
-    const maxX = baseInput.frameMm.x + baseInput.frameMm.w - baseInput.frameMm.lineWidthMm / 2;
-    const minY = baseInput.frameMm.y + baseInput.frameMm.lineWidthMm / 2;
-    const maxY = baseInput.frameMm.y + baseInput.frameMm.h - baseInput.frameMm.lineWidthMm / 2;
-    expect(clampedRight.xMm).toBeGreaterThanOrEqual(minX);
-    expect(clampedRight.xMm + clampedRight.widthMm).toBeCloseTo(maxX, 6);
-    expect(clampedRight.yMm).toBeGreaterThanOrEqual(minY);
-    expect(clampedRight.yMm + clampedRight.heightMm).toBeCloseTo(maxY, 6);
   });
 });

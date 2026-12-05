@@ -46,6 +46,7 @@ function createRgbaCanvas(width: number, height: number) {
     font: string;
     textAlign: string;
     textBaseline: string;
+    clipRect: { x: number; y: number; w: number; h: number } | null;
   }> = [];
 
   const ctx = {
@@ -57,6 +58,8 @@ function createRgbaCanvas(width: number, height: number) {
     font: '14px Battambang',
     textAlign: 'left',
     textBaseline: 'top',
+    _clipRect: null as { x: number; y: number; w: number; h: number } | null,
+    _pendingRect: null as { x: number; y: number; w: number; h: number } | null,
     _path: [] as Array<{ x: number; y: number; move: boolean }>,
     save() {
       stateStack.push({
@@ -68,15 +71,29 @@ function createRgbaCanvas(width: number, height: number) {
         font: this.font,
         textAlign: this.textAlign,
         textBaseline: this.textBaseline,
+        clipRect: this._clipRect ? { ...this._clipRect } : null,
       });
     },
     restore() {
       const prev = stateStack.pop();
-      if (prev) Object.assign(this, prev);
+      if (prev) {
+        const { clipRect, ...rest } = prev;
+        Object.assign(this, rest);
+        this._clipRect = clipRect;
+      }
     },
     setLineDash() {},
     beginPath() {
       this._path = [];
+      this._pendingRect = null;
+    },
+    rect(x: number, y: number, w: number, h: number) {
+      this._pendingRect = { x, y, w, h };
+    },
+    clip() {
+      if (this._pendingRect) {
+        this._clipRect = { ...this._pendingRect };
+      }
     },
     moveTo(x: number, y: number) {
       this._path.push({ x, y, move: true });
@@ -88,6 +105,10 @@ function createRgbaCanvas(width: number, height: number) {
       const ix = Math.round(px);
       const iy = Math.round(py);
       if (ix < 0 || ix >= width || iy < 0 || iy >= height) return;
+      if (this._clipRect) {
+        const cr = this._clipRect;
+        if (ix < cr.x || ix >= cr.x + cr.w || iy < cr.y || iy >= cr.y + cr.h) return;
+      }
       const idx = (iy * width + ix) * 4;
       const a = Math.max(0, Math.min(1, alpha * this.globalAlpha));
       if (this.globalCompositeOperation === 'multiply') {

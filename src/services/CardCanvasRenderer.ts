@@ -351,7 +351,17 @@ async function drawDirectorStamp(
       offsetYMm: options.stampOffsetYMm,
     });
 
+    const minX = frame.x + frame.lineWidth / 2;
+    const minY = frame.y + frame.lineWidth / 2;
+    const availW = Math.max(1, frame.w - frame.lineWidth);
+    const availH = Math.max(1, frame.h - frame.lineWidth);
+
     ctx.save();
+    if (typeof ctx.beginPath === 'function' && typeof ctx.rect === 'function' && typeof ctx.clip === 'function') {
+      ctx.beginPath();
+      ctx.rect(minX, minY, availW, availH);
+      ctx.clip();
+    }
     ctx.globalAlpha = STAMP_OPACITY;
     ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(
@@ -436,6 +446,32 @@ export async function renderFrontCardToCanvas(
     } catch (e) {
       console.warn('Could not render watermark image on canvas:', e);
     }
+  }
+
+  // Draw director stamp AFTER watermark and BEFORE photo/text so card text always stays crisp and unblocked.
+  if (options.stamp) {
+    const metrics = computeFrontCardStampMetrics(template, { widthMm, heightMm, dpi });
+    await drawDirectorStamp(
+      ctx,
+      options.stamp,
+      metrics.anchorMm.x * scale,
+      metrics.anchorMm.y * scale,
+      scale,
+      widthMm,
+      heightMm,
+      {
+        x: bx,
+        y: by,
+        w: bw,
+        h: bh,
+        lineWidth: 1.2 * sRatio,
+      },
+      {
+        stampScale: options.stampScale,
+        stampOffsetXMm: options.stampOffsetXMm,
+        stampOffsetYMm: options.stampOffsetYMm,
+      }
+    );
   }
 
   // Active printable content bounds inside border (4 base units padding)
@@ -1151,30 +1187,6 @@ export async function renderFrontCardToCanvas(
       x: sigX + sigW / 2,
       y: photoY + 38 * sRatio + (11 * sRatio) / 2,
     };
-  }
-
-  if (options.stamp && stampAnchor) {
-    await drawDirectorStamp(
-      ctx,
-      options.stamp,
-      stampAnchor.x,
-      stampAnchor.y,
-      scale,
-      widthMm,
-      heightMm,
-      {
-        x: bx,
-        y: by,
-        w: bw,
-        h: bh,
-        lineWidth: 1.2 * sRatio,
-      },
-      {
-        stampScale: options.stampScale,
-        stampOffsetXMm: options.stampOffsetXMm,
-        stampOffsetYMm: options.stampOffsetYMm,
-      }
-    );
   }
 
   return canvas;

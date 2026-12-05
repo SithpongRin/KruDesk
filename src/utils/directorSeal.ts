@@ -213,13 +213,28 @@ export function computeCardStampBox(input: CardStampGeometryInput): CardStampBox
 
   const targetCenterX = input.anchorMm.x + offsetXMm;
   const targetCenterY = input.anchorMm.y + offsetYMm;
-  const xMm = Math.max(minX, Math.min(maxX - widthMm, targetCenterX - widthMm / 2));
-  const yMm = Math.max(minY, Math.min(maxY - heightMm, targetCenterY - heightMm / 2));
+  // Default (un-offset) stamp stays strictly inside the blue frame; once the user explicitly
+  // moves it, allow up to 45% of the box to extend past the frame (clipped at render time)
+  // so transparent padding in a cropped stamp image never blocks placing it lower/near edges.
+  const allowOverflowX = offsetXMm !== 0 ? widthMm * 0.45 : 0;
+  const allowOverflowY = offsetYMm !== 0 ? heightMm * 0.45 : 0;
+  const minCenterX = minX + widthMm / 2 - allowOverflowX;
+  const maxCenterX = maxX - widthMm / 2 + allowOverflowX;
+  const minCenterY = minY + heightMm / 2 - allowOverflowY;
+  const maxCenterY = maxY - heightMm / 2 + allowOverflowY;
+  const xMm =
+    Math.max(minX - allowOverflowX, Math.min(maxX - widthMm + allowOverflowX, targetCenterX - widthMm / 2));
+  const yMm =
+    Math.max(minY - allowOverflowY, Math.min(maxY - heightMm + allowOverflowY, targetCenterY - heightMm / 2));
 
-  const minOffsetXMm = minX + widthMm / 2 - input.anchorMm.x;
-  const maxOffsetXMm = maxX - widthMm / 2 - input.anchorMm.x;
-  const minOffsetYMm = minY + heightMm / 2 - input.anchorMm.y;
-  const maxOffsetYMm = maxY - heightMm / 2 - input.anchorMm.y;
+  const minOffsetXMm = minX + widthMm / 2 - widthMm * 0.45 - input.anchorMm.x;
+  const maxOffsetXMm = maxX - widthMm / 2 + widthMm * 0.45 - input.anchorMm.x;
+  const minOffsetYMm = minY + heightMm / 2 - heightMm * 0.45 - input.anchorMm.y;
+  const maxOffsetYMm = maxY - heightMm / 2 + heightMm * 0.45 - input.anchorMm.y;
+  void minCenterX;
+  void maxCenterX;
+  void minCenterY;
+  void maxCenterY;
 
   const clampedOffsetXMm = xMm + widthMm / 2 - input.anchorMm.x;
   const clampedOffsetYMm = yMm + heightMm / 2 - input.anchorMm.y;
