@@ -163,12 +163,12 @@ export const useTemplateStore = create<TemplateStoreState>((set, get) => ({
   setPrintSettings: (settings) => set({ printSettings: settings }),
 
   updatePrintSetting: (key, value) => {
-    set({
-      printSettings: {
-        ...get().printSettings,
-        [key]: value,
-      },
-    });
+    const next: PrintSettings = {
+      ...get().printSettings,
+      [key]: value,
+    };
+    set({ printSettings: next });
+    void db.settings.put({ key: 'printSettings', value: next }).catch(() => {});
   },
 
   savePrintSettings: async () => {

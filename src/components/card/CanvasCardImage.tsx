@@ -4,6 +4,7 @@ import { CardTemplate } from '../../types/template';
 import type { SealImage } from '../../utils/directorSeal';
 import { renderFrontCardToCanvas, renderBackCardToCanvas } from '../../services/CardCanvasRenderer';
 import { useAppStore } from '../../store/useAppStore';
+import { clampBackScalePercent } from '../../utils/cardSizes';
 
 interface CanvasCardImageProps {
   side: 'front' | 'back';
@@ -19,6 +20,7 @@ interface CanvasCardImageProps {
   stampOffsetYMm?: number;
   hideStampOnCanvas?: boolean;
   useKhmerNumerals?: boolean;
+  backScalePercent?: number;
 }
 
 /**
@@ -38,9 +40,11 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
   stampOffsetYMm,
   hideStampOnCanvas = false,
   useKhmerNumerals,
+  backScalePercent,
 }) => {
   const storeUseKhmerNumerals = useAppStore((s) => s.useKhmerNumerals);
   const effectiveUseKhmerNumerals = useKhmerNumerals ?? storeUseKhmerNumerals;
+  const effectiveBackScale = side === 'back' ? clampBackScalePercent(backScalePercent) : 100;
   const widthMm = template.cardWidthMm || 64;
   const heightMm = template.cardHeightMm || 92;
   const displayW = widthMm * 5 * scale;
@@ -103,14 +107,18 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
         outline: showCuttingBorder ? '1px dashed #cbd5e1' : undefined,
         outlineOffset: '-1px',
       }}
-      className={`relative shrink-0 select-none overflow-hidden bg-white ${className}`}
+      className={`relative shrink-0 select-none overflow-hidden bg-white flex items-center justify-center ${className}`}
     >
       {src ? (
         <img
           src={src}
           alt={side === 'front' ? 'Student card front' : 'Student card back'}
           draggable={false}
-          style={{ width: '100%', height: '100%', display: 'block' }}
+          style={{
+            width: `${effectiveBackScale}%`,
+            height: `${effectiveBackScale}%`,
+            display: 'block',
+          }}
         />
       ) : (
         <div className="w-full h-full animate-pulse bg-slate-100" />

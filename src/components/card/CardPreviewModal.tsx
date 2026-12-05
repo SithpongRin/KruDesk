@@ -12,6 +12,7 @@ import { AppleSegmentedControl } from '../common/AppleSegmentedControl';
 import { AppleButton } from '../common/AppleButton';
 import { StudentCardFront } from './StudentCardFront';
 import { StudentCardBack } from './StudentCardBack';
+import { DEFAULT_BACK_SCALE_PERCENT } from '../../utils/cardSizes';
 import { CardStampOverlay, type CardStampTransformValue } from './CardStampOverlay';
 import { CardStampControls } from './CardStampControls';
 import { Move, RotateCw, Stamp, ZoomIn, ZoomOut } from 'lucide-react';
@@ -26,6 +27,7 @@ interface CardPreviewModalProps {
   stampTransform?: CardStampTransformValue;
   onStampTransformChange?: (next: CardStampTransformValue) => void;
   useKhmerNumerals?: boolean;
+  backScalePercent?: number;
 }
 
 const DEFAULT_TRANSFORM: CardStampTransformValue = {
@@ -52,6 +54,7 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
   stampTransform,
   onStampTransformChange,
   useKhmerNumerals = false,
+  backScalePercent = DEFAULT_BACK_SCALE_PERCENT,
 }) => {
   const [side, setSide] = useState<'both' | 'front' | 'back'>(initialSide);
   const [zoom, setZoom] = useState<number>(1);
@@ -208,6 +211,7 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
                     template={template}
                     scale={zoom}
                     showCuttingBorder={false}
+                    backScalePercent={backScalePercent}
                   />
                 </div>
               </div>

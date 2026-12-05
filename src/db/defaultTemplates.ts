@@ -18,6 +18,7 @@ export const defaultPrintSettings: PrintSettings = {
   gutterYmM: 0,
   duplexOffsetXmM: 0,
   duplexOffsetYmM: 0,
+  backScalePercent: 95,
   showCuttingGuides: true,
   cuttingGuideColor: '#94a3b8',
   cuttingGuideLengthMm: 3.5,

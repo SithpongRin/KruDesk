@@ -49,7 +49,13 @@ vi.mock('../../../components/card/StudentCardFront', () => ({
 }));
 
 vi.mock('../../../components/card/StudentCardBack', () => ({
-  StudentCardBack: () => <div data-testid="mock-card-back" style={{ width: 200, height: 286 }} />,
+  StudentCardBack: ({ backScalePercent }: any) => (
+    <div
+      data-testid="mock-card-back"
+      data-back-scale={backScalePercent ?? ''}
+      style={{ width: 200, height: 286 }}
+    />
+  ),
 }));
 
 import { CardsView } from '../CardsView';
@@ -189,5 +195,31 @@ describe('CardsView & CardPreviewModal director stamp resize/position', () => {
       expect(await getSetting<number>('cardDirectorStampOffsetXMm')).toBe(0);
       expect(await getSetting<number>('cardDirectorStampOffsetYMm')).toBe(0);
     });
+  }, 15000);
+
+  it('lets the user shrink back-side scale via presets and forwards backScalePercent to preview and PDF export', async () => {
+    render(<CardsView profile={PROFILE} />);
+    await screen.findByTestId('cards-stamp-toolbar');
+
+    // Switch to back side first and check default starts at 95%
+    fireEvent.click(screen.getByText('ក្រោយ (Duplex)'));
+    const defaultBackCards = await screen.findAllByTestId('mock-card-back');
+    expect(defaultBackCards[0].getAttribute('data-back-scale')).toBe('95');
+
+    // Open calibration panel («គម្លាត & បន្ទាត់កាត់») and switch to 92%
+    fireEvent.click(screen.getByText('គម្លាត & បន្ទាត់កាត់'));
+    const preset92 = await screen.findByTestId('back-scale-preset-92');
+    fireEvent.click(preset92);
+
+    const backCards = await screen.findAllByTestId('mock-card-back');
+    expect(backCards[0].getAttribute('data-back-scale')).toBe('92');
+
+    // Export PDF -> PrintSettings passed to generateStudentCardsPdf has backScalePercent: 92
+    fireEvent.click(screen.getByText(/បង្កើត A4 PDF/));
+    await waitFor(() => expect(generatePdfMock).toHaveBeenCalledTimes(1));
+    expect(generatePdfMock.mock.calls[0][2].backScalePercent).toBe(92);
+
+    // Reset back to default 95% cleanly for following tests
+    fireEvent.click(screen.getByTestId('back-scale-preset-95'));
   }, 15000);
 });

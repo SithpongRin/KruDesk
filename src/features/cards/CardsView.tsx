@@ -32,7 +32,13 @@ import {
 import { getActiveStudentsOrdered } from '../../lib/attendance';
 import { buildExportFileName } from '../../lib/exportFilename';
 import { PREDEFINED_TEMPLATES } from '../../db/defaultTemplates';
-import { CARD_SIZE_PRESETS } from '../../utils/cardSizes';
+import {
+  CARD_SIZE_PRESETS,
+  DEFAULT_BACK_SCALE_PERCENT,
+  MAX_BACK_SCALE_PERCENT,
+  MIN_BACK_SCALE_PERCENT,
+  clampBackScalePercent,
+} from '../../utils/cardSizes';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import {
   computeSheetLayout,
@@ -261,6 +267,13 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
     cardHeightMm: effectiveTemplate.cardHeightMm,
   };
   const sheet = computeSheetLayout(effectiveTemplate, effectiveSettings);
+  const backScalePercent = sheet.backScalePercent;
+  const backInsetPreviewMm = (sheet.cardWidthMm * (1 - backScalePercent / 100)) / 2;
+  const nudgeDuplexOffset = (key: 'duplexOffsetXmM' | 'duplexOffsetYmM', delta: number) => {
+    const cur = Number(printSettings[key]) || 0;
+    const next = Math.round((cur + delta) * 10) / 10;
+    updatePrintSetting(key, next);
+  };
   const cardsPerPage = sheet.cardsPerPage;
   const totalCards = selectedCardStudents.length;
   const totalSheets = Math.ceil(totalCards / cardsPerPage) || 0;
@@ -577,56 +590,157 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
             </div>
 
             {showCalibration && (
-              <div className="mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <label className="block font-medium mb-1">គែមឆ្វេង (mm)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={printSettings.marginLeftMm}
-                    onChange={(e) =>
-                      updatePrintSetting('marginLeftMm', parseFloat(e.target.value) || 0)
-                    }
-                    className="w-full px-3 py-1.5 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
-                  />
+              <div className="mt-4 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] space-y-3 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block font-medium mb-1">គែមឆ្វេង (mm)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={printSettings.marginLeftMm}
+                      onChange={(e) =>
+                        updatePrintSetting('marginLeftMm', parseFloat(e.target.value) || 0)
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">គែមលើ (mm)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={printSettings.marginTopMm}
+                      onChange={(e) =>
+                        updatePrintSetting('marginTopMm', parseFloat(e.target.value) || 0)
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">
+                      Duplex X Offset (mm){' '}
+                      <span className="font-normal text-[#86868b]">(ឆ្វេង - / ស្តាំ +)</span>
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => nudgeDuplexOffset('duplexOffsetXmM', -0.5)}
+                        className="px-2 py-1.5 rounded-lg bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] hover:bg-black/[0.06] font-semibold"
+                        aria-label="បន្ថយ Duplex X Offset"
+                      >
+                        -0.5
+                      </button>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={printSettings.duplexOffsetXmM}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (Number.isFinite(v)) updatePrintSetting('duplexOffsetXmM', v);
+                        }}
+                        className="w-full min-w-0 px-2.5 py-1.5 rounded-xl text-center bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => nudgeDuplexOffset('duplexOffsetXmM', 0.5)}
+                        className="px-2 py-1.5 rounded-lg bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] hover:bg-black/[0.06] font-semibold"
+                        aria-label="បង្កើន Duplex X Offset"
+                      >
+                        +0.5
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">
+                      Duplex Y Offset (mm){' '}
+                      <span className="font-normal text-[#86868b]">(លើ - / ក្រោម +)</span>
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => nudgeDuplexOffset('duplexOffsetYmM', -0.5)}
+                        className="px-2 py-1.5 rounded-lg bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] hover:bg-black/[0.06] font-semibold"
+                        aria-label="បន្ថយ Duplex Y Offset"
+                      >
+                        -0.5
+                      </button>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={printSettings.duplexOffsetYmM}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (Number.isFinite(v)) updatePrintSetting('duplexOffsetYmM', v);
+                        }}
+                        className="w-full min-w-0 px-2.5 py-1.5 rounded-xl text-center bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => nudgeDuplexOffset('duplexOffsetYmM', 0.5)}
+                        className="px-2 py-1.5 rounded-lg bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] hover:bg-black/[0.06] font-semibold"
+                        aria-label="បង្កើន Duplex Y Offset"
+                      >
+                        +0.5
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-medium mb-1">គែមលើ (mm)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={printSettings.marginTopMm}
-                    onChange={(e) =>
-                      updatePrintSetting('marginTopMm', parseFloat(e.target.value) || 0)
-                    }
-                    className="w-full px-3 py-1.5 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
-                  />
+
+                {/* Back-card proportional shrink control */}
+                <div className="p-3 rounded-xl bg-[#f5f5f7]/80 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      បង្រួមស៊ុមខាងក្រោយ៖ {fmtUi(backScalePercent)}%
+                      {backScalePercent < DEFAULT_BACK_SCALE_PERCENT && (
+                        <span className="ml-2 font-normal text-[#0071e3]">
+                          (រំកិលចូលក្នុង ≈ {fmtUi(backInsetPreviewMm.toFixed(1))} mm/ម្ខាង)
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-[#86868b] dark:text-[#98989d]">
+                      បង្រួមផ្ទៃខាងក្រោយនៅចំកណ្តាលប្រអប់ ដើម្បីកុំឱ្យកាត់ប៉ះស៊ុមខាងក្រោយពេលម៉ាស៊ីនព្រីនលំអៀងតិចតួច
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {[100, 96, 95, 92, 90].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        data-testid={`back-scale-preset-${pct}`}
+                        onClick={() => updatePrintSetting('backScalePercent', pct)}
+                        className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                          backScalePercent === pct
+                            ? 'bg-[#0071e3] text-white'
+                            : 'bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]'
+                        }`}
+                      >
+                        {pct === 100
+                          ? '100% (ដើម)'
+                          : pct === DEFAULT_BACK_SCALE_PERCENT
+                          ? `${fmtUi(pct)}% (លំនាំដើម)`
+                          : `${fmtUi(pct)}%`}
+                      </button>
+                    ))}
+                    <input
+                      type="range"
+                      min={MIN_BACK_SCALE_PERCENT}
+                      max={MAX_BACK_SCALE_PERCENT}
+                      step={1}
+                      value={backScalePercent}
+                      aria-label="បង្រួមស៊ុមខាងក្រោយ (%)"
+                      data-testid="back-scale-slider"
+                      onChange={(e) =>
+                        updatePrintSetting(
+                          'backScalePercent',
+                          clampBackScalePercent(parseFloat(e.target.value))
+                        )
+                      }
+                      className="w-24 accent-[#0071e3] cursor-pointer"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-medium mb-1">Duplex X Offset (mm)</label>
-                  <input
-                    type="number"
-                    step="0.2"
-                    value={printSettings.duplexOffsetXmM}
-                    onChange={(e) =>
-                      updatePrintSetting('duplexOffsetXmM', parseFloat(e.target.value) || 0)
-                    }
-                    className="w-full px-3 py-1.5 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium mb-1">Duplex Y Offset (mm)</label>
-                  <input
-                    type="number"
-                    step="0.2"
-                    value={printSettings.duplexOffsetYmM}
-                    onChange={(e) =>
-                      updatePrintSetting('duplexOffsetYmM', parseFloat(e.target.value) || 0)
-                    }
-                    className="w-full px-3 py-1.5 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1]"
-                  />
-                </div>
-                <div className="col-span-full flex items-center justify-between pt-2">
+
+                <div className="flex items-center justify-between pt-1">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -643,7 +757,13 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                   <AppleButton
                     variant="secondary"
                     size="sm"
-                    onClick={() => void savePrintSettings()}
+                    onClick={() => {
+                      void savePrintSettings();
+                      addToast({
+                        type: 'success',
+                        title: 'រក្សាទុកការកំណត់បោះពុម្ពរួចរាល់!',
+                      });
+                    }}
                   >
                     រក្សាទុកការកំណត់
                   </AppleButton>
@@ -875,6 +995,7 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                               template={effectiveTemplate}
                               scale={cardScale}
                               showCuttingBorder={false}
+                              backScalePercent={backScalePercent}
                             />
                           )}
                         </div>
@@ -935,6 +1056,7 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
         stampTransform={draftStampTransform}
         onStampTransformChange={(next) => void persistStampTransform(next)}
         useKhmerNumerals={useKhmerNumerals}
+        backScalePercent={backScalePercent}
       />
     </div>
   );

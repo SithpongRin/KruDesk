@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { defaultPrintSettings, defaultReferenceTemplate } from '../../db/defaultTemplates';
-import { computeSheetLayout } from '../cardSizes';
+import {
+  clampBackScalePercent,
+  computeBackCardPlacement,
+  computeSheetLayout,
+} from '../cardSizes';
 
 /** Front x of column c, and back x of the card printed behind it (long-edge flip). */
 function frontAndBackX(marginLeftMm: number, duplexOffsetXmM = 0) {
@@ -48,5 +52,30 @@ describe('Duplex back-side alignment', () => {
         layout.paperWidthMm + 1e-9
       );
     }
+  });
+
+  it('shrinks back card proportionally around its cell center via backScalePercent', () => {
+    expect(clampBackScalePercent(undefined)).toBe(95);
+    expect(clampBackScalePercent(70)).toBe(80);
+    expect(clampBackScalePercent(115)).toBe(100);
+    expect(clampBackScalePercent(100)).toBe(100);
+    expect(clampBackScalePercent(95.4)).toBe(95);
+
+    const layout = computeSheetLayout(defaultReferenceTemplate, {
+      ...defaultPrintSettings,
+      backScalePercent: 94,
+    });
+    expect(layout.backScalePercent).toBe(94);
+
+    const cellX = 24;
+    const cellY = 32.5;
+    const w = 81;
+    const h = 116;
+    const box = computeBackCardPlacement(cellX, cellY, w, h, 94);
+    expect(box.width).toBeCloseTo(w * 0.94, 6);
+    expect(box.height).toBeCloseTo(h * 0.94, 6);
+    // Center point remains identical to front card center
+    expect(box.x + box.width / 2).toBeCloseTo(cellX + w / 2, 6);
+    expect(box.y + box.height / 2).toBeCloseTo(cellY + h / 2, 6);
   });
 });

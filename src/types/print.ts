@@ -22,6 +22,8 @@ export interface PrintSettings {
   // Duplex Calibration Offsets (for adjusting physical printer feed drift)
   duplexOffsetXmM: number; // horizontal shift in mm for back pages
   duplexOffsetYmM: number; // vertical shift in mm for back pages
+  /** Optional proportional shrink for back cards (80..100%, default 100%) to guard against duplex cut drift */
+  backScalePercent?: number;
 
   // Cutting guides
   showCuttingGuides: boolean;

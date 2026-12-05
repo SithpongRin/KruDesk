@@ -2,7 +2,7 @@ import type { Student } from '../types/cardStudent';
 import { CardTemplate } from '../types/template';
 import { PrintSettings, PrintMode } from '../types/print';
 import { renderFrontCardToCanvas, renderBackCardToCanvas } from './CardCanvasRenderer';
-import { computeSheetLayout } from '../utils/cardSizes';
+import { computeBackCardPlacement, computeSheetLayout } from '../utils/cardSizes';
 import type { SealImage } from '../utils/directorSeal';
 
 const MM_TO_PT = 72 / 25.4; // ~2.83465 pt/mm
@@ -239,12 +239,14 @@ export async function generateStudentCardsPdf(
         const y = paperHeightPt - backTopPt - (r + 1) * cardHeightPt;
 
         if (backImageEmbed) {
-          backPage.drawImage(backImageEmbed, {
+          const box = computeBackCardPlacement(
             x,
             y,
-            width: cardWidthPt,
-            height: cardHeightPt,
-          });
+            cardWidthPt,
+            cardHeightPt,
+            layout.backScalePercent
+          );
+          backPage.drawImage(backImageEmbed, box);
         }
       }
     }

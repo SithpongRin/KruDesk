@@ -7,6 +7,7 @@ interface StudentCardBackProps {
   scale?: number;
   className?: string;
   showCuttingBorder?: boolean;
+  backScalePercent?: number;
 }
 
 /**

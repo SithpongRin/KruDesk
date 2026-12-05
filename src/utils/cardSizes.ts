@@ -290,6 +290,7 @@ export interface SheetLayout {
   marginLeftMm: number;
   duplexOffsetXmM: number;
   duplexOffsetYmM: number;
+  backScalePercent: number;
   /**
    * Where the BACK-side grid starts. Long-edge duplex flips the sheet left↔right, so the
    * back grid is the front grid mirrored across the page (plus the duplex offset). This
@@ -298,6 +299,40 @@ export interface SheetLayout {
   backMarginLeftMm: number;
   backMarginTopMm: number;
   cuttingGuideLengthMm: number;
+}
+
+export const DEFAULT_BACK_SCALE_PERCENT = 95;
+export const MIN_BACK_SCALE_PERCENT = 80;
+export const MAX_BACK_SCALE_PERCENT = 100;
+
+/** Clamps a back-side shrink percentage to the safe 80–100% range (default 100%). */
+export function clampBackScalePercent(value?: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_BACK_SCALE_PERCENT;
+  }
+  return Math.min(MAX_BACK_SCALE_PERCENT, Math.max(MIN_BACK_SCALE_PERCENT, Math.round(value)));
+}
+
+/**
+ * Computes the draw rectangle of a back card inside its outer cell so shrinking keeps
+ * the card centered behind its front counterpart and never shifts adjacent cards.
+ */
+export function computeBackCardPlacement(
+  x: number,
+  y: number,
+  cardWidth: number,
+  cardHeight: number,
+  backScalePercent?: number
+): { x: number; y: number; width: number; height: number } {
+  const scale = clampBackScalePercent(backScalePercent) / 100;
+  const width = cardWidth * scale;
+  const height = cardHeight * scale;
+  return {
+    x: x + (cardWidth - width) / 2,
+    y: y + (cardHeight - height) / 2,
+    width,
+    height,
+  };
 }
 
 /**
@@ -344,6 +379,7 @@ export function computeSheetLayout(template: CardTemplate, settings: PrintSettin
     marginLeftMm,
     duplexOffsetXmM: settings.duplexOffsetXmM || 0,
     duplexOffsetYmM: settings.duplexOffsetYmM || 0,
+    backScalePercent: clampBackScalePercent(settings.backScalePercent),
     backMarginLeftMm: paperWidthMm - marginLeftMm - cols * cardWidthMm + (settings.duplexOffsetXmM || 0),
     backMarginTopMm: marginTopMm + (settings.duplexOffsetYmM || 0),
     cuttingGuideLengthMm: settings.cuttingGuideLengthMm || 3.5,
