@@ -46,7 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'cards', label: 'កាតសិស្ស', icon: <CreditCard size={18} /> },
   {
     id: 'branchCommittee',
-    label: 'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់',
+    label: 'គណៈកម្មាធិការសាខា',
     icon: <GitFork size={18} />,
   },
   { id: 'settings', label: 'ការកំណត់', icon: <Settings size={18} /> },

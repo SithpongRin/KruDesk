@@ -136,7 +136,7 @@ export const LeaderSlot: React.FC<LeaderSlotProps> = ({
             {title}
           </div>
           {selected ? (
-            <div className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <div className="text-sm font-semibold font-battambang text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
               {selected.nameKm}{' '}
               <span className="ml-0.5 text-[11px] font-normal text-[#86868b]">({selected.gender})</span>
             </div>
@@ -193,7 +193,7 @@ export const LeaderSlot: React.FC<LeaderSlotProps> = ({
                         : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#0071e3]/10'
                     }`}
                   >
-                    <span className="truncate">
+                    <span className="truncate font-battambang">
                       {s.nameKm}{' '}
                       <span className={`ml-0.5 text-[11px] ${isSelected ? 'text-white/80' : 'text-[#86868b]'}`}>
                         ({s.gender})
@@ -278,7 +278,7 @@ export const StudentChip: React.FC<StudentChipProps> = ({
         } ${open ? 'ring-2 ring-[#0071e3]' : 'hover:border-[#0071e3]/40'}`}
       >
         <span
-          className={`truncate text-[#1d1d1f] dark:text-[#f5f5f7] ${role === 'leader' ? 'font-semibold' : ''}`}
+          className={`truncate font-battambang text-[#1d1d1f] dark:text-[#f5f5f7] ${role === 'leader' ? 'font-bold' : ''}`}
         >
           {student.nameKm}
         </span>
