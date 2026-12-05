@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import type { BranchCommittee, Profile, SchoolClass, Student } from '../types/domain';
-import { getAssetUrl } from '../utils/assets';
+import { resolveFlourishUrl } from '../utils/flourishDataUris';
 import { PHOTO_3X4_HEIGHT_MM, PHOTO_3X4_WIDTH_MM } from '../utils/cardSizes';
 import { toKhmerNumerals } from '../utils/khmerNumerals';
 import {
@@ -24,8 +24,8 @@ import { FitText } from './FitText';
 
 const MOUL = "'Moul', 'Khmer OS Muol Light', serif";
 const BATTAMBANG = "'Battambang', 'Khmer OS Battambang', sans-serif";
-const BLUE_BORDER = '#1d4ed8';
-const NAVY_TEXT = '#1e3a8a';
+const BORDER_COLOR = '#000000';
+const TEXT_COLOR = '#000000';
 const RED_ACCENT = '#dc2626';
 
 export interface BranchCommitteeSheetProps {
@@ -84,7 +84,7 @@ const PersonPhotoBox: React.FC<{
       style={{
         width: `${widthMm}mm`,
         height: `${heightMm}mm`,
-        border: `1.8px solid ${BLUE_BORDER}`,
+        border: `1.8px solid ${BORDER_COLOR}`,
         boxSizing: 'border-box',
       }}
     >
@@ -109,7 +109,7 @@ const PageDoubleBorderSvg: React.FC = () => (
       width="289.4"
       height="202.4"
       fill="none"
-      stroke={BLUE_BORDER}
+      stroke={BORDER_COLOR}
       strokeWidth="0.9"
     />
     <rect
@@ -118,7 +118,7 @@ const PageDoubleBorderSvg: React.FC = () => (
       width="286.4"
       height="199.4"
       fill="none"
-      stroke={BLUE_BORDER}
+      stroke={BORDER_COLOR}
       strokeWidth="0.35"
     />
   </svg>
@@ -300,7 +300,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
           height: '210mm',
           padding: '7mm 8mm 5.5mm 8mm',
           boxSizing: 'border-box',
-          color: NAVY_TEXT,
+          color: TEXT_COLOR,
           fontFamily: BATTAMBANG,
         }}
       >
@@ -321,7 +321,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
             {/* Top-Left Location & School */}
             <div
               className="absolute left-0 top-0.5 leading-relaxed text-left"
-              style={{ fontFamily: MOUL, fontSize: '8.5pt', color: NAVY_TEXT, maxWidth: '68mm' }}
+              style={{ fontFamily: MOUL, fontSize: '8.5pt', color: TEXT_COLOR, maxWidth: '68mm' }}
             >
               <div>{formatBranchProvinceLine(profile.province)}</div>
               {profile.district?.trim() && <div>{profile.district.trim()}</div>}
@@ -330,25 +330,28 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
 
             {/* Top-Center National Motto & Document Title */}
             <div className="text-center leading-tight pt-0.5">
-              <div style={{ fontFamily: MOUL, fontSize: '10.5pt', color: NAVY_TEXT }}>
+              <div style={{ fontFamily: MOUL, fontSize: '10.5pt', color: TEXT_COLOR }}>
                 ព្រះរាជាណាចក្រកម្ពុជា
               </div>
               <div
                 className="mt-0.5"
-                style={{ fontFamily: MOUL, fontSize: '9.5pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '9.5pt', color: TEXT_COLOR }}
               >
                 ជាតិ សាសនា ព្រះមហាក្សត្រ
               </div>
               <div className="flex justify-center mt-0.5">
+                {/* Same flourish as the student card (ក្បាច់ទី១), drawn black */}
                 <img
-                  src={getAssetUrl('images/flourishes/flourish_1_blue.png')}
+                  src={resolveFlourishUrl('1')}
                   alt=""
-                  className="h-2.5 w-auto object-contain"
+                  data-flourish=""
+                  className="w-auto object-contain"
+                  style={{ height: '4.2mm', filter: 'grayscale(1) brightness(0)' }}
                 />
               </div>
               <h2
                 className="mt-0.5 font-normal"
-                style={{ fontFamily: MOUL, fontSize: '12pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '12pt', color: TEXT_COLOR }}
               >
                 រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់ទី {cls.name}
               </h2>
@@ -501,13 +504,13 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
               />
               <div
                 className="mt-1 leading-snug"
-                style={{ fontFamily: MOUL, fontSize: '8.5pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '8.5pt', color: TEXT_COLOR }}
               >
                 {profile.teacherName}
               </div>
               <div
                 className="leading-snug mt-0.5"
-                style={{ fontFamily: MOUL, fontSize: '7.6pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '7.6pt', color: TEXT_COLOR }}
               >
                 ទីប្រឹក្សា (គ្រូទទួលបន្ទុកថ្នាក់)
               </div>
@@ -541,7 +544,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
             >
               <div
                 className="leading-snug"
-                style={{ fontFamily: MOUL, fontSize: '9pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '9pt', color: TEXT_COLOR }}
               >
                 {president?.nameKm ?? '....................'}
               </div>
@@ -570,13 +573,13 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
               />
               <div
                 className="mt-1 leading-snug"
-                style={{ fontFamily: MOUL, fontSize: '8.8pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '8.8pt', color: TEXT_COLOR }}
               >
                 {vp1?.nameKm ?? '....................'}
               </div>
               <div
                 className="leading-snug mt-0.5"
-                style={{ fontFamily: MOUL, fontSize: '8.2pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '8.2pt', color: TEXT_COLOR }}
               >
                 អនុប្រធានទី <span style={{ color: RED_ACCENT }}>១</span>
               </div>
@@ -599,13 +602,13 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
               />
               <div
                 className="mt-1 leading-snug"
-                style={{ fontFamily: MOUL, fontSize: '8.8pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '8.8pt', color: TEXT_COLOR }}
               >
                 {vp2?.nameKm ?? '....................'}
               </div>
               <div
                 className="leading-snug mt-0.5"
-                style={{ fontFamily: MOUL, fontSize: '8.2pt', color: NAVY_TEXT }}
+                style={{ fontFamily: MOUL, fontSize: '8.2pt', color: TEXT_COLOR }}
               >
                 អនុប្រធានទី <span style={{ color: RED_ACCENT }}>២</span>
               </div>
@@ -631,7 +634,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                   className="w-full border-collapse bg-white"
                   style={{
                     tableLayout: 'fixed',
-                    border: `1.2px solid ${BLUE_BORDER}`,
+                    border: `1.2px solid ${BORDER_COLOR}`,
                     color: '#111827',
                     fontSize: `${rowFontPt}pt`,
                   }}
@@ -648,8 +651,8 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                         style={{
                           fontFamily: MOUL,
                           fontSize: '8.5pt',
-                          color: NAVY_TEXT,
-                          borderBottom: `1px solid ${BLUE_BORDER}`,
+                          color: TEXT_COLOR,
+                          borderBottom: `1px solid ${BORDER_COLOR}`,
                           padding: '1mm 1mm',
                         }}
                       >
@@ -663,8 +666,8 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                       <td
                         className="font-bold align-middle"
                         style={{
-                          borderRight: `0.8px solid ${BLUE_BORDER}`,
-                          borderBottom: `0.6px solid ${BLUE_BORDER}`,
+                          borderRight: `0.8px solid ${BORDER_COLOR}`,
+                          borderBottom: `0.6px solid ${BORDER_COLOR}`,
                           padding: `${cellPadY} 1.2mm`,
                         }}
                       >
@@ -679,7 +682,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                       <td
                         className="text-center font-bold align-middle whitespace-nowrap"
                         style={{
-                          borderBottom: `0.6px solid ${BLUE_BORDER}`,
+                          borderBottom: `0.6px solid ${BORDER_COLOR}`,
                           padding: `${cellPadY} 0.8mm`,
                           fontSize: `${Math.max(6.8, rowFontPt - 0.3)}pt`,
                         }}
@@ -693,8 +696,8 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                       <td
                         className="align-middle"
                         style={{
-                          borderRight: `0.8px solid ${BLUE_BORDER}`,
-                          borderBottom: `0.6px solid ${BLUE_BORDER}`,
+                          borderRight: `0.8px solid ${BORDER_COLOR}`,
+                          borderBottom: `0.6px solid ${BORDER_COLOR}`,
                           padding: `${cellPadY} 1.2mm`,
                         }}
                       >
@@ -709,7 +712,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                       <td
                         className="text-center align-middle whitespace-nowrap"
                         style={{
-                          borderBottom: `0.6px solid ${BLUE_BORDER}`,
+                          borderBottom: `0.6px solid ${BORDER_COLOR}`,
                           padding: `${cellPadY} 0.6mm`,
                           fontSize: `${Math.max(6.4, rowFontPt - 0.6)}pt`,
                         }}
@@ -727,8 +730,8 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                           <td
                             className="align-middle"
                             style={{
-                              borderRight: `0.8px solid ${BLUE_BORDER}`,
-                              borderBottom: isLastRow ? 'none' : `0.6px solid ${BLUE_BORDER}`,
+                              borderRight: `0.8px solid ${BORDER_COLOR}`,
+                              borderBottom: isLastRow ? 'none' : `0.6px solid ${BORDER_COLOR}`,
                               padding: `${cellPadY} 1.2mm`,
                             }}
                           >
@@ -743,7 +746,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                           <td
                             className="text-center align-middle whitespace-nowrap"
                             style={{
-                              borderBottom: isLastRow ? 'none' : `0.6px solid ${BLUE_BORDER}`,
+                              borderBottom: isLastRow ? 'none' : `0.6px solid ${BORDER_COLOR}`,
                               padding: `${cellPadY} 0.8mm`,
                               fontSize: `${Math.max(6.6, rowFontPt - 0.5)}pt`,
                             }}
