@@ -15,7 +15,6 @@ import {
   Settings,
   Wifi,
   WifiOff,
-  X,
   Send,
 } from 'lucide-react';
 import { ADMIN_TELEGRAM_URL, TELEGRAM_BLUE } from '../../lib/contact';
@@ -64,19 +63,39 @@ export function getNavItems(isAdmin: boolean): NavItem[] {
   ];
 }
 
+export const PHONE_ALLOWED_VIEWS: readonly ActiveView[] = [
+  'attendance',
+  'students',
+  'settings',
+  'adminUsers',
+];
+
+export function isPhoneAllowedView(view: ActiveView, isAdmin: boolean): boolean {
+  if (view === 'adminUsers') return isAdmin;
+  return view === 'attendance' || view === 'students' || view === 'settings';
+}
+
+export function getPhoneNavItems(isAdmin: boolean): NavItem[] {
+  const allItems = getNavItems(isAdmin);
+  const order: ActiveView[] = isAdmin
+    ? ['attendance', 'students', 'settings', 'adminUsers']
+    : ['attendance', 'students', 'settings'];
+  return order
+    .map((id) => allItems.find((item) => item.id === id))
+    .filter((item): item is NavItem => Boolean(item));
+}
+
 export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
   const {
     activeView,
     setActiveView,
-    isMobileSidebarOpen,
-    setIsMobileSidebarOpen,
     isOnline,
     useKhmerNumerals,
   } = useAppStore();
   const { isAdmin, pendingUsersCount } = useAuthStore();
   const navItems = getNavItems(isAdmin);
 
-  const renderNavContent = (isMobile = false) => (
+  const renderNavContent = () => (
     <>
       <div>
         <div className="p-5 pb-3">
@@ -91,17 +110,6 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
                 </p>
               </div>
             </div>
-
-            {isMobile && (
-              <button
-                type="button"
-                onClick={() => setIsMobileSidebarOpen(false)}
-                className="w-8 h-8 rounded-full bg-black/[0.05] dark:bg-white/[0.1] hover:bg-black/[0.1] flex items-center justify-center text-[#6e6e73] dark:text-[#e5e5ea] active:scale-95 transition-all"
-                aria-label="បិទម៉ឺនុយរុករក"
-              >
-                <X size={16} />
-              </button>
-            )}
           </div>
         </div>
 
@@ -208,27 +216,8 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
   );
 
   return (
-    <>
-      <aside className="hidden md:flex w-64 h-screen bg-[#f5f5f7]/90 dark:bg-[#161618]/95 backdrop-blur-2xl border-r border-black/[0.06] dark:border-white/[0.08] flex-col justify-between shrink-0 select-none z-20 print:hidden">
-        {renderNavContent(false)}
-      </aside>
-
-      {isMobileSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 md:hidden transition-opacity duration-200"
-          onClick={() => setIsMobileSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      <aside
-        className={clsx(
-          'fixed inset-y-0 left-0 z-50 w-72 h-full bg-[#f5f5f7] dark:bg-[#161618] border-r border-black/[0.08] dark:border-white/[0.1] shadow-2xl flex flex-col justify-between select-none transition-transform duration-200 ease-out md:hidden overflow-y-auto print:hidden',
-          isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        )}
-      >
-        {renderNavContent(true)}
-      </aside>
-    </>
+    <aside className="hidden md:flex w-64 h-screen bg-[#f5f5f7]/90 dark:bg-[#161618]/95 backdrop-blur-2xl border-r border-black/[0.06] dark:border-white/[0.08] flex-col justify-between shrink-0 select-none z-20 print:hidden">
+      {renderNavContent()}
+    </aside>
   );
 };

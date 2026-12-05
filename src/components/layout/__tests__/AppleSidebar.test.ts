@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { NAV_ITEMS, getNavItems } from '../AppleSidebar';
+import {
+  NAV_ITEMS,
+  getNavItems,
+  getPhoneNavItems,
+  isPhoneAllowedView,
+} from '../AppleSidebar';
 
 describe('AppleSidebar NAV_ITEMS', () => {
   it('has the exact sidebar order and Khmer labels including monthlyResults, honorRoll, and certificates', () => {
@@ -46,5 +51,33 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'settings',
     ]);
     expect(adminItems.find((item) => item.id === 'adminUsers')?.label).toBe('គ្រប់គ្រងអ្នកប្រើ');
+  });
+
+  it('returns only attendance, students, settings (+ adminUsers for admins) for phone navigation', () => {
+    expect(getPhoneNavItems(false).map((item) => item.id)).toEqual([
+      'attendance',
+      'students',
+      'settings',
+    ]);
+    expect(getPhoneNavItems(false).map((item) => item.label)).toEqual([
+      'បញ្ជីវត្តមាន',
+      'សិស្ស',
+      'ការកំណត់',
+    ]);
+    expect(getPhoneNavItems(true).map((item) => item.id)).toEqual([
+      'attendance',
+      'students',
+      'settings',
+      'adminUsers',
+    ]);
+
+    expect(isPhoneAllowedView('attendance', false)).toBe(true);
+    expect(isPhoneAllowedView('students', false)).toBe(true);
+    expect(isPhoneAllowedView('settings', false)).toBe(true);
+    expect(isPhoneAllowedView('adminUsers', false)).toBe(false);
+    expect(isPhoneAllowedView('adminUsers', true)).toBe(true);
+    expect(isPhoneAllowedView('dashboard', true)).toBe(false);
+    expect(isPhoneAllowedView('scores', true)).toBe(false);
+    expect(isPhoneAllowedView('cards', true)).toBe(false);
   });
 });

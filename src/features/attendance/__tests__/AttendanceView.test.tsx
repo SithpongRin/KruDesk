@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import React from 'react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import { toLocalDateKey } from '../../../lib/khmerDate';
+import { PHONE_MEDIA_QUERY } from '../../../utils/useIsPhone';
 import { AttendanceView } from '../AttendanceView';
 import type { Profile } from '../../../types/domain';
 
@@ -34,6 +35,7 @@ describe('AttendanceView Roll Call & Session workflow', () => {
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
   it('keeps draft unsaved until Save, writes session+absences atomically, shows មក in grid, and deletes cleanly', async () => {
@@ -391,6 +393,87 @@ describe('AttendanceView Roll Call & Session workflow', () => {
     render(<AttendanceView profile={TEST_PROFILE} />);
     await waitFor(() => {
       expect(screen.getByTestId('rollcall-date-label').textContent).toBe('២ តុលា ២០២៦');
+    });
+  });
+
+  it('renders single-row student cards, fixed sticky save bar, and hides export/legend/monthly-tab/holiday button on phone', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        media: PHONE_MEDIA_QUERY,
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      })
+    );
+
+    const classId = await db.classes.add({
+      name: '៧ក',
+      gradeLevel: 7,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+
+    const s1 = await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'KD-01',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '01/01/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+
+    const testDate = findRecentWeekdayDateKey(new Date());
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: testDate.slice(0, 7),
+      useKhmerNumerals: false,
+      pendingRollCallDate: testDate,
+    });
+
+    const { container } = render(<AttendanceView profile={TEST_PROFILE} />);
+
+    const row = await waitFor(() => {
+      const r = container.querySelector<HTMLElement>(`[data-rollcall-row="${s1}"]`);
+      expect(r).toBeTruthy();
+      return r!;
+    });
+
+    // Single-line row with all 4 roll-call buttons
+    expect(row.className).toContain('flex-nowrap');
+    expect(container.querySelector(`[data-rollcall-btn="${s1}-present"]`)).toBeTruthy();
+    expect(container.querySelector(`[data-rollcall-btn="${s1}-ច្ប"]`)).toBeTruthy();
+    expect(container.querySelector(`[data-rollcall-btn="${s1}-អច្ប"]`)).toBeTruthy();
+    expect(container.querySelector(`[data-rollcall-btn="${s1}-ឈ"]`)).toBeTruthy();
+
+    // Chrome hidden on phone: monthly tab, holiday button, export button, legend chips
+    expect(screen.queryByText('តារាងប្រចាំខែ')).toBeNull();
+    expect(screen.queryByText('ថ្ងៃឈប់សម្រាក')).toBeNull();
+    expect(screen.queryByText('នាំចេញ')).toBeNull();
+    expect(screen.queryByText('✓ មករៀន')).toBeNull();
+
+    // Date picker and search remain usable
+    expect(screen.getByTestId('rollcall-date-label')).toBeTruthy();
+    expect(screen.getByLabelText('ស្វែងរកឈ្មោះសិស្ស')).toBeTruthy();
+
+    // Sticky save bar fixed above mobile bottom nav and saves cleanly
+    const stickyBar = screen.getByTestId('rollcall-sticky-save-bar');
+    expect(stickyBar.className).toContain('fixed');
+    fireEvent.click(container.querySelector<HTMLButtonElement>(`[data-rollcall-btn="${s1}-ច្ប"]`)!);
+    fireEvent.click(screen.getByText('រក្សាទុក'));
+
+    await waitFor(async () => {
+      const rows = await db.attendance.toArray();
+      expect(rows).toHaveLength(1);
+      expect(rows[0].studentRef).toBe(s1);
+      expect(rows[0].status).toBe('ច្ប');
     });
   });
 });

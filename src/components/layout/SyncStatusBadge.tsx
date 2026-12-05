@@ -29,10 +29,10 @@ export const SyncStatusBadge: React.FC = () => {
         onClick={() => void triggerManualSync()}
         title="ចុចដើម្បីព្យាយាមភ្ជាប់ និង sync លើកដំបូងម្ដងទៀត"
         aria-label={label}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium whitespace-nowrap transition-colors bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
+        className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-medium whitespace-nowrap transition-colors bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 shrink-0"
       >
         <WifiOff size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
-        <span>{label}</span>
+        <span className="hidden sm:inline">{label}</span>
       </button>
     );
   }
@@ -98,10 +98,10 @@ export const SyncStatusBadge: React.FC = () => {
       disabled={status.state === 'syncing' || status.state === 'offline'}
       title={titleText}
       aria-label={label}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium whitespace-nowrap transition-colors disabled:cursor-default ${badgeClass}`}
+      className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-medium whitespace-nowrap transition-colors disabled:cursor-default shrink-0 ${badgeClass}`}
     >
       {icon}
-      <span>{label}</span>
+      <span className="hidden sm:inline">{label}</span>
     </button>
   );
 };

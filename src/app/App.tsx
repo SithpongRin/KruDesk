@@ -6,7 +6,8 @@ import { db, saveProfile } from '../db/database';
 import { applyThemeToHtml, useAppStore } from '../store/useAppStore';
 import type { Profile } from '../types/domain';
 import { CAMBODIA_PROVINCES } from '../lib/provinces';
-import { AppleSidebar } from '../components/layout/AppleSidebar';
+import { AppleSidebar, isPhoneAllowedView } from '../components/layout/AppleSidebar';
+import { useIsPhone } from '../utils/useIsPhone';
 import { AppleHeader } from '../components/layout/AppleHeader';
 import { SyncErrorBanner } from '../components/layout/SyncStatusBadge';
 import { MobileBottomNav } from '../components/layout/MobileBottomNav';
@@ -304,6 +305,7 @@ const AppInner: React.FC<{
   const [provinceDismissed, setProvinceDismissed] = useState(false);
   const [selectedProvince, setSelectedProvince] = useState('កណ្ដាល');
   const [savingProvince, setSavingProvince] = useState(false);
+  const isPhone = useIsPhone();
   const {
     setActiveView,
     pendingViewAfterLeaveConfirm,
@@ -311,11 +313,18 @@ const AppInner: React.FC<{
     cancelLeaveUnsavedAttendance,
   } = useAppStore();
 
+  const guardedView =
+    isPhone && !isPhoneAllowedView(activeView, isAdmin)
+      ? 'attendance'
+      : activeView === 'adminUsers' && !isAdmin
+        ? 'dashboard'
+        : activeView;
+
   useEffect(() => {
     if (activeView === 'adminUsers' && !isAdmin) {
-      setActiveView('dashboard');
+      setActiveView(isPhone ? 'attendance' : 'dashboard');
     }
-  }, [activeView, isAdmin, setActiveView]);
+  }, [activeView, isAdmin, isPhone, setActiveView]);
 
   if (!isReady) {
     return (
@@ -346,7 +355,7 @@ const AppInner: React.FC<{
   }
 
   const renderActiveView = () => {
-    switch (activeView) {
+    switch (guardedView) {
       case 'dashboard':
         return <DashboardView profile={profile} />;
       case 'students':

@@ -44,6 +44,7 @@ import {
 } from '../../lib/khmerDate';
 import { buildExportFileName } from '../../lib/exportFilename';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
+import { useIsPhone } from '../../utils/useIsPhone';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
@@ -251,20 +252,25 @@ const RollCallStudentRow = memo<RollCallStudentRowProps>(
     const numLabel = useKhmerNumerals ? toKhmerNumerals(index + 1) : String(index + 1);
 
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-[#f5f5f7]/70 dark:bg-white/[0.04] border border-black/[0.04] dark:border-white/[0.06]">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="w-7 h-7 rounded-full bg-white dark:bg-white/[0.08] text-xs font-bold flex items-center justify-center shrink-0">
+      <div
+        data-rollcall-row={sid}
+        className="flex flex-nowrap sm:flex-wrap items-center justify-between gap-2 sm:gap-3 px-2 py-1.5 sm:p-3 rounded-xl sm:rounded-2xl bg-[#f5f5f7]/70 dark:bg-white/[0.04] border border-black/[0.04] dark:border-white/[0.06]"
+      >
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
+          <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-white dark:bg-white/[0.08] text-[10px] sm:text-xs font-bold flex items-center justify-center shrink-0">
             {numLabel}
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <div className="text-xs sm:text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
               {student.nameKm}
             </div>
-            <div className="text-[11px] text-[#86868b] font-mono">{student.studentId}</div>
+            <div className="hidden sm:block text-[11px] text-[#86868b] font-mono">
+              {student.studentId}
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 justify-end">
           {ROLLCALL_BUTTONS.map((btn) => {
             const active = currentStatus === btn.code;
             return (
@@ -273,7 +279,7 @@ const RollCallStudentRow = memo<RollCallStudentRowProps>(
                 type="button"
                 data-rollcall-btn={`${sid}-${btn.code ?? 'present'}`}
                 onClick={() => onSelectStatus(sid, btn.code)}
-                className={`flex-1 sm:flex-initial min-h-[44px] min-w-[56px] px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all active:scale-95 ${
+                className={`min-h-[40px] sm:min-h-[44px] min-w-[42px] sm:min-w-[56px] px-1.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all active:scale-95 ${
                   active
                     ? btn.activeCls
                     : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#e5e5ea] border border-black/[0.06] dark:border-white/[0.1]'
@@ -302,8 +308,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
     addToast,
   } = useAppStore();
 
+  const isPhone = useIsPhone();
   const todayKey = toLocalDateKey(new Date());
   const [tab, setTab] = useState<ViewTab>('rollcall');
+  const effectiveTab: ViewTab = isPhone ? 'rollcall' : tab;
   const [rollCallDate, setRollCallDate] = useState<string>(todayKey);
   const [rollCallSearch, setRollCallSearch] = useState('');
   const [isExportOpen, setIsExportOpen] = useState(false);
@@ -776,271 +784,344 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
   );
   const draftPresentCount = Math.max(0, rollCallStudents.length - draftAbsentCount);
 
-  return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-5">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul tracking-wide">
-            បញ្ជីវត្តមាន — ថ្នាក់ទី {currentClass.name}
-          </h1>
-          <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
-            {formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សកំពុងរៀន{' '}
-            {fmtNum(tab === 'rollcall' ? rollCallStudents.length : activeStudents.length)} នាក់
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <AppleSegmentedControl<ViewTab>
-            size="sm"
-            value={tab}
-            onChange={handleRequestTabChange}
-            options={[
-              { value: 'rollcall', label: 'ហៅឈ្មោះ', icon: <CalendarCheck size={13} /> },
-              { value: 'grid', label: 'តារាងប្រចាំខែ', icon: <Table2 size={13} /> },
-            ]}
+  const renderDateControls = (compact: boolean) => (
+    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => handleRequestDateChange(shiftLocalDateKey(rollCallDate, -1))}
+          aria-label="ថ្ងៃមុន"
+          className={`${compact ? 'p-1.5' : 'p-2'} rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors`}
+        >
+          <ChevronLeft size={compact ? 15 : 16} />
+        </button>
+        <div className="relative inline-flex items-center group rounded-xl focus-within:ring-2 focus-within:ring-[#0071e3]">
+          <div
+            data-testid="rollcall-date-label"
+            aria-hidden="true"
+            className={`flex items-center gap-1.5 sm:gap-2 ${
+              compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+            } rounded-xl font-medium bg-[#f5f5f7] dark:bg-white/[0.08] group-hover:bg-black/[0.08] dark:group-hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] transition-colors pointer-events-none select-none whitespace-nowrap`}
+          >
+            <span>{formatRollCallDateButton(rollCallDate, useKhmerNumerals)}</span>
+            <Calendar size={compact ? 13 : 14} className="text-[#86868b] shrink-0" />
+          </div>
+          <input
+            ref={dateInputRef}
+            type="date"
+            aria-label="ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ"
+            max={todayKey}
+            value={rollCallDate}
+            onChange={(e) => handleRequestDateChange(e.target.value)}
+            onClick={() => {
+              try {
+                dateInputRef.current?.showPicker?.();
+              } catch {
+                // Native click handles opening the date picker when showPicker is unsupported
+              }
+            }}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
+        </div>
+        <button
+          type="button"
+          disabled={rollCallDate >= todayKey}
+          onClick={() => handleRequestDateChange(shiftLocalDateKey(rollCallDate, 1))}
+          aria-label="ថ្ងៃបន្ទាប់"
+          className={`${compact ? 'p-1.5' : 'p-2'} rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors disabled:opacity-35`}
+        >
+          <ChevronRight size={compact ? 15 : 16} />
+        </button>
+      </div>
 
+      {rollCallDate !== todayKey && (
+        <AppleButton
+          variant="secondary"
+          size="sm"
+          onClick={() => handleRequestDateChange(todayKey)}
+          className={compact ? '!px-2.5 !py-1 !text-[11px]' : undefined}
+        >
+          ថ្ងៃនេះ
+        </AppleButton>
+      )}
+    </div>
+  );
+
+  const rollCallBody = !dateGuard.allowed ? (
+    <div
+      data-testid="rollcall-blocked-banner"
+      className="p-4 rounded-2xl bg-slate-100 dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1] text-sm text-[#6e6e73] dark:text-[#d1d1d6]"
+    >
+      {dateGuard.reason === 'future'
+        ? 'មិនអាចហៅឈ្មោះសម្រាប់ថ្ងៃខាងមុខបានទេ។ សូមជ្រើសរើសថ្ងៃនេះ ឬថ្ងៃកន្លងមក។'
+        : dateGuard.reason === 'holiday'
+          ? `ថ្ងៃបុណ្យ / ថ្ងៃឈប់សម្រាក (${holidayMap.get(rollCallDate) ?? ''}) — មិនអាចហៅឈ្មោះបានទេ។`
+          : 'ថ្ងៃឈប់សម្រាកប្រចាំសប្ដាហ៍ — មិនអាចហៅឈ្មោះបានទេ។'}
+    </div>
+  ) : rollCallStudents.length === 0 ? (
+    <EmptyState
+      icon={<CalendarCheck size={28} />}
+      title={`គ្មានសិស្សកំពុងរៀនក្នុងថ្នាក់ទី ${currentClass.name}`}
+      hint="សូមបន្ថែមសិស្សក្នុងម៉ូឌុល «សិស្ស» ជាមុនសិន។"
+      actionLabel="ទៅបន្ថែមសិស្ស"
+      onAction={() => setActiveView('students')}
+    />
+  ) : (
+    <div className={isPhone ? 'space-y-2 pb-20' : 'space-y-4'}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search
+            size={15}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b] pointer-events-none"
+          />
+          <input
+            type="text"
+            value={rollCallSearch}
+            onChange={(e) => setRollCallSearch(e.target.value)}
+            aria-label="ស្វែងរកឈ្មោះសិស្ស"
+            placeholder="ស្វែងរកឈ្មោះសិស្ស ឬអត្តលេខ..."
+            className={`w-full pl-9 pr-9 ${
+              isPhone ? 'py-2' : 'py-2.5'
+            } rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.06] dark:border-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#0071e3]`}
+          />
+          {rollCallSearch && (
+            <button
+              type="button"
+              onClick={() => setRollCallSearch('')}
+              aria-label="សម្អាតការស្វែងរក"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {rollCallSearch.trim() && (
+          <span className="text-[11px] text-[#86868b] dark:text-[#98989d] shrink-0">
+            រកឃើញ {fmtNum(filteredRollCallStudents.length)} / {fmtNum(rollCallStudents.length)} នាក់
+          </span>
+        )}
+      </div>
+
+      {filteredRollCallStudents.length === 0 ? (
+        <div className="py-8 text-center space-y-2.5 rounded-2xl bg-[#f5f5f7]/60 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06]">
+          <p className="text-xs text-[#6e6e73] dark:text-[#98989d]">
+            រកមិនឃើញសិស្សឈ្មោះ «{rollCallSearch.trim()}» ទេ
+          </p>
           <AppleButton
             variant="secondary"
             size="sm"
-            icon={<SettingsIcon size={14} />}
-            onClick={() => setActiveView('settings')}
+            onClick={() => setRollCallSearch('')}
           >
-            ថ្ងៃឈប់សម្រាក
+            បង្ហាញសិស្សទាំងអស់
           </AppleButton>
+        </div>
+      ) : (
+        <div className={isPhone ? 'space-y-1.5' : 'space-y-2'}>
+          {filteredRollCallStudents.map(({ student: s, index: idx }) => (
+            <RollCallStudentRow
+              key={s.id!}
+              student={s}
+              index={idx}
+              currentStatus={draftMap.get(s.id!) ?? null}
+              useKhmerNumerals={useKhmerNumerals}
+              onSelectStatus={setDraftStatus}
+            />
+          ))}
+        </div>
+      )}
 
+      {/* Sticky bottom Save action */}
+      <div
+        data-testid="rollcall-sticky-save-bar"
+        className={
+          isPhone
+            ? 'fixed inset-x-2.5 bottom-[calc(3.75rem+env(safe-area-inset-bottom,0px))] z-20'
+            : 'sticky bottom-3 z-20 pt-2'
+        }
+      >
+        <div
+          className={
+            isPhone
+              ? 'px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.12] shadow-lg flex items-center justify-between gap-2'
+              : 'p-3 rounded-2xl bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.12] shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+          }
+        >
+          <div className="text-[11px] sm:text-xs text-[#6e6e73] dark:text-[#d1d1d6] font-medium min-w-0 leading-tight">
+            សិស្សសកម្ម {fmtNum(rollCallStudents.length)} នាក់ ·{' '}
+            <span className="text-[#34c759] font-semibold">មក {fmtNum(draftPresentCount)}</span> ·{' '}
+            <span className="text-[#ff3b30] font-semibold">អវត្តមាន {fmtNum(draftAbsentCount)}</span>
+          </div>
           <AppleButton
             variant="primary"
-            size="sm"
-            icon={<Download size={14} />}
-            onClick={() => setIsExportOpen(true)}
-            disabled={activeStudents.length === 0}
+            size={isPhone ? 'md' : 'lg'}
+            icon={<Save size={isPhone ? 15 : 17} />}
+            onClick={() => void handleSaveRollCall()}
+            disabled={isSavingRollCall}
+            className={
+              isPhone
+                ? 'shrink-0 min-h-[40px] px-4 text-xs font-bold'
+                : 'w-full sm:w-auto min-h-[48px] text-sm font-bold'
+            }
           >
-            នាំចេញ
+            {isSavingRollCall ? 'កំពុងរក្សាទុក...' : 'រក្សាទុក'}
           </AppleButton>
         </div>
       </div>
+    </div>
+  );
 
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <AppleBadge variant="green" size="sm">✓ មករៀន</AppleBadge>
-        <AppleBadge variant="blue" size="sm">ច្ប មានច្បាប់</AppleBadge>
-        <AppleBadge variant="red" size="sm">អច្ប អត់ច្បាប់</AppleBadge>
-        <AppleBadge variant="orange" size="sm">ឈ ឈឺ — រាប់ក្នុង ច្ប</AppleBadge>
-      </div>
+  return (
+    <div className="px-2.5 py-2 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-2.5 sm:space-y-5">
+      {/* Top Toolbar (desktop/tablet only) */}
+      {!isPhone && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-moul tracking-wide">
+              បញ្ជីវត្តមាន — ថ្នាក់ទី {currentClass.name}
+            </h1>
+            <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
+              {formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សកំពុងរៀន{' '}
+              {fmtNum(effectiveTab === 'rollcall' ? rollCallStudents.length : activeStudents.length)}{' '}
+              នាក់
+            </p>
+          </div>
 
-      {tab === 'rollcall' ? (
-        /* Main Roll Call Flow */
-        <AppleCard
-          title={`ហៅឈ្មោះ — ${formatDateKhmer(rollCallDate, useKhmerNumerals)}`}
-          subtitle={
-            !dateGuard.allowed
-              ? undefined
-              : rollCallSession
-                ? rollCallSession.migrated
-                  ? 'បានរក្សាទុក (ពីទិន្នន័យចាស់)'
-                  : `បានរក្សាទុកនៅ ${formatDateTimeKm(rollCallSession.savedAt, useKhmerNumerals)}`
-                : 'មិនទាន់ហៅឈ្មោះសម្រាប់ថ្ងៃនេះទេ (ព្រាង — មិនទាន់រក្សាទុក)'
-          }
-          headerAction={
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => handleRequestDateChange(shiftLocalDateKey(rollCallDate, -1))}
-                  aria-label="ថ្ងៃមុន"
-                  className="p-2 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <div className="relative inline-flex items-center group rounded-xl focus-within:ring-2 focus-within:ring-[#0071e3]">
-                  <div
-                    data-testid="rollcall-date-label"
-                    aria-hidden="true"
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.08] group-hover:bg-black/[0.08] dark:group-hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] transition-colors pointer-events-none select-none whitespace-nowrap"
-                  >
-                    <span>{formatRollCallDateButton(rollCallDate, useKhmerNumerals)}</span>
-                    <Calendar size={14} className="text-[#86868b] shrink-0" />
-                  </div>
-                  <input
-                    ref={dateInputRef}
-                    type="date"
-                    aria-label="ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ"
-                    max={todayKey}
-                    value={rollCallDate}
-                    onChange={(e) => handleRequestDateChange(e.target.value)}
-                    onClick={() => {
-                      try {
-                        dateInputRef.current?.showPicker?.();
-                      } catch {
-                        // Native click handles opening the date picker when showPicker is unsupported
-                      }
-                    }}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={rollCallDate >= todayKey}
-                  onClick={() => handleRequestDateChange(shiftLocalDateKey(rollCallDate, 1))}
-                  aria-label="ថ្ងៃបន្ទាប់"
-                  className="p-2 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors disabled:opacity-35"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-
-              {rollCallDate !== todayKey && (
-                <AppleButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleRequestDateChange(todayKey)}
-                >
-                  ថ្ងៃនេះ
-                </AppleButton>
-              )}
-            </div>
-          }
-        >
-          {/* Status bar for session vs draft */}
-          {(dateGuard.allowed || rollCallSession) && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {rollCallSession ? (
-                  <AppleBadge variant="green" size="sm">
-                    <CheckCircle2 size={12} className="mr-1 inline" />
-                    បានហៅឈ្មោះរួច
-                  </AppleBadge>
-                ) : dateGuard.allowed ? (
-                  <AppleBadge variant="gray" size="sm">
-                    មិនទាន់ហៅឈ្មោះ (ព្រាង)
-                  </AppleBadge>
-                ) : null}
-                {dateGuard.allowed && isDirty && (
-                  <AppleBadge variant="orange" size="sm">
-                    មានការកែប្រែមិនទាន់រក្សាទុក
-                  </AppleBadge>
-                )}
-              </div>
-
-              {rollCallSession && (
-                <AppleButton
-                  variant="danger"
-                  size="sm"
-                  icon={<Trash2 size={14} />}
-                  onClick={() => setIsDeleteConfirmOpen(true)}
-                >
-                  លុបការហៅឈ្មោះថ្ងៃនេះ
-                </AppleButton>
-              )}
-            </div>
-          )}
-
-          {!dateGuard.allowed ? (
-            <div
-              data-testid="rollcall-blocked-banner"
-              className="p-4 rounded-2xl bg-slate-100 dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.1] text-sm text-[#6e6e73] dark:text-[#d1d1d6]"
-            >
-              {dateGuard.reason === 'future'
-                ? 'មិនអាចហៅឈ្មោះសម្រាប់ថ្ងៃខាងមុខបានទេ។ សូមជ្រើសរើសថ្ងៃនេះ ឬថ្ងៃកន្លងមក។'
-                : dateGuard.reason === 'holiday'
-                  ? `ថ្ងៃបុណ្យ / ថ្ងៃឈប់សម្រាក (${holidayMap.get(rollCallDate) ?? ''}) — មិនអាចហៅឈ្មោះបានទេ។`
-                  : 'ថ្ងៃឈប់សម្រាកប្រចាំសប្ដាហ៍ — មិនអាចហៅឈ្មោះបានទេ។'}
-            </div>
-          ) : rollCallStudents.length === 0 ? (
-            <EmptyState
-              icon={<CalendarCheck size={28} />}
-              title={`គ្មានសិស្សកំពុងរៀនក្នុងថ្នាក់ទី ${currentClass.name}`}
-              hint="សូមបន្ថែមសិស្សក្នុងម៉ូឌុល «សិស្ស» ជាមុនសិន។"
-              actionLabel="ទៅបន្ថែមសិស្ស"
-              onAction={() => setActiveView('students')}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <AppleSegmentedControl<ViewTab>
+              size="sm"
+              value={effectiveTab}
+              onChange={handleRequestTabChange}
+              options={[
+                { value: 'rollcall', label: 'ហៅឈ្មោះ', icon: <CalendarCheck size={13} /> },
+                { value: 'grid', label: 'តារាងប្រចាំខែ', icon: <Table2 size={13} /> },
+              ]}
             />
-          ) : (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 min-w-[200px]">
-                  <Search
-                    size={15}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b] pointer-events-none"
-                  />
-                  <input
-                    type="text"
-                    value={rollCallSearch}
-                    onChange={(e) => setRollCallSearch(e.target.value)}
-                    aria-label="ស្វែងរកឈ្មោះសិស្ស"
-                    placeholder="ស្វែងរកឈ្មោះសិស្ស ឬអត្តលេខ..."
-                    className="w-full pl-9 pr-9 py-2.5 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.06] dark:border-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                  />
-                  {rollCallSearch && (
+
+            <AppleButton
+              variant="secondary"
+              size="sm"
+              icon={<SettingsIcon size={14} />}
+              onClick={() => setActiveView('settings')}
+            >
+              ថ្ងៃឈប់សម្រាក
+            </AppleButton>
+
+            <AppleButton
+              variant="primary"
+              size="sm"
+              icon={<Download size={14} />}
+              onClick={() => setIsExportOpen(true)}
+              disabled={activeStudents.length === 0}
+            >
+              នាំចេញ
+            </AppleButton>
+          </div>
+        </div>
+      )}
+
+      {/* Legend (desktop/tablet only) */}
+      {!isPhone && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <AppleBadge variant="green" size="sm">✓ មករៀន</AppleBadge>
+          <AppleBadge variant="blue" size="sm">ច្ប មានច្បាប់</AppleBadge>
+          <AppleBadge variant="red" size="sm">អច្ប អត់ច្បាប់</AppleBadge>
+          <AppleBadge variant="orange" size="sm">ឈ ឈឺ — រាប់ក្នុង ច្ប</AppleBadge>
+        </div>
+      )}
+
+      {effectiveTab === 'rollcall' ? (
+        isPhone ? (
+          <AppleCard noPadding>
+            <div className="p-2.5 space-y-2.5">
+              {/* Compact single-line date & status header on phone */}
+              <div className="flex items-center justify-between gap-1.5 min-w-0">
+                {renderDateControls(true)}
+
+                <div className="flex items-center gap-1 shrink-0">
+                  {dateGuard.allowed && isDirty ? (
+                    <AppleBadge variant="orange" size="sm">
+                      មិនទាន់រក្សា
+                    </AppleBadge>
+                  ) : rollCallSession ? (
+                    <AppleBadge variant="green" size="sm">
+                      <CheckCircle2 size={11} className="mr-0.5 inline" />
+                      បានហៅ
+                    </AppleBadge>
+                  ) : dateGuard.allowed ? (
+                    <AppleBadge variant="gray" size="sm">
+                      ព្រាង
+                    </AppleBadge>
+                  ) : null}
+
+                  {rollCallSession && (
                     <button
                       type="button"
-                      onClick={() => setRollCallSearch('')}
-                      aria-label="សម្អាតការស្វែងរក"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors"
+                      aria-label="លុបការហៅឈ្មោះថ្ងៃនេះ"
+                      title="លុបការហៅឈ្មោះថ្ងៃនេះ"
+                      onClick={() => setIsDeleteConfirmOpen(true)}
+                      className="p-1.5 rounded-xl bg-red-50 dark:bg-red-500/15 text-[#ff3b30] hover:bg-red-100 dark:hover:bg-red-500/25 transition-colors"
                     >
-                      <X size={14} />
+                      <Trash2 size={14} />
                     </button>
                   )}
                 </div>
-                {rollCallSearch.trim() && (
-                  <span className="text-[11px] text-[#86868b] dark:text-[#98989d] shrink-0">
-                    រកឃើញ {fmtNum(filteredRollCallStudents.length)} / {fmtNum(rollCallStudents.length)} នាក់
-                  </span>
+              </div>
+
+              {rollCallBody}
+            </div>
+          </AppleCard>
+        ) : (
+          /* Main Roll Call Flow (desktop/tablet) */
+          <AppleCard
+            title={`ហៅឈ្មោះ — ${formatDateKhmer(rollCallDate, useKhmerNumerals)}`}
+            subtitle={
+              !dateGuard.allowed
+                ? undefined
+                : rollCallSession
+                  ? rollCallSession.migrated
+                    ? 'បានរក្សាទុក (ពីទិន្នន័យចាស់)'
+                    : `បានរក្សាទុកនៅ ${formatDateTimeKm(rollCallSession.savedAt, useKhmerNumerals)}`
+                  : 'មិនទាន់ហៅឈ្មោះសម្រាប់ថ្ងៃនេះទេ (ព្រាង — មិនទាន់រក្សាទុក)'
+            }
+            headerAction={renderDateControls(false)}
+          >
+            {/* Status bar for session vs draft */}
+            {(dateGuard.allowed || rollCallSession) && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {rollCallSession ? (
+                    <AppleBadge variant="green" size="sm">
+                      <CheckCircle2 size={12} className="mr-1 inline" />
+                      បានហៅឈ្មោះរួច
+                    </AppleBadge>
+                  ) : dateGuard.allowed ? (
+                    <AppleBadge variant="gray" size="sm">
+                      មិនទាន់ហៅឈ្មោះ (ព្រាង)
+                    </AppleBadge>
+                  ) : null}
+                  {dateGuard.allowed && isDirty && (
+                    <AppleBadge variant="orange" size="sm">
+                      មានការកែប្រែមិនទាន់រក្សាទុក
+                    </AppleBadge>
+                  )}
+                </div>
+
+                {rollCallSession && (
+                  <AppleButton
+                    variant="danger"
+                    size="sm"
+                    icon={<Trash2 size={14} />}
+                    onClick={() => setIsDeleteConfirmOpen(true)}
+                  >
+                    លុបការហៅឈ្មោះថ្ងៃនេះ
+                  </AppleButton>
                 )}
               </div>
+            )}
 
-              {filteredRollCallStudents.length === 0 ? (
-                <div className="py-8 text-center space-y-2.5 rounded-2xl bg-[#f5f5f7]/60 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06]">
-                  <p className="text-xs text-[#6e6e73] dark:text-[#98989d]">
-                    រកមិនឃើញសិស្សឈ្មោះ «{rollCallSearch.trim()}» ទេ
-                  </p>
-                  <AppleButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setRollCallSearch('')}
-                  >
-                    បង្ហាញសិស្សទាំងអស់
-                  </AppleButton>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {filteredRollCallStudents.map(({ student: s, index: idx }) => (
-                    <RollCallStudentRow
-                      key={s.id!}
-                      student={s}
-                      index={idx}
-                      currentStatus={draftMap.get(s.id!) ?? null}
-                      useKhmerNumerals={useKhmerNumerals}
-                      onSelectStatus={setDraftStatus}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {/* Sticky bottom Save action */}
-              <div className="sticky bottom-3 z-20 pt-2">
-                <div className="p-3 rounded-2xl bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.12] shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs text-[#6e6e73] dark:text-[#d1d1d6] font-medium">
-                    សិស្សសកម្ម {fmtNum(rollCallStudents.length)} នាក់ ·{' '}
-                    <span className="text-[#34c759] font-semibold">មក {fmtNum(draftPresentCount)}</span> ·{' '}
-                    <span className="text-[#ff3b30] font-semibold">អវត្តមាន {fmtNum(draftAbsentCount)}</span>
-                  </div>
-                  <AppleButton
-                    variant="primary"
-                    size="lg"
-                    icon={<Save size={17} />}
-                    onClick={() => void handleSaveRollCall()}
-                    disabled={isSavingRollCall}
-                    className="w-full sm:w-auto min-h-[48px] text-sm font-bold"
-                  >
-                    {isSavingRollCall ? 'កំពុងរក្សាទុក...' : 'រក្សាទុក'}
-                  </AppleButton>
-                </div>
-              </div>
-            </div>
-          )}
-        </AppleCard>
+            {rollCallBody}
+          </AppleCard>
+        )
       ) : activeStudents.length === 0 ? (
         <EmptyState
           icon={<CalendarCheck size={28} />}
