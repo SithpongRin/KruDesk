@@ -565,26 +565,18 @@ export async function renderFrontCardToCanvas(
     const ySchool = curY + 13.5 * sRatio;
     const fSchool = Math.round(8.5 * sRatio);
     ctx.font = `bold ${fSchool}px ${FONT_BATTAMBANG}`;
-    ctx.fillText('អនុ/វិទ្យាល័យ', deptX, ySchool);
-    const schoolLabelW = ctx.measureText('អនុ/វិទ្យាល័យ').width;
-    const schoolLineX1 = deptX + schoolLabelW + 3 * sRatio;
-    const schoolLineX2 = cx + cw;
-
-    const displaySchoolName = template.schoolNameOnly
-      ? template.schoolNameOnly.replace(/^អនុ[\/\s]*វិទ្យាល័យ\s*/, '')
-      : '';
+    const displaySchoolName = template.schoolNameOnly?.trim() || '';
 
     if (displaySchoolName) {
-      // NO DOTS when filled! BOLD font with auto-scaling to prevent border cut-off
-      let sFont = 9;
-      ctx.font = `bold ${Math.round(sFont * sRatio)}px ${FONT_BATTAMBANG}`;
-      const maxSchoolW = (cx + cw - 2 * sRatio) - schoolLineX1;
-      while (ctx.measureText(displaySchoolName).width > maxSchoolW && sFont > 7.0) {
-        sFont -= 0.5;
-        ctx.font = `bold ${Math.round(sFont * sRatio)}px ${FONT_BATTAMBANG}`;
-      }
-      ctx.fillText(displaySchoolName, schoolLineX1, ySchool);
+      // NO DOTS when filled! Draw exact entered school name (avoid forcing "អនុ/វិទ្យាល័យ")
+      const maxSchoolW = cx + cw - 2 * sRatio - deptX;
+      fitFont(ctx, displaySchoolName, maxSchoolW, 9 * sRatio, 6.5 * sRatio, 'bold', FONT_BATTAMBANG);
+      ctx.fillText(displaySchoolName, deptX, ySchool, maxSchoolW);
     } else {
+      ctx.fillText('អនុ/វិទ្យាល័យ', deptX, ySchool);
+      const schoolLabelW = ctx.measureText('អនុ/វិទ្យាល័យ').width;
+      const schoolLineX1 = deptX + schoolLabelW + 3 * sRatio;
+      const schoolLineX2 = cx + cw;
       drawDottedLine(ctx, schoolLineX1, ySchool + fSchool, schoolLineX2 - 2 * sRatio, blue, 1 * sRatio);
     }
 
@@ -1484,15 +1476,14 @@ async function renderLandscapeFrontCard(
   ctx.font = `bold ${Math.round(9 * sRatio)}px ${FONT_BATTAMBANG}`;
   ctx.fillText(template.ministryDepartment, deptX, curY);
 
-  const displaySchoolName = template.schoolNameOnly
-    ? template.schoolNameOnly.replace(/^អនុ[\/\s]*វិទ្យាល័យ\s*/, '')
-    : '';
-  ctx.font = `normal ${Math.round(8.5 * sRatio)}px ${FONT_BATTAMBANG}`;
-  ctx.fillText('អនុ/វិទ្យាល័យ', deptX, curY + 11 * sRatio);
-  const sLabelW = ctx.measureText('អនុ/វិទ្យាល័យ').width;
+  const displaySchoolName = template.schoolNameOnly?.trim() || '';
   if (displaySchoolName) {
-    ctx.font = `bold ${Math.round(9 * sRatio)}px ${FONT_BATTAMBANG}`;
-    ctx.fillText(displaySchoolName, deptX + sLabelW + 3 * sRatio, curY + 11 * sRatio);
+    const maxSchoolW = rx + rw - deptX - 2 * sRatio;
+    fitFont(ctx, displaySchoolName, maxSchoolW, 9 * sRatio, 6.5 * sRatio, 'bold', FONT_BATTAMBANG);
+    ctx.fillText(displaySchoolName, deptX, curY + 11 * sRatio, maxSchoolW);
+  } else {
+    ctx.font = `normal ${Math.round(8.5 * sRatio)}px ${FONT_BATTAMBANG}`;
+    ctx.fillText('អនុ/វិទ្យាល័យ', deptX, curY + 11 * sRatio);
   }
   curY += logoH + 4 * sRatio;
 

@@ -733,4 +733,17 @@ describe('CardCanvasRenderer optional director stamp', () => {
     expect(khmerCanvas._texts).toContain('០៧៨');
     expect(khmerCanvas._texts).not.toContain('078');
   }, 15000);
+
+  it('draws the exact schoolNameOnly without prepending អនុ/វិទ្យាល័យ when school name is configured', async () => {
+    const { renderFrontCardToCanvas } = await import('../CardCanvasRenderer');
+    const { cardStudent, profile, cls } = makeFixture();
+    const tpl = applyProfileToTemplate(defaultReferenceTemplate, profile, cls.academicYear);
+
+    const canvas: any = await renderFrontCardToCanvas(cardStudent, tpl, {
+      widthMm: tpl.cardWidthMm,
+      heightMm: tpl.cardHeightMm,
+    });
+    expect(canvas._texts).toContain('អនុវិទ្យាល័យ ដំណាក់ព្រីង');
+    expect(canvas._texts).not.toContain('អនុ/វិទ្យាល័យ');
+  }, 15000);
 });
