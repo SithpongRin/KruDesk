@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import type { BranchCommittee, Profile, SchoolClass, Student } from '../types/domain';
 import { getAssetUrl } from '../utils/assets';
+import { PHOTO_3X4_HEIGHT_MM, PHOTO_3X4_WIDTH_MM } from '../utils/cardSizes';
 import { toKhmerNumerals } from '../utils/khmerNumerals';
 import {
   STAMP_OPACITY,
@@ -192,21 +193,22 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
   const presCenterX = INNER_W / 2;
   const teacherCenterX = Math.max(20, Math.min(27, leftMinX));
 
-  const PHOTO_W = 19;
-  const PHOTO_H = 24;
+  // Same size as the photo on the student card (3x4, 27 x 35 mm)
+  const PHOTO_W = PHOTO_3X4_WIDTH_MM;
+  const PHOTO_H = PHOTO_3X4_HEIGHT_MM;
 
-  // Vertical coordinates (mm) inside the 76mm hierarchy area
-  const HIER_H = 76;
+  // Vertical coordinates (mm) inside the hierarchy area
   const presPhotoTop = 0.5;
-  const presPhotoBottom = presPhotoTop + PHOTO_H; // 24.5
-  const teacherPhotoTop = 6;
-  const teacherArrowY = presPhotoTop + PHOTO_H * 0.56; // hits middle-lower half of pres photo & middle of teacher photo
-  const presSplitY = presPhotoBottom + 2.8; // 27.3
-  const vpPhotoTop = 32;
-  const vpPhotoBottom = vpPhotoTop + PHOTO_H; // 56
-  const vpTextBottom = 67.8;
-  const groupBarY = 71;
-  const groupTopY = 75.5;
+  const presPhotoBottom = presPhotoTop + PHOTO_H; // 35.5
+  const teacherPhotoTop = 2.5;
+  const teacherArrowY = presPhotoTop + PHOTO_H * 0.56; // hits the middle of both photos
+  const presSplitY = presPhotoBottom + 2.4; // 37.9
+  const vpPhotoTop = presSplitY + 2.9; // 40.8
+  const vpPhotoBottom = vpPhotoTop + PHOTO_H; // 75.8
+  const vpTextBottom = vpPhotoBottom + 10.5; // 86.3
+  const groupBarY = vpTextBottom + 2.5; // 88.8
+  const groupTopY = groupBarY + 3.8; // 92.6
+  const HIER_H = groupTopY + 0.5;
 
   // Sub-branch table rows: pad all groups to the tallest group so all boxes align cleanly at bottom
   const maxGroupRows = Math.max(
@@ -284,7 +286,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
 
   // Compact row height when class is large so tables remain comfortable without shrinking too much
   const rowFontPt = maxGroupRows >= 10 ? 7.4 : maxGroupRows >= 9 ? 7.8 : 8.2;
-  const cellPadY = maxGroupRows >= 10 ? '0.5mm' : maxGroupRows >= 9 ? '0.7mm' : '0.9mm';
+  const cellPadY = maxGroupRows >= 10 ? '0.5mm' : maxGroupRows >= 9 ? '0.6mm' : '0.75mm';
 
   return (
     <div className="bg-white text-black font-battambang">
@@ -769,8 +771,11 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
           >
             {/* Left: Director Approval + Interactive Seal Anchor */}
             <div className="text-center">
-              <div style={{ fontFamily: MOUL }}>{APPROVER_LINE}</div>
-              <div className="mt-0.5" style={{ fontFamily: MOUL }}>
+              {/* Text sits above the stamp (z-index), like on the student card */}
+              <div className="relative" style={{ fontFamily: MOUL, zIndex: 1 }}>
+                {APPROVER_LINE}
+              </div>
+              <div className="relative mt-0.5" style={{ fontFamily: MOUL, zIndex: 1 }}>
                 {DIRECTOR_TITLE}
               </div>
               <div
@@ -804,6 +809,9 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                         stamp && !directorSignature ? 'translateX(-40%)' : 'translateX(-50%)',
                       top: `${stampBox.topMm}mm`,
                       opacity: STAMP_OPACITY,
+                      // Behind the text and multiplied, so dark text stays clear through the ink
+                      zIndex: 0,
+                      mixBlendMode: 'multiply',
                     }}
                   />
                 )}
@@ -816,6 +824,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                       height: `${Math.max(8, sealGapMm * 0.9)}mm`,
                       width: 'auto',
                       transform: 'translate(-50%, -50%)',
+                      zIndex: 2,
                     }}
                   />
                 )}

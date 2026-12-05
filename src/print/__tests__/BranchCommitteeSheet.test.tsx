@@ -112,4 +112,47 @@ describe('BranchCommitteeSheet', () => {
     expect(container.querySelector('[data-director-seal-anchor]')).toBeTruthy();
     expect(container.querySelector('[data-teacher-sign-anchor]')).toBeTruthy();
   });
+
+  it('uses card-size photos (27 x 35 mm) and draws the director stamp behind the text', () => {
+    const students = makeStudents(8);
+    const committee: BranchCommittee = {
+      presidentId: 1,
+      vicePresident1Id: 2,
+      vicePresident2Id: 3,
+      subBranches: [
+        { leaderId: 4, deputyId: 5, memberIds: [] },
+        { leaderId: 6, deputyId: 7, memberIds: [8] },
+      ],
+    };
+    const { container } = render(
+      <BranchCommitteeSheet
+        cls={cls}
+        profile={profile}
+        committee={committee}
+        students={students}
+        signOptions={{
+          month: '2026-11',
+          lunarDate: '',
+          place: 'កុយតិប',
+          gregorianDate: '2026-11-30',
+          directorStamp: { dataUrl: 'data:image/png;base64,AAAA', width: 400, height: 400 },
+        }}
+      />
+    );
+
+    const photoBoxes = Array.from(container.querySelectorAll<HTMLElement>('div')).filter(
+      (d) => d.style.width === '27mm' && d.style.height === '35mm'
+    );
+    // Teacher + president + 2 vice presidents
+    expect(photoBoxes).toHaveLength(4);
+
+    const seal = container.querySelector<HTMLImageElement>('[data-director-seal]')!;
+    expect(seal).toBeTruthy();
+    expect(seal.style.mixBlendMode).toBe('multiply');
+    expect(seal.style.zIndex).toBe('0');
+    const titleLine = Array.from(container.querySelectorAll<HTMLElement>('div')).find(
+      (d) => d.textContent === 'នាយកសាលា' && d.style.zIndex === '1'
+    );
+    expect(titleLine).toBeTruthy();
+  });
 });
