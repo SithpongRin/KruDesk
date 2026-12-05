@@ -384,7 +384,7 @@ describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original St
     restoreMocks?.();
   });
 
-  it('keeps back-card identical (0 diff pixels) and changes front-card ONLY in the Variant 1 header band (flourish bottom to photoY)', async () => {
+  it('changes front-card ONLY in the Variant 1 header band (flourish bottom to photoY) and back-card ONLY above the header separator line', async () => {
     // Runtime path so Vite does not try to resolve it when the folder is missing (CI).
     // import.meta.glob matches nothing (instead of failing) when the folder is missing (CI).
     const originalLoaders = import.meta.glob<typeof import('../CardCanvasRenderer')>(
@@ -450,21 +450,28 @@ describe.skipIf(!hasOriginalCardApp)('CardCanvasRenderer parity with original St
       }
     }
 
-    let backDiff = 0;
-    for (let i = 0; i < origBack._rgba.length; i += 4) {
-      if (
-        origBack._rgba[i] !== copyBack._rgba[i] ||
-        origBack._rgba[i + 1] !== copyBack._rgba[i + 1] ||
-        origBack._rgba[i + 2] !== copyBack._rgba[i + 2] ||
-        origBack._rgba[i + 3] !== copyBack._rgba[i + 3]
-      ) {
-        backDiff++;
+    const backSepY = Math.floor(cy + Math.round(26 * sRatio) + 6 * sRatio);
+    let backHeaderDiff = 0;
+    let backOutsideHeaderDiff = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const differs =
+          origBack._rgba[i] !== copyBack._rgba[i] ||
+          origBack._rgba[i + 1] !== copyBack._rgba[i + 1] ||
+          origBack._rgba[i + 2] !== copyBack._rgba[i + 2] ||
+          origBack._rgba[i + 3] !== copyBack._rgba[i + 3];
+        if (differs) {
+          if (y < backSepY) backHeaderDiff++;
+          else backOutsideHeaderDiff++;
+        }
       }
     }
 
     expect(headerBandDiff).toBeGreaterThan(0);
     expect(outsideHeaderDiff).toBe(0);
-    expect(backDiff).toBe(0);
+    expect(backHeaderDiff).toBeGreaterThan(0);
+    expect(backOutsideHeaderDiff).toBe(0);
   }, 15000);
 });
 

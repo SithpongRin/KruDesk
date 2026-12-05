@@ -1266,15 +1266,18 @@ export async function renderBackCardToCanvas(
   installTextBoundsGuard(ctx, cx, cx + cw);
 
   // Top header: Emblem + Ministry & School
+  const headerTopY = curY;
+  const headerBottomY = headerTopY + Math.round(26 * sRatio) + 6 * sRatio;
   try {
     const logoImg = await loadImage(
       template.emblemUrl && !template.emblemUrl.includes('moeys_emblem.svg')
         ? template.emblemUrl
         : MOEYS_EMBLEM_DATA_URI
     );
-    const logoW = Math.round(20 * sRatio);
-    const logoH = Math.round(26 * sRatio);
-    ctx.drawImage(logoImg, cx, curY, logoW, logoH);
+    const logoH = Math.round(24 * sRatio);
+    const logoW = Math.round(logoH * 0.74);
+    const logoY = headerTopY + 2.5 * sRatio;
+    ctx.drawImage(logoImg, cx, logoY, logoW, logoH);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -1288,14 +1291,14 @@ export async function renderBackCardToCanvas(
       fMinistry -= 0.25;
       ctx.font = `normal ${Math.round(fMinistry * sRatio)}px ${FONT_MOUL}`;
     }
-    ctx.fillText(ministryText, ministryX, curY + 2 * sRatio);
+    ctx.fillText(ministryText, ministryX, headerTopY + 1.5 * sRatio);
 
     ctx.fillStyle = '#334155';
-    ctx.font = `bold ${Math.round(8.5 * sRatio)}px ${FONT_BATTAMBANG}`;
     const schoolText = template.schoolNameOnly || 'សាលារៀនចំណេះទូទៅ';
-    ctx.fillText(schoolText, cx + logoW + 6 * sRatio, curY + 14 * sRatio);
+    fitFont(ctx, schoolText, maxMinistryW, 8.5 * sRatio, 6.5 * sRatio, 'bold', FONT_BATTAMBANG);
+    ctx.fillText(schoolText, ministryX, headerTopY + 17.5 * sRatio, maxMinistryW);
 
-    curY += logoH + 6 * sRatio;
+    curY = headerBottomY;
   } catch (e) {
     curY += 20 * sRatio;
   }
