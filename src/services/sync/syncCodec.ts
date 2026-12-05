@@ -99,6 +99,7 @@ export const SYNCED_SETTING_KEYS = new Set<string>([
   'directorStamp',
   'directorSignature',
   'teacherSignature',
+  'teacherPhoto',
   'directorStampScale',
   'directorStampOffsetXMm',
   'directorStampOffsetYMm',

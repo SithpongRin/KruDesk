@@ -18,6 +18,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'honorRoll',
       'certificates',
       'cards',
+      'branchCommittee',
       'settings',
     ]);
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
@@ -30,6 +31,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'តារាងកិត្តិយស',
       'ប័ណ្ណសរសើរ',
       'កាតសិស្ស',
+      'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់',
       'ការកំណត់',
     ]);
   });
@@ -47,6 +49,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'honorRoll',
       'certificates',
       'cards',
+      'branchCommittee',
       'adminUsers',
       'settings',
     ]);

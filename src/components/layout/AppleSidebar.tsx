@@ -11,6 +11,7 @@ import {
   Trophy,
   Award,
   CreditCard,
+  GitFork,
   ShieldCheck,
   Settings,
   Wifi,
@@ -43,6 +44,11 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'honorRoll', label: 'តារាងកិត្តិយស', icon: <Trophy size={18} /> },
   { id: 'certificates', label: 'ប័ណ្ណសរសើរ', icon: <Award size={18} /> },
   { id: 'cards', label: 'កាតសិស្ស', icon: <CreditCard size={18} /> },
+  {
+    id: 'branchCommittee',
+    label: 'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់',
+    icon: <GitFork size={18} />,
+  },
   { id: 'settings', label: 'ការកំណត់', icon: <Settings size={18} /> },
 ];
 
@@ -139,7 +145,7 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
                 >
                   {item.icon}
                 </span>
-                <span className="font-kantumruy leading-tight text-[13px] truncate flex-1">
+                <span className="font-kantumruy leading-snug text-[13px] flex-1">
                   {item.label}
                 </span>
                 {item.id === 'adminUsers' && isAdmin && pendingUsersCount > 0 && (

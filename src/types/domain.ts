@@ -4,6 +4,7 @@ export interface Profile {
   directorName: string;
   academicYear: string;
   province?: string;
+  district?: string;
 }
 
 export interface Subject {
@@ -18,6 +19,19 @@ export interface Subject {
 
 export type StudyTrack = 'science' | 'social';
 
+export interface BranchSubGroup {
+  leaderId: number | null;
+  deputyId: number | null;
+  memberIds: number[];
+}
+
+export interface BranchCommittee {
+  presidentId: number | null;
+  vicePresident1Id: number | null;
+  vicePresident2Id: number | null;
+  subBranches: BranchSubGroup[];
+}
+
 export interface SchoolClass {
   id?: number;
   name: string;
@@ -26,6 +40,7 @@ export interface SchoolClass {
   academicYear: string;
   color: string;
   subjects: Subject[];
+  branchCommittee?: BranchCommittee;
   createdAt: number;
 }
 

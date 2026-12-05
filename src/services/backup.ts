@@ -7,6 +7,7 @@ import {
   type KruDeskDatabase,
 } from '../db/database';
 import { normalizeMigratedClassSubjects } from '../db/subjectMigration';
+import { remapBranchCommitteeStudentIds } from '../lib/branchCommittee';
 import { toLocalDateKey } from '../lib/khmerDate';
 import {
   isInternalSyncSettingKey,
@@ -41,6 +42,19 @@ const SubjectSchema = z.object({
   isBonus: z.boolean().optional(),
 });
 
+const BranchSubGroupBackupSchema = z.object({
+  leaderId: z.number().int().positive().nullable(),
+  deputyId: z.number().int().positive().nullable(),
+  memberIds: z.array(z.number().int().positive()),
+});
+
+const BranchCommitteeBackupSchema = z.object({
+  presidentId: z.number().int().positive().nullable(),
+  vicePresident1Id: z.number().int().positive().nullable(),
+  vicePresident2Id: z.number().int().positive().nullable(),
+  subBranches: z.array(BranchSubGroupBackupSchema),
+});
+
 const SchoolClassBackupSchema = z
   .object({
     id: z.number().int().positive().optional(),
@@ -49,6 +63,7 @@ const SchoolClassBackupSchema = z
     academicYear: z.string().min(1),
     color: z.string().min(1),
     subjects: z.array(SubjectSchema),
+    branchCommittee: BranchCommitteeBackupSchema.optional(),
     createdAt: z.number(),
   })
   .passthrough();
@@ -402,12 +417,16 @@ export async function restoreBackupPayload(
           targetDb.templates.clear(),
         ]);
 
+        const classesWithBranchCommittee: Array<{ newId: number; branchCommittee: NonNullable<SchoolClass['branchCommittee']> }> = [];
         for (const cls of data.classes) {
           const oldId = cls.id;
           const record: SchoolClass = { ...cls };
           delete record.id;
           const newId = await targetDb.classes.add(record);
           if (oldId !== undefined) classIdMap.set(oldId, newId);
+          if (record.branchCommittee) {
+            classesWithBranchCommittee.push({ newId, branchCommittee: record.branchCommittee });
+          }
         }
 
         for (const st of data.students) {
@@ -422,6 +441,12 @@ export async function restoreBackupPayload(
           };
           const newId = await targetDb.students.add(record);
           if (oldId !== undefined) studentIdMap.set(oldId, newId);
+        }
+
+        for (const entry of classesWithBranchCommittee) {
+          await targetDb.classes.update(entry.newId, {
+            branchCommittee: remapBranchCommitteeStudentIds(entry.branchCommittee, studentIdMap),
+          });
         }
 
         const attendanceRows: Attendance[] = data.attendance.map((a) => ({
@@ -502,6 +527,7 @@ export async function restoreBackupPayload(
       } else {
         // Merge mode
         const existingClasses = await targetDb.classes.toArray();
+        const addedClassesWithCommittee: Array<{ newId: number; branchCommittee: NonNullable<SchoolClass['branchCommittee']> }> = [];
         for (const cls of data.classes) {
           const match = existingClasses.find(
             (c) => c.name === cls.name && c.academicYear === cls.academicYear
@@ -512,6 +538,9 @@ export async function restoreBackupPayload(
             const { id: oldId, ...rest } = cls;
             const newId = await targetDb.classes.add(rest);
             if (oldId !== undefined) classIdMap.set(oldId, newId);
+            if (rest.branchCommittee) {
+              addedClassesWithCommittee.push({ newId, branchCommittee: rest.branchCommittee });
+            }
           }
         }
 
@@ -533,6 +562,12 @@ export async function restoreBackupPayload(
             });
             if (oldId !== undefined) studentIdMap.set(oldId, newId);
           }
+        }
+
+        for (const entry of addedClassesWithCommittee) {
+          await targetDb.classes.update(entry.newId, {
+            branchCommittee: remapBranchCommitteeStudentIds(entry.branchCommittee, studentIdMap),
+          });
         }
 
         const attendanceRows: Attendance[] = data.attendance.map((a) => ({

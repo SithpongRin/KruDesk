@@ -16,6 +16,7 @@ interface DocumentSignDialogProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  subtitle?: string;
   month: string;
   onConfirm: (options: DocumentSignOptions) => void | Promise<void>;
   confirmLabel?: string;
@@ -26,6 +27,7 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
   isOpen,
   onClose,
   title,
+  subtitle,
   month,
   onConfirm,
   confirmLabel = 'បង្កើតឯកសារ',
@@ -153,7 +155,7 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      subtitle={`ប្រចាំខែ ${formatKhmerMonthYear(month, true)}`}
+      subtitle={subtitle ?? `ប្រចាំខែ ${formatKhmerMonthYear(month, true)}`}
       maxWidth="md"
       footer={
         <>

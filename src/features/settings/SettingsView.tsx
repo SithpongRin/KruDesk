@@ -81,6 +81,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
   const [schoolName, setSchoolName] = useState(profile.schoolName);
   const [directorName, setDirectorName] = useState(profile.directorName);
   const [province, setProvince] = useState(profile.province || '');
+  const [district, setDistrict] = useState(profile.district || '');
   const [academicYear, setAcademicYear] = useState(profile.academicYear);
   const [profileErrors, setProfileErrors] = useState<{
     teacherName?: string;
@@ -209,6 +210,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
     setSchoolName(profile.schoolName);
     setDirectorName(profile.directorName);
     setProvince(profile.province || '');
+    setDistrict(profile.district || '');
     setAcademicYear(profile.academicYear);
   }, [profile]);
 
@@ -229,6 +231,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
         schoolName: schoolName.trim(),
         directorName: directorName.trim(),
         province: province.trim(),
+        district: district.trim() || undefined,
         academicYear: academicYear.trim() || '2026-2027',
       });
       addToast({
@@ -523,6 +526,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
               {profileErrors.province && (
                 <p className="text-[11px] text-[#ff3b30] mt-1">{profileErrors.province}</p>
               )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="settings-district"
+                className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5"
+              >
+                ស្រុក / ខណ្ឌ (មិនចាំបាច់)
+              </label>
+              <input
+                id="settings-district"
+                type="text"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                placeholder="ឧ. ស្រុក អង្គស្នួល"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+              />
             </div>
 
             <div>
