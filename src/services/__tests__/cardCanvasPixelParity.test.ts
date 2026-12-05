@@ -539,4 +539,77 @@ describe('CardCanvasRenderer optional director stamp', () => {
       expect(diffMaxY - diffMinY + 1).toBeGreaterThanOrEqual(expectedSize - 2);
     }
   }, 15000);
+
+  it('scales and moves the stamp according to stampScale, stampOffsetXMm, stampOffsetYMm and matches computeFrontCardStampMetrics', async () => {
+    const { renderFrontCardToCanvas, computeFrontCardStampMetrics } = await import(
+      '../CardCanvasRenderer'
+    );
+    const { computeCardStampBox } = await import('../../utils/directorSeal');
+    const { cardStudent, profile, cls } = makeFixture();
+    const stamp: SealImage = { dataUrl: stampUrl, width: stampW, height: stampH };
+
+    const variant1Template = applyProfileToTemplate(
+      defaultReferenceTemplate,
+      profile,
+      cls.academicYear
+    );
+    const widthMm = variant1Template.cardWidthMm;
+    const heightMm = variant1Template.cardHeightMm;
+    const pxPerMm = 300 / 25.4;
+
+    const withoutStamp: any = await renderFrontCardToCanvas(cardStudent, variant1Template, {
+      widthMm,
+      heightMm,
+    });
+    const scaledMoved: any = await renderFrontCardToCanvas(cardStudent, variant1Template, {
+      widthMm,
+      heightMm,
+      stamp,
+      stampScale: 0.6,
+      stampOffsetXMm: 8,
+      stampOffsetYMm: -12,
+    });
+
+    const w = scaledMoved.width;
+    const h = scaledMoved.height;
+    let diffMinX = Infinity;
+    let diffMaxX = -1;
+    let diffMinY = Infinity;
+    let diffMaxY = -1;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const differs =
+          withoutStamp._rgba[i] !== scaledMoved._rgba[i] ||
+          withoutStamp._rgba[i + 1] !== scaledMoved._rgba[i + 1] ||
+          withoutStamp._rgba[i + 2] !== scaledMoved._rgba[i + 2] ||
+          withoutStamp._rgba[i + 3] !== scaledMoved._rgba[i + 3];
+        if (differs) {
+          if (x < diffMinX) diffMinX = x;
+          if (x > diffMaxX) diffMaxX = x;
+          if (y < diffMinY) diffMinY = y;
+          if (y > diffMaxY) diffMaxY = y;
+        }
+      }
+    }
+
+    const metrics = computeFrontCardStampMetrics(variant1Template, { widthMm, heightMm });
+    const expectedBox = computeCardStampBox({
+      ...metrics,
+      aspectRatio: 1,
+      scale: 0.6,
+      offsetXMm: 8,
+      offsetYMm: -12,
+    });
+
+    const expectedX = Math.floor(expectedBox.xMm * pxPerMm);
+    const expectedY = Math.floor(expectedBox.yMm * pxPerMm);
+    const expectedSize = Math.round(expectedBox.widthMm * pxPerMm);
+
+    expect(Math.abs(diffMinX - expectedX)).toBeLessThanOrEqual(2);
+    expect(Math.abs(diffMinY - expectedY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(diffMaxX - diffMinX + 1 - expectedSize)).toBeLessThanOrEqual(2);
+    expect(Math.abs(diffMaxY - diffMinY + 1 - expectedSize)).toBeLessThanOrEqual(2);
+  }, 15000);
 });

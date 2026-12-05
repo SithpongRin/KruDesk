@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Student } from '../../types/cardStudent';
 import { CardTemplate } from '../../types/template';
-import type { SealImage } from '../../utils/directorSeal';
+import {
+  DEFAULT_STAMP_SCALE,
+  clampStampOffsetMm,
+  clampStampScale,
+  type SealImage,
+} from '../../utils/directorSeal';
 import { AppleModal } from '../common/AppleModal';
 import { AppleSegmentedControl } from '../common/AppleSegmentedControl';
 import { AppleButton } from '../common/AppleButton';
 import { StudentCardFront } from './StudentCardFront';
 import { StudentCardBack } from './StudentCardBack';
-import { ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
+import { CardStampOverlay, type CardStampTransformValue } from './CardStampOverlay';
+import { CardStampControls } from './CardStampControls';
+import { Move, RotateCw, Stamp, ZoomIn, ZoomOut } from 'lucide-react';
 
 interface CardPreviewModalProps {
   isOpen: boolean;
@@ -15,6 +22,24 @@ interface CardPreviewModalProps {
   student?: Student;
   template: CardTemplate;
   stamp?: SealImage | null;
+  initialSide?: 'both' | 'front' | 'back';
+  stampTransform?: CardStampTransformValue;
+  onStampTransformChange?: (next: CardStampTransformValue) => void;
+  useKhmerNumerals?: boolean;
+}
+
+const DEFAULT_TRANSFORM: CardStampTransformValue = {
+  scale: DEFAULT_STAMP_SCALE,
+  offsetXMm: 0,
+  offsetYMm: 0,
+};
+
+function normalizeTransform(t?: CardStampTransformValue): CardStampTransformValue {
+  return {
+    scale: clampStampScale(t?.scale ?? DEFAULT_STAMP_SCALE),
+    offsetXMm: clampStampOffsetMm(t?.offsetXMm ?? 0),
+    offsetYMm: clampStampOffsetMm(t?.offsetYMm ?? 0),
+  };
 }
 
 export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
@@ -23,11 +48,30 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
   student,
   template,
   stamp = null,
+  initialSide = 'both',
+  stampTransform,
+  onStampTransformChange,
+  useKhmerNumerals = false,
 }) => {
-  const [side, setSide] = useState<'both' | 'front' | 'back'>('both');
+  const [side, setSide] = useState<'both' | 'front' | 'back'>(initialSide);
   const [zoom, setZoom] = useState<number>(1);
+  const [draftTransform, setDraftTransform] = useState<CardStampTransformValue>(() =>
+    normalizeTransform(stampTransform)
+  );
+
+  useEffect(() => {
+    if (isOpen) {
+      setSide(initialSide);
+    }
+  }, [isOpen, initialSide]);
+
+  useEffect(() => {
+    setDraftTransform(normalizeTransform(stampTransform));
+  }, [stampTransform?.scale, stampTransform?.offsetXMm, stampTransform?.offsetYMm]);
 
   if (!isOpen) return null;
+
+  const showFront = side === 'both' || side === 'front';
 
   return (
     <AppleModal
@@ -79,7 +123,7 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
     >
       <div className="flex flex-col items-center">
         {/* Apple Segmented Switcher */}
-        <div className="mb-6">
+        <div className="mb-4">
           <AppleSegmentedControl
             options={[
               { value: 'both', label: 'សងខាង (Front & Back)' },
@@ -87,26 +131,68 @@ export const CardPreviewModal: React.FC<CardPreviewModalProps> = ({
               { value: 'back', label: 'ខាងក្រោយ (Back)' },
             ]}
             value={side}
-            onChange={(v) => setSide(v as any)}
+            onChange={(v) => setSide(v as 'both' | 'front' | 'back')}
           />
         </div>
+
+        {/* Director Stamp Interactive Controls */}
+        {stamp && showFront && (
+          <div
+            data-testid="card-preview-stamp-toolbar"
+            className="w-full mb-4 px-3.5 py-2.5 rounded-2xl bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <Stamp size={14} className="text-[#dc2626]" />
+                <span>សារ៉េត្រានាយក៖</span>
+              </span>
+              <CardStampControls
+                value={draftTransform ?? DEFAULT_TRANSFORM}
+                onChange={(next) => {
+                  setDraftTransform(next);
+                  onStampTransformChange?.(next);
+                }}
+                useKhmerNumerals={useKhmerNumerals}
+                testIdPrefix="modal-card-stamp"
+              />
+            </div>
+
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#6e6e73] dark:text-[#98989d]">
+              <Move size={12} className="text-[#dc2626] shrink-0" />
+              <span>អូសត្រាដើម្បីរំកិល ឬអូសជ្រុងដើម្បីពង្រីក/បង្រួម</span>
+            </span>
+          </div>
+        )}
 
         {/* Display Container with Apple background grid */}
         <div className="w-full flex items-center justify-center p-6 bg-[#f5f5f7] dark:bg-black/30 rounded-2xl overflow-auto min-h-[460px]">
           <div className="flex flex-wrap items-center justify-center gap-8">
-            {(side === 'both' || side === 'front') && (
+            {showFront && (
               <div className="flex flex-col items-center gap-2">
                 <span className="text-xs font-semibold text-[#86868b] tracking-wider uppercase">
                   ខាងមុខ (Front Side)
                 </span>
-                <div className="shadow-[0_8px_30px_rgb(0,0,0,0.12)] rounded-sm overflow-hidden bg-white">
+                <div className="relative shadow-[0_8px_30px_rgb(0,0,0,0.12)] rounded-sm overflow-hidden bg-white">
                   <StudentCardFront
                     student={student}
                     template={template}
                     scale={zoom}
                     showCuttingBorder={false}
                     stamp={stamp}
+                    stampScale={draftTransform.scale}
+                    stampOffsetXMm={draftTransform.offsetXMm}
+                    stampOffsetYMm={draftTransform.offsetYMm}
+                    hideStampOnCanvas={Boolean(stamp)}
                   />
+                  {stamp && (
+                    <CardStampOverlay
+                      template={template}
+                      stamp={stamp}
+                      value={draftTransform}
+                      onChange={setDraftTransform}
+                      onCommit={(finalVal) => onStampTransformChange?.(finalVal)}
+                    />
+                  )}
                 </div>
               </div>
             )}

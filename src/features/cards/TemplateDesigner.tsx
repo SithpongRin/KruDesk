@@ -1,5 +1,13 @@
 import React, { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { RotateCcw, Save, CheckCircle2, Sliders } from 'lucide-react';
+import { db } from '../../db/database';
+import {
+  DEFAULT_STAMP_SCALE,
+  clampStampOffsetMm,
+  clampStampScale,
+  isSealImage,
+} from '../../utils/directorSeal';
 import type { Profile } from '../../types/domain';
 import type { Student as CardStudent } from '../../types/cardStudent';
 import { useTemplateStore } from '../../store/useTemplateStore';
@@ -71,6 +79,25 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
   >('institution');
   const [sampleIndex, setSampleIndex] = useState<number>(0);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
+  const directorStampRow = useLiveQuery(() => db.settings.get('directorStamp'), []);
+  const showDirectorStampRow = useLiveQuery(() => db.settings.get('cardShowDirectorStamp'), []);
+  const stampScaleRow = useLiveQuery(() => db.settings.get('cardDirectorStampScale'), []);
+  const stampOffsetXRow = useLiveQuery(() => db.settings.get('cardDirectorStampOffsetXMm'), []);
+  const stampOffsetYRow = useLiveQuery(() => db.settings.get('cardDirectorStampOffsetYMm'), []);
+  const activeDirectorStamp =
+    showDirectorStampRow?.value === true && isSealImage(directorStampRow?.value)
+      ? directorStampRow.value
+      : null;
+  const stampScale = clampStampScale(
+    typeof stampScaleRow?.value === 'number' ? stampScaleRow.value : DEFAULT_STAMP_SCALE
+  );
+  const stampOffsetXMm = clampStampOffsetMm(
+    typeof stampOffsetXRow?.value === 'number' ? stampOffsetXRow.value : 0
+  );
+  const stampOffsetYMm = clampStampOffsetMm(
+    typeof stampOffsetYRow?.value === 'number' ? stampOffsetYRow.value : 0
+  );
 
   const sampleList = sampleStudents.length > 0 ? sampleStudents : [FALLBACK_SAMPLE_STUDENT];
   const sampleStudent = sampleList[sampleIndex % sampleList.length];
@@ -228,6 +255,10 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
                       template={effectiveTemplate}
                       scale={0.82}
                       showCuttingBorder={false}
+                      stamp={activeDirectorStamp}
+                      stampScale={stampScale}
+                      stampOffsetXMm={stampOffsetXMm}
+                      stampOffsetYMm={stampOffsetYMm}
                     />
                   </div>
                 </div>

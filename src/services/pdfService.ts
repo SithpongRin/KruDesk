@@ -81,6 +81,12 @@ function drawCuttingGuides(
 export { computeSheetLayout } from '../utils/cardSizes';
 export type { SheetLayout } from '../utils/cardSizes';
 
+export interface CardStampTransform {
+  scale?: number;
+  offsetXMm?: number;
+  offsetYMm?: number;
+}
+
 /**
  * Generates Production-Ready A4 Print PDF
  */
@@ -90,7 +96,8 @@ export async function generateStudentCardsPdf(
   settings: PrintSettings,
   mode: PrintMode = 'duplex',
   onProgress?: (p: PdfGenerationProgress) => void,
-  stamp?: SealImage | null
+  stamp?: SealImage | null,
+  stampTransform?: CardStampTransform
 ): Promise<Uint8Array> {
   const { PDFDocument, rgb } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
@@ -173,6 +180,9 @@ export async function generateStudentCardsPdf(
           widthMm: cardWidthMm,
           heightMm: cardHeightMm,
           stamp,
+          stampScale: stampTransform?.scale,
+          stampOffsetXMm: stampTransform?.offsetXMm,
+          stampOffsetYMm: stampTransform?.offsetYMm,
         });
         const frontBytes = await canvasToPngBuffer(frontCanvas);
         const frontImage = await pdfDoc.embedPng(frontBytes);

@@ -11,6 +11,10 @@ interface StudentCardFrontProps {
   className?: string;
   showCuttingBorder?: boolean;
   stamp?: SealImage | null;
+  stampScale?: number;
+  stampOffsetXMm?: number;
+  stampOffsetYMm?: number;
+  hideStampOnCanvas?: boolean;
 }
 
 /**

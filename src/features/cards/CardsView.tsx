@@ -6,6 +6,7 @@ import {
   FileDown,
   GraduationCap,
   Info,
+  Move,
   Search,
   Sliders,
   Square,
@@ -13,7 +14,12 @@ import {
 } from 'lucide-react';
 import { db, setSetting } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
-import { isSealImage } from '../../utils/directorSeal';
+import {
+  DEFAULT_STAMP_SCALE,
+  clampStampOffsetMm,
+  clampStampScale,
+  isSealImage,
+} from '../../utils/directorSeal';
 import { useTemplateStore } from '../../store/useTemplateStore';
 import type { Profile, Student as DomainStudent } from '../../types/domain';
 import type { Student as CardStudent } from '../../types/cardStudent';
@@ -42,6 +48,11 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { StudentCardFront } from '../../components/card/StudentCardFront';
 import { StudentCardBack } from '../../components/card/StudentCardBack';
 import { CardPreviewModal } from '../../components/card/CardPreviewModal';
+import {
+  CardStampOverlay,
+  type CardStampTransformValue,
+} from '../../components/card/CardStampOverlay';
+import { CardStampControls } from '../../components/card/CardStampControls';
 import { TemplateDesigner } from './TemplateDesigner';
 
 interface CardsViewProps {
@@ -83,15 +94,63 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
   const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front');
   const [showCalibration, setShowCalibration] = useState(false);
   const [previewCardStudent, setPreviewCardStudent] = useState<CardStudent | undefined>();
+  const [previewInitialSide, setPreviewInitialSide] = useState<'both' | 'front' | 'back'>('both');
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState<PdfGenerationProgress | null>(null);
 
   const directorStampRow = useLiveQuery(() => db.settings.get('directorStamp'), []);
   const showDirectorStampRow = useLiveQuery(() => db.settings.get('cardShowDirectorStamp'), []);
+  const stampScaleRow = useLiveQuery(() => db.settings.get('cardDirectorStampScale'), []);
+  const stampOffsetXRow = useLiveQuery(() => db.settings.get('cardDirectorStampOffsetXMm'), []);
+  const stampOffsetYRow = useLiveQuery(() => db.settings.get('cardDirectorStampOffsetYMm'), []);
   const directorStamp = isSealImage(directorStampRow?.value) ? directorStampRow.value : undefined;
   const showDirectorStamp = showDirectorStampRow?.value === true;
   const activeDirectorStamp = directorStamp && showDirectorStamp ? directorStamp : null;
+
+  const savedStampTransform: CardStampTransformValue = useMemo(
+    () => ({
+      scale: clampStampScale(
+        typeof stampScaleRow?.value === 'number' ? stampScaleRow.value : DEFAULT_STAMP_SCALE
+      ),
+      offsetXMm: clampStampOffsetMm(
+        typeof stampOffsetXRow?.value === 'number' ? stampOffsetXRow.value : 0
+      ),
+      offsetYMm: clampStampOffsetMm(
+        typeof stampOffsetYRow?.value === 'number' ? stampOffsetYRow.value : 0
+      ),
+    }),
+    [stampScaleRow?.value, stampOffsetXRow?.value, stampOffsetYRow?.value]
+  );
+
+  const [draftStampTransform, setDraftStampTransform] =
+    useState<CardStampTransformValue>(savedStampTransform);
+  const pendingPersistCountRef = React.useRef(0);
+
+  useEffect(() => {
+    if (pendingPersistCountRef.current === 0) {
+      setDraftStampTransform(savedStampTransform);
+    }
+  }, [savedStampTransform]);
+
+  const persistStampTransform = async (next: CardStampTransformValue) => {
+    const normalized: CardStampTransformValue = {
+      scale: clampStampScale(next.scale),
+      offsetXMm: clampStampOffsetMm(next.offsetXMm),
+      offsetYMm: clampStampOffsetMm(next.offsetYMm),
+    };
+    setDraftStampTransform(normalized);
+    pendingPersistCountRef.current += 1;
+    try {
+      await db.transaction('rw', db.settings, async () => {
+        await setSetting<number>('cardDirectorStampScale', normalized.scale);
+        await setSetting<number>('cardDirectorStampOffsetXMm', normalized.offsetXMm);
+        await setSetting<number>('cardDirectorStampOffsetYMm', normalized.offsetYMm);
+      });
+    } finally {
+      pendingPersistCountRef.current = Math.max(0, pendingPersistCountRef.current - 1);
+    }
+  };
 
   const fmtUi = (v: number | string) =>
     useKhmerNumerals ? toKhmerNumerals(v) : toArabicNumerals(String(v));
@@ -224,7 +283,8 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
         effectiveSettings,
         printMode,
         (p) => setProgress(p),
-        activeDirectorStamp
+        activeDirectorStamp,
+        savedStampTransform
       );
 
       const fileName = buildExportFileName({
@@ -457,29 +517,61 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
               </div>
             </div>
 
-            <div className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center gap-2 text-xs">
-              <label
-                className={`flex items-center gap-2 ${
-                  directorStamp ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={Boolean(activeDirectorStamp)}
-                  disabled={!directorStamp}
-                  onChange={(e) =>
-                    void setSetting<boolean>('cardShowDirectorStamp', e.target.checked)
-                  }
-                  className="w-4 h-4 accent-[#0071e3]"
-                />
-                <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  ដាក់ត្រានាយកលើកាត
-                </span>
-              </label>
-              {!directorStamp && (
-                <span className="text-[11px] text-[#86868b] dark:text-[#98989d]">
-                  សូមបញ្ចូលរូបត្រានៅ ការកំណត់ ជាមុនសិន
-                </span>
+            <div className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  className={`flex items-center gap-2 ${
+                    directorStamp ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activeDirectorStamp)}
+                    disabled={!directorStamp}
+                    onChange={(e) =>
+                      void setSetting<boolean>('cardShowDirectorStamp', e.target.checked)
+                    }
+                    className="w-4 h-4 accent-[#0071e3]"
+                  />
+                  <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    ដាក់ត្រានាយកលើកាត
+                  </span>
+                </label>
+                {!directorStamp && (
+                  <span className="text-[11px] text-[#86868b] dark:text-[#98989d]">
+                    សូមបញ្ចូលរូបត្រានៅ ការកំណត់ ជាមុនសិន
+                  </span>
+                )}
+              </div>
+
+              {activeDirectorStamp && (
+                <div
+                  data-testid="cards-stamp-toolbar"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <CardStampControls
+                    value={draftStampTransform}
+                    onChange={(next) => void persistStampTransform(next)}
+                    useKhmerNumerals={useKhmerNumerals}
+                    testIdPrefix="cards-stamp"
+                  />
+                  <AppleButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={<Move size={13} />}
+                    data-testid="cards-open-stamp-editor"
+                    onClick={() => {
+                      setPreviewCardStudent(
+                        selectedCardStudents[0] ?? allCardStudentsInClass[0]
+                      );
+                      setPreviewInitialSide('front');
+                      setIsPreviewOpen(true);
+                    }}
+                  >
+                    សារ៉េលើកាតធំ
+                  </AppleButton>
+                </div>
               )}
             </div>
 
@@ -682,6 +774,7 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                                 onClick={() => {
                                   if (!currentClass) return;
                                   setPreviewCardStudent(toCardStudent(st, currentClass));
+                                  setPreviewInitialSide('both');
                                   setIsPreviewOpen(true);
                                 }}
                                 className="p-1.5 rounded-lg text-[#0071e3] hover:bg-[#0071e3]/10"
@@ -742,13 +835,40 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                           }}
                         >
                           {previewSide === 'front' ? (
-                            <StudentCardFront
-                              student={st}
-                              template={effectiveTemplate}
-                              scale={cardScale}
-                              showCuttingBorder={false}
-                              stamp={activeDirectorStamp}
-                            />
+                            idx === 0 && activeDirectorStamp ? (
+                              <div className="relative overflow-hidden">
+                                <StudentCardFront
+                                  student={st}
+                                  template={effectiveTemplate}
+                                  scale={cardScale}
+                                  showCuttingBorder={false}
+                                  stamp={activeDirectorStamp}
+                                  stampScale={savedStampTransform.scale}
+                                  stampOffsetXMm={savedStampTransform.offsetXMm}
+                                  stampOffsetYMm={savedStampTransform.offsetYMm}
+                                  hideStampOnCanvas={true}
+                                />
+                                <CardStampOverlay
+                                  template={effectiveTemplate}
+                                  stamp={activeDirectorStamp}
+                                  value={draftStampTransform}
+                                  onChange={setDraftStampTransform}
+                                  onCommit={(finalVal) => void persistStampTransform(finalVal)}
+                                  compact={true}
+                                />
+                              </div>
+                            ) : (
+                              <StudentCardFront
+                                student={st}
+                                template={effectiveTemplate}
+                                scale={cardScale}
+                                showCuttingBorder={false}
+                                stamp={activeDirectorStamp}
+                                stampScale={savedStampTransform.scale}
+                                stampOffsetXMm={savedStampTransform.offsetXMm}
+                                stampOffsetYMm={savedStampTransform.offsetYMm}
+                              />
+                            )
                           ) : (
                             <StudentCardBack
                               template={effectiveTemplate}
@@ -781,11 +901,21 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                     )}
                   </div>
 
-                  <div className="mt-4 flex items-center gap-2 text-[11px] text-[#86868b] text-center">
-                    <Info size={13} className="shrink-0 text-[#0071e3]" />
-                    <span>
-                      គន្លឹះ Duplex៖ ជ្រើសរើស Flip on Long Edge នៅពេល Print ចេញពី PDF ដើម្បីឱ្យខាងក្រោយត្រង់ចំខាងមុខ។
-                    </span>
+                  <div className="mt-4 space-y-1.5 text-[11px] text-[#86868b] text-center">
+                    {activeDirectorStamp && previewSide === 'front' && (
+                      <div className="flex items-center justify-center gap-1.5 text-[#dc2626] dark:text-red-400">
+                        <Move size={12} className="shrink-0" />
+                        <span>
+                          អាចអូសត្រាលើកាតទី ១ ដើម្បីរំកិលទីតាំង ឬអូសជ្រុងដើម្បីពង្រីក/បង្រួម (អនុវត្តលើគ្រប់កាត)
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-center gap-2">
+                      <Info size={13} className="shrink-0 text-[#0071e3]" />
+                      <span>
+                        គន្លឹះ Duplex៖ ជ្រើសរើស Flip on Long Edge នៅពេល Print ចេញពី PDF ដើម្បីឱ្យខាងក្រោយត្រង់ចំខាងមុខ។
+                      </span>
+                    </div>
                   </div>
                 </div>
               </AppleCard>
@@ -800,6 +930,10 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
         student={previewCardStudent}
         template={effectiveTemplate}
         stamp={activeDirectorStamp}
+        initialSide={previewInitialSide}
+        stampTransform={draftStampTransform}
+        onStampTransformChange={(next) => void persistStampTransform(next)}
+        useKhmerNumerals={useKhmerNumerals}
       />
     </div>
   );

@@ -13,6 +13,10 @@ interface CanvasCardImageProps {
   className?: string;
   showCuttingBorder?: boolean;
   stamp?: SealImage | null;
+  stampScale?: number;
+  stampOffsetXMm?: number;
+  stampOffsetYMm?: number;
+  hideStampOnCanvas?: boolean;
 }
 
 /**
@@ -27,6 +31,10 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
   className = '',
   showCuttingBorder = true,
   stamp = null,
+  stampScale,
+  stampOffsetXMm,
+  stampOffsetYMm,
+  hideStampOnCanvas = false,
 }) => {
   const widthMm = template.cardWidthMm || 64;
   const heightMm = template.cardHeightMm || 92;
@@ -39,6 +47,8 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
 
   const [src, setSrc] = useState<string>('');
 
+  const canvasStamp = side === 'front' && !hideStampOnCanvas ? stamp ?? null : null;
+
   // Re-render only when the inputs that affect the drawing change
   const key = JSON.stringify({
     side,
@@ -46,7 +56,10 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
     photoSig: side === 'front' ? `${student?.photoUrl || ''}:${student?.photoBlob?.size || 0}` : '',
     template,
     dpi,
-    stamp: side === 'front' ? stamp ?? null : null,
+    stamp: canvasStamp,
+    stampScale: canvasStamp ? stampScale ?? 1 : null,
+    stampOffsetXMm: canvasStamp ? stampOffsetXMm ?? 0 : null,
+    stampOffsetYMm: canvasStamp ? stampOffsetYMm ?? 0 : null,
   });
 
   useEffect(() => {
@@ -55,7 +68,13 @@ export const CanvasCardImage: React.FC<CanvasCardImageProps> = ({
       try {
         const canvas =
           side === 'front'
-            ? await renderFrontCardToCanvas(student, template, { dpi, stamp })
+            ? await renderFrontCardToCanvas(student, template, {
+                dpi,
+                stamp: canvasStamp,
+                stampScale,
+                stampOffsetXMm,
+                stampOffsetYMm,
+              })
             : await renderBackCardToCanvas(template, { dpi });
         if (!cancelled) setSrc(canvas.toDataURL('image/png'));
       } catch (e) {

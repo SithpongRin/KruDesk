@@ -145,6 +145,106 @@ export function computeSignatureBox(input: SignaturePlacementInput): SignaturePl
   };
 }
 
+export interface CardStampGeometryInput {
+  cardWidthMm: number;
+  cardHeightMm: number;
+  /** Blue frame box in mm relative to card top-left. */
+  frameMm: { x: number; y: number; w: number; h: number; lineWidthMm: number };
+  /** Default stamp center anchor in mm relative to card top-left. */
+  anchorMm: { x: number; y: number };
+  /** Natural width / height of the stamp image. */
+  aspectRatio?: number;
+  scale?: number;
+  offsetXMm?: number;
+  offsetYMm?: number;
+}
+
+export interface CardStampBox {
+  /** Top-left and dimensions in mm relative to card top-left. */
+  xMm: number;
+  yMm: number;
+  widthMm: number;
+  heightMm: number;
+  /** Normalized fractions [0..1] of card width & height (for CSS % overlays). */
+  leftFrac: number;
+  topFrac: number;
+  widthFrac: number;
+  heightFrac: number;
+  /** Applied clamped scale & offsets (mm). */
+  scale: number;
+  offsetXMm: number;
+  offsetYMm: number;
+  /** Effective stamp center offsets in mm after clamping within the card frame. */
+  clampedOffsetXMm: number;
+  clampedOffsetYMm: number;
+  /** Allowed offset range (mm) to keep the stamp inside the frame at this scale. */
+  minOffsetXMm: number;
+  maxOffsetXMm: number;
+  minOffsetYMm: number;
+  maxOffsetYMm: number;
+}
+
+/**
+ * Single source of truth for the director's stamp size & position on a student card,
+ * shared by `CardCanvasRenderer` (300 DPI PDF & preview) and the interactive card overlay.
+ */
+export function computeCardStampBox(input: CardStampGeometryInput): CardStampBox {
+  const aspect =
+    typeof input.aspectRatio === 'number' && Number.isFinite(input.aspectRatio) && input.aspectRatio > 0
+      ? input.aspectRatio
+      : 1;
+  const scale = clampStampScale(input.scale);
+  const offsetXMm = clampStampOffsetMm(input.offsetXMm);
+  const offsetYMm = clampStampOffsetMm(input.offsetYMm);
+
+  const halfStroke = input.frameMm.lineWidthMm / 2;
+  const minX = input.frameMm.x + halfStroke;
+  const maxX = input.frameMm.x + input.frameMm.w - halfStroke;
+  const minY = input.frameMm.y + halfStroke;
+  const maxY = input.frameMm.y + input.frameMm.h - halfStroke;
+  const availW = Math.max(0.1, maxX - minX);
+  const availH = Math.max(0.1, maxY - minY);
+
+  let heightMm = 20 * scale;
+  let widthMm = heightMm * aspect;
+  const fit = Math.min(1, availW / widthMm, availH / heightMm);
+  widthMm *= fit;
+  heightMm *= fit;
+
+  const targetCenterX = input.anchorMm.x + offsetXMm;
+  const targetCenterY = input.anchorMm.y + offsetYMm;
+  const xMm = Math.max(minX, Math.min(maxX - widthMm, targetCenterX - widthMm / 2));
+  const yMm = Math.max(minY, Math.min(maxY - heightMm, targetCenterY - heightMm / 2));
+
+  const minOffsetXMm = minX + widthMm / 2 - input.anchorMm.x;
+  const maxOffsetXMm = maxX - widthMm / 2 - input.anchorMm.x;
+  const minOffsetYMm = minY + heightMm / 2 - input.anchorMm.y;
+  const maxOffsetYMm = maxY - heightMm / 2 - input.anchorMm.y;
+
+  const clampedOffsetXMm = xMm + widthMm / 2 - input.anchorMm.x;
+  const clampedOffsetYMm = yMm + heightMm / 2 - input.anchorMm.y;
+
+  return {
+    xMm,
+    yMm,
+    widthMm,
+    heightMm,
+    leftFrac: xMm / input.cardWidthMm,
+    topFrac: yMm / input.cardHeightMm,
+    widthFrac: widthMm / input.cardWidthMm,
+    heightFrac: heightMm / input.cardHeightMm,
+    scale,
+    offsetXMm,
+    offsetYMm,
+    clampedOffsetXMm,
+    clampedOffsetYMm,
+    minOffsetXMm,
+    maxOffsetXMm,
+    minOffsetYMm,
+    maxOffsetYMm,
+  };
+}
+
 export function isSealImage(value: unknown): value is SealImage {
   if (!value || typeof value !== 'object') return false;
   const v = value as Partial<SealImage>;

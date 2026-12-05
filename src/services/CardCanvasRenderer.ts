@@ -2,7 +2,7 @@ import type { Student } from '../types/cardStudent';
 import { CardTemplate } from '../types/template';
 import { toKhmerNumerals, toArabicNumerals } from '../utils/khmerNumerals';
 import { DEFAULT_STUDENT_CARD_RULES } from '../db/defaultTemplates';
-import { STAMP_OPACITY, type SealImage } from '../utils/directorSeal';
+import { STAMP_OPACITY, computeCardStampBox, type SealImage } from '../utils/directorSeal';
 import {
   MOEYS_EMBLEM_DATA_URI,
   getMoeysEmblemUrl,
@@ -23,6 +23,16 @@ export interface RenderCardOptions {
   heightMm?: number;
   dpi?: number;
   stamp?: SealImage | null;
+  stampScale?: number;
+  stampOffsetXMm?: number;
+  stampOffsetYMm?: number;
+}
+
+export interface CardStampMetrics {
+  cardWidthMm: number;
+  cardHeightMm: number;
+  frameMm: { x: number; y: number; w: number; h: number; lineWidthMm: number };
+  anchorMm: { x: number; y: number };
 }
 
 const imageCache: Record<string, HTMLImageElement> = {};
@@ -184,42 +194,172 @@ function directorNameToPrint(template: CardTemplate): string {
 }
 
 /**
+ * Computes the blue frame rectangle and default director-stamp center anchor (in mm)
+ * for a front card template, matching `renderFrontCardToCanvas` 1:1.
+ */
+export function computeFrontCardStampMetrics(
+  template: CardTemplate,
+  options: Pick<RenderCardOptions, 'widthMm' | 'heightMm' | 'dpi'> = {}
+): CardStampMetrics {
+  const widthMm = options.widthMm || template.cardWidthMm || 64;
+  const heightMm = options.heightMm || template.cardHeightMm || 92;
+  const dpi = options.dpi || DPI_300;
+  const pxPerMm = dpi / 25.4;
+  const widthPx = Math.round(widthMm * pxPerMm);
+  const heightPx = Math.round(heightMm * pxPerMm);
+  const isLandscape = widthMm > heightMm;
+  const { sRatio, cardPad } = getFrameMetrics(template, widthPx, pxPerMm, isLandscape);
+
+  const bx = cardPad;
+  const by = cardPad;
+  const bw = widthPx - 2 * cardPad;
+  const bh = heightPx - 2 * cardPad;
+  const lineWidth = 1.2 * sRatio;
+  const innerPad = 4 * sRatio;
+  const cx = bx + innerPad;
+  const cy = by + innerPad;
+  const cw = bw - 2 * innerPad;
+
+  let anchorPx: { x: number; y: number };
+
+  if (isLandscape) {
+    const photoW = Math.round((template.photoBoxWidthMm || 30) * pxPerMm);
+    const photoX = cx + 8 * sRatio;
+    const rx = photoX + photoW + 12 * sRatio;
+    let curY = cy + 4 * sRatio;
+    curY += Math.round(10.5 * sRatio) + 3 * sRatio;
+    curY += Math.round(9.5 * sRatio) + 2.5 * sRatio;
+    curY += 10 * sRatio + 3 * sRatio;
+    curY += 22 * sRatio + 4 * sRatio;
+    curY += Math.round(11 * sRatio) + 5 * sRatio;
+    curY += 4 * (13 * sRatio) + 3 * sRatio;
+    const dirTitle = template.directorTitle || 'នាយក';
+    let dirTitleW = dirTitle.length * Math.round(9 * sRatio) * 0.55;
+    if (typeof document !== 'undefined') {
+      const scratch = document.createElement('canvas');
+      const sctx = scratch.getContext('2d');
+      if (sctx) {
+        sctx.font = `bold ${Math.round(9 * sRatio)}px ${FONT_BATTAMBANG}`;
+        dirTitleW = sctx.measureText(dirTitle).width;
+      }
+    }
+    anchorPx = {
+      x: rx + dirTitleW / 2,
+      y: curY + 11 * sRatio + (9 * sRatio) / 2,
+    };
+  } else if (template.variant === 'bottom-photo') {
+    const exactPhoto = template.useExactPhotoSize && template.photoBoxWidthMm && template.photoBoxHeightMm;
+    const photoW = exactPhoto ? Math.round(template.photoBoxWidthMm * pxPerMm) : Math.round(84 * sRatio);
+    const photoH = exactPhoto ? Math.round(template.photoBoxHeightMm * pxPerMm) : Math.round(112 * sRatio);
+    const photoX = cx;
+    const photoY = by + bh - photoH - 6 * sRatio;
+    const sigX = photoX + photoW + 12 * sRatio;
+    const sigW = cx + cw - sigX;
+    anchorPx = {
+      x: sigX + sigW / 2,
+      y: photoY + 38 * sRatio + (11 * sRatio) / 2,
+    };
+  } else {
+    let curY = cy + 2 * sRatio;
+    curY += Math.round(11.5 * sRatio) + 2 * sRatio;
+    curY += Math.round(10 * sRatio) + 2 * sRatio;
+    curY += 10 * sRatio + 2 * sRatio;
+    const logoH = 22 * sRatio;
+    const exactPhoto = template.useExactPhotoSize && template.photoBoxWidthMm && template.photoBoxHeightMm;
+    const photoH = exactPhoto ? Math.round(template.photoBoxHeightMm * pxPerMm) : Math.round(101 * sRatio);
+    const photoY = curY + logoH + 3 * sRatio;
+    const fullY = photoY + photoH + 5 * sRatio + 5 * (14 * sRatio);
+    const innerBottom = by + bh - innerPad;
+    const addrBottom = fullY - 2 * sRatio;
+    const available = innerBottom - addrBottom;
+    const DATE_ROW = 11;
+    const TITLE_ROW = 12;
+    const LINE_TO_NAME = 4;
+    const NAME_ROW = 13;
+    const fixedH = (DATE_ROW + TITLE_ROW + LINE_TO_NAME + NAME_ROW) * sRatio;
+    const topGap = 7 * sRatio;
+    const bottomGap = 7 * sRatio;
+    const signSpace = Math.max(18 * sRatio, Math.min(60 * sRatio, available - fixedH - topGap - bottomGap));
+    const yDate = addrBottom + topGap;
+    const titleY = yDate + DATE_ROW * sRatio;
+    const rightIsDirector =
+      (template.signatureTitle &&
+        (template.signatureTitle.includes('នាយក') || template.signatureTitle.includes('រដ្ឋបាល'))) ||
+      (template.directorTitle &&
+        (template.directorTitle.includes('ស្នាមមេដៃ') || template.directorTitle.includes('សាមីខ្លួន')));
+    const leftCenterX = cx + 58 * sRatio;
+    const rightCenterX = cx + cw - 58 * sRatio;
+    anchorPx = {
+      x: rightIsDirector ? rightCenterX : leftCenterX,
+      y: titleY + (9.5 * sRatio) / 2,
+    };
+  }
+
+  return {
+    cardWidthMm: widthMm,
+    cardHeightMm: heightMm,
+    frameMm: {
+      x: bx / pxPerMm,
+      y: by / pxPerMm,
+      w: bw / pxPerMm,
+      h: bh / pxPerMm,
+      lineWidthMm: lineWidth / pxPerMm,
+    },
+    anchorMm: {
+      x: anchorPx.x / pxPerMm,
+      y: anchorPx.y / pxPerMm,
+    },
+  };
+}
+
+/**
  * Draws the optional director stamp over the director title on the front card,
- * scaled to ~20mm tall (preserving aspect ratio) and clamped inside the blue frame.
+ * scaled around 20mm (multiplied by `stampScale`) and clamped inside the blue frame.
  */
 async function drawDirectorStamp(
   ctx: CanvasRenderingContext2D,
   stamp: SealImage,
   centerX: number,
   centerY: number,
-  scale: number,
-  frame: { x: number; y: number; w: number; h: number; lineWidth: number }
+  pxPerMm: number,
+  widthMm: number,
+  heightMm: number,
+  frame: { x: number; y: number; w: number; h: number; lineWidth: number },
+  options: Pick<RenderCardOptions, 'stampScale' | 'stampOffsetXMm' | 'stampOffsetYMm'>
 ): Promise<void> {
   try {
     const img = await loadImage(stamp.dataUrl);
     const natW = img.naturalWidth || img.width || stamp.width || 1;
     const natH = img.naturalHeight || img.height || stamp.height || 1;
-    const aspect = natW / natH;
-    const halfStroke = frame.lineWidth / 2;
-    const minX = frame.x + halfStroke;
-    const maxX = frame.x + frame.w - halfStroke;
-    const minY = frame.y + halfStroke;
-    const maxY = frame.y + frame.h - halfStroke;
-    const availW = Math.max(1, maxX - minX);
-    const availH = Math.max(1, maxY - minY);
-
-    let stampH = 20 * scale;
-    let stampW = stampH * aspect;
-    const fit = Math.min(1, availW / stampW, availH / stampH);
-    stampW *= fit;
-    stampH *= fit;
-
-    const x = Math.max(minX, Math.min(maxX - stampW, centerX - stampW / 2));
-    const y = Math.max(minY, Math.min(maxY - stampH, centerY - stampH / 2));
+    const box = computeCardStampBox({
+      cardWidthMm: widthMm,
+      cardHeightMm: heightMm,
+      frameMm: {
+        x: frame.x / pxPerMm,
+        y: frame.y / pxPerMm,
+        w: frame.w / pxPerMm,
+        h: frame.h / pxPerMm,
+        lineWidthMm: frame.lineWidth / pxPerMm,
+      },
+      anchorMm: {
+        x: centerX / pxPerMm,
+        y: centerY / pxPerMm,
+      },
+      aspectRatio: natW / natH,
+      scale: options.stampScale,
+      offsetXMm: options.stampOffsetXMm,
+      offsetYMm: options.stampOffsetYMm,
+    });
 
     ctx.save();
     ctx.globalAlpha = STAMP_OPACITY;
-    ctx.drawImage(img, x, y, stampW, stampH);
+    ctx.drawImage(
+      img,
+      box.xMm * pxPerMm,
+      box.yMm * pxPerMm,
+      box.widthMm * pxPerMm,
+      box.heightMm * pxPerMm
+    );
     ctx.restore();
   } catch (e) {
     console.warn('Could not draw director stamp on card:', e);
@@ -1013,13 +1153,27 @@ export async function renderFrontCardToCanvas(
   }
 
   if (options.stamp && stampAnchor) {
-    await drawDirectorStamp(ctx, options.stamp, stampAnchor.x, stampAnchor.y, scale, {
-      x: bx,
-      y: by,
-      w: bw,
-      h: bh,
-      lineWidth: 1.2 * sRatio,
-    });
+    await drawDirectorStamp(
+      ctx,
+      options.stamp,
+      stampAnchor.x,
+      stampAnchor.y,
+      scale,
+      widthMm,
+      heightMm,
+      {
+        x: bx,
+        y: by,
+        w: bw,
+        h: bh,
+        lineWidth: 1.2 * sRatio,
+      },
+      {
+        stampScale: options.stampScale,
+        stampOffsetXMm: options.stampOffsetXMm,
+        stampOffsetYMm: options.stampOffsetYMm,
+      }
+    );
   }
 
   return canvas;
