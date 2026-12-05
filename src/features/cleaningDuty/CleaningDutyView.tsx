@@ -73,6 +73,29 @@ interface CleaningDutyViewProps {
 
 type ViewTab = 'edit' | 'preview';
 
+/** Small on/off pill used in the options row instead of a bare checkbox. */
+const OptionPill: React.FC<{
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+}> = ({ checked, onChange, label }) => (
+  <label
+    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer select-none transition-colors ${
+      checked
+        ? 'bg-[#0071e3]/10 text-[#0071e3] dark:text-[#60a5fa]'
+        : 'bg-[#f5f5f7] dark:bg-white/[0.06] text-[#6e6e73] dark:text-[#98989d]'
+    }`}
+  >
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+      className="w-3.5 h-3.5 accent-[#0071e3]"
+    />
+    {label}
+  </label>
+);
+
 export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) => {
   const {
     selectedClassId,
@@ -91,6 +114,7 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
   const [maxPerMorningDay, setMaxPerMorningDay] = useState<number>(DEFAULT_MAX_PER_MORNING_DAY);
   const [balanceGender, setBalanceGender] = useState<boolean>(false);
   const [unassignedSearch, setUnassignedSearch] = useState<string>('');
+  const [showSaturday, setShowSaturday] = useState<boolean>(false);
 
   const classes = useLiveQuery(async () => {
     const list = await db.classes.toArray();
@@ -373,6 +397,31 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
 
   const sectionClass =
     'rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-4 sm:p-5';
+  const controlClass =
+    'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-transparent focus:outline-none focus:ring-2 focus:ring-[#0071e3]';
+  const inlineInputClass =
+    'px-2 py-1 rounded-md text-[11px] bg-transparent text-[#6e6e73] dark:text-[#98989d] border border-transparent hover:border-black/[0.08] dark:hover:border-white/[0.12] focus:outline-none focus:border-[#0071e3] focus:text-[#1d1d1f] dark:focus:text-[#f5f5f7]';
+
+  const satVisible =
+    showSaturday ||
+    roster.activeDays.morning.includes('sat') ||
+    roster.activeDays.afternoon.includes('sat');
+  const visibleDays = satVisible ? DUTY_WEEKDAYS : DUTY_WEEKDAYS.filter((d) => d !== 'sat');
+
+  const handleToggleSaturday = (on: boolean) => {
+    setShowSaturday(on);
+    if (!on) {
+      void updateRoster((prev) => {
+        let next = prev;
+        for (const session of DUTY_SESSIONS) {
+          if (next.activeDays[session].includes('sat')) {
+            next = toggleActiveDay(next, session, 'sat');
+          }
+        }
+        return next;
+      });
+    }
+  };
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1500px] mx-auto space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
@@ -437,17 +486,6 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
 
             <AppleButton
               type="button"
-              variant="ghost"
-              size="sm"
-              icon={<RotateCcw size={14} />}
-              disabled={slotAssignedIds.size === 0}
-              onClick={() => void handleClearAll()}
-            >
-              សម្អាតទាំងអស់
-            </AppleButton>
-
-            <AppleButton
-              type="button"
               variant="secondary"
               size="sm"
               icon={<Printer size={14} />}
@@ -506,373 +544,306 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
             </div>
           </AppleCard>
         ) : (
-          <div className="space-y-5">
-            {/* Settings Strip */}
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-5 items-start">
+            {/* Roster: one card, both sessions, same columns as the printed sheet */}
             <section className={sectionClass}>
-              <div className="flex flex-col gap-3.5">
-                {/* Active Days per Session */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  {DUTY_SESSIONS.map((session) => (
-                    <div
-                      key={session}
-                      className="flex flex-wrap items-center gap-2 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.04] px-3 py-2"
-                    >
-                      <span className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7] w-20 shrink-0">
-                        {SESSION_LABELS[session]}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {DUTY_WEEKDAYS.map((day) => {
-                          const checked = roster.activeDays[session].includes(day);
-                          return (
-                            <label
-                              key={`${session}-${day}`}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer select-none border transition-colors ${
-                                checked
-                                  ? 'bg-[#0071e3]/10 border-[#0071e3]/40 text-[#0071e3] dark:text-[#60a5fa]'
-                                  : 'bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/[0.1] text-[#6e6e73] dark:text-[#98989d]'
-                              }`}
-                            >
+              {/* Options row */}
+              <div className="flex flex-wrap items-center gap-2 pb-4 mb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
+                <select
+                  aria-label="របៀបចែកវេន"
+                  value={fillMode}
+                  onChange={(e) => setFillMode(e.target.value as CleaningDutyFillMode)}
+                  className={controlClass}
+                >
+                  <option value="even" className="dark:bg-[#1c1c1e]">
+                    ចែកស្មើគ្នាគ្រប់ថ្ងៃ
+                  </option>
+                  <option value="morningFirst" className="dark:bg-[#1c1c1e]">
+                    បំពេញពេលព្រឹកមុន
+                  </option>
+                </select>
+                {fillMode === 'morningFirst' && (
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#6e6e73] dark:text-[#98989d]">
+                    ព្រឹក ១ថ្ងៃ
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      aria-label="អតិបរមាក្នុង១ថ្ងៃពេលព្រឹក"
+                      value={maxPerMorningDay}
+                      onChange={(e) => setMaxPerMorningDay(Math.max(1, Number(e.target.value) || 1))}
+                      className={`${controlClass} w-14 text-center`}
+                    />
+                    នាក់
+                  </label>
+                )}
+                <span className="w-px h-5 bg-black/[0.08] dark:bg-white/[0.1] mx-1" aria-hidden="true" />
+                <OptionPill
+                  checked={roster.excludeOfficers}
+                  onChange={(v) => void handleToggleExcludeOfficers(v)}
+                  label="មិនដាក់ប្រធាន/អនុប្រធានក្នុងវេន"
+                />
+                <OptionPill
+                  checked={balanceGender}
+                  onChange={setBalanceGender}
+                  label="ចែកប្រុស/ស្រីឲ្យស្មើ"
+                />
+                <OptionPill checked={satVisible} onChange={handleToggleSaturday} label="មានថ្ងៃសៅរ៍" />
+                <button
+                  type="button"
+                  onClick={() => void handleClearAll()}
+                  disabled={slotAssignedIds.size === 0}
+                  className="ml-auto inline-flex items-center gap-1.5 text-xs text-[#86868b] hover:text-[#ff3b30] disabled:opacity-40 disabled:hover:text-[#86868b] transition-colors"
+                >
+                  <RotateCcw size={13} />
+                  សម្អាតទាំងអស់
+                </button>
+              </div>
+
+              <p className="text-[11px] text-[#86868b] mb-3">
+                ចុចប្រអប់ធីកលើថ្ងៃ ដើម្បីបើក/បិទវេន · អូសឈ្មោះទៅថ្ងៃផ្សេង ឬចុចលើឈ្មោះដើម្បីផ្លាស់ប្ដូរ
+              </p>
+
+              <div className="space-y-5">
+                {DUTY_SESSIONS.map((session) => {
+                  const days = roster.activeDays[session];
+                  const sessionTotal = days.reduce(
+                    (acc, day) => acc + (roster.slots[session]?.[day]?.length ?? 0),
+                    0
+                  );
+                  return (
+                    <div key={session}>
+                      <div className="flex items-baseline gap-2 mb-2">
+                        <h2 className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy">
+                          {SESSION_LABELS[session]}
+                        </h2>
+                        <span className="text-[11px] text-[#86868b]">
+                          {days.length === 0 ? 'គ្មានវេន' : `${fmt(sessionTotal)} នាក់`}
+                        </span>
+                      </div>
+                      <div
+                        className="grid gap-2"
+                        style={{ gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+                      >
+                        {visibleDays.map((day) => {
+                          const isActive = days.includes(day);
+                          const slotIds = isActive ? (roster.slots[session]?.[day] ?? []) : [];
+                          const header = (
+                            <label className="flex items-center gap-1.5 px-1 pb-1.5 cursor-pointer select-none">
                               <input
                                 type="checkbox"
-                                checked={checked}
+                                checked={isActive}
                                 aria-label={`${SESSION_LABELS[session]} ${WEEKDAY_LABELS[day]}`}
                                 onChange={() => void handleToggleDay(session, day)}
-                                className="w-3.5 h-3.5 accent-[#0071e3]"
+                                className="w-3.5 h-3.5 accent-[#0071e3] shrink-0"
                               />
-                              <span>{WEEKDAY_LABELS[day]}</span>
+                              <span
+                                className={`text-[13px] font-bold font-kantumruy truncate ${
+                                  isActive ? 'text-[#1d1d1f] dark:text-[#f5f5f7]' : 'text-[#86868b]'
+                                }`}
+                              >
+                                {WEEKDAY_LABELS[day]}
+                              </span>
+                              {isActive && (
+                                <span className="ml-auto text-[11px] text-[#86868b] shrink-0">
+                                  {fmt(slotIds.length)}
+                                </span>
+                              )}
                             </label>
+                          );
+
+                          if (!isActive) {
+                            return (
+                              <div
+                                key={`${session}-${day}`}
+                                className="self-start rounded-xl border border-dashed border-black/[0.1] dark:border-white/[0.1] p-2"
+                              >
+                                {header}
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <DropZone
+                              key={`${session}-${day}`}
+                              label={`${SESSION_LABELS[session]} ${WEEKDAY_LABELS[day]}`}
+                              onDropStudent={(id) => handleMoveToCell(id, session, day)}
+                              className="rounded-xl bg-[#f5f5f7] dark:bg-white/[0.04] p-2 flex flex-col min-h-[64px] transition-shadow"
+                            >
+                              {header}
+                              <div className="flex flex-col gap-1 flex-1">
+                                {slotIds.map((studentId, rowIdx) => {
+                                  const st = studentMap.get(studentId);
+                                  if (!st) return null;
+                                  const actions: ChipMenuAction[] = [];
+                                  if (rowIdx > 0) {
+                                    actions.push({
+                                      label: 'រំកិលឡើងលើ',
+                                      onSelect: () => handleMoveToCell(studentId, session, day, rowIdx - 1),
+                                    });
+                                  }
+                                  if (rowIdx < slotIds.length - 1) {
+                                    actions.push({
+                                      label: 'រំកិលចុះក្រោម',
+                                      onSelect: () => handleMoveToCell(studentId, session, day, rowIdx + 1),
+                                    });
+                                  }
+                                  actions.push({
+                                    label: 'ដកចេញ',
+                                    danger: true,
+                                    onSelect: () => handleUnassign(studentId),
+                                  });
+                                  const moveTargets = activeCells
+                                    .filter((c) => !(c.session === session && c.day === day))
+                                    .map((c) => ({
+                                      label: formatCellLabel(c.session, c.day),
+                                      onSelect: () => handleMoveToCell(studentId, c.session, c.day),
+                                    }));
+                                  return (
+                                    <DropZone
+                                      key={`slot-${session}-${day}-${studentId}`}
+                                      onDropStudent={(draggedId) =>
+                                        handleMoveToCell(draggedId, session, day, rowIdx)
+                                      }
+                                      activeClassName="ring-2 ring-[#0071e3] rounded-xl"
+                                    >
+                                      <StudentChip
+                                        student={st}
+                                        role="member"
+                                        title="ចុចដើម្បីកែ ឬអូសទៅថ្ងៃផ្សេង"
+                                        prefix={
+                                          <span className="text-[11px] text-[#86868b] w-3.5 shrink-0 text-right tabular-nums">
+                                            {fmt(rowIdx + 1)}
+                                          </span>
+                                        }
+                                        actions={actions}
+                                        moveLabel="ផ្លាស់ទៅថ្ងៃ"
+                                        moveTargets={moveTargets}
+                                        moveTargetAutoWidth
+                                      />
+                                    </DropZone>
+                                  );
+                                })}
+                                {slotIds.length === 0 && (
+                                  <div className="flex-1 flex items-center justify-center text-[11px] text-[#86868b] py-2">
+                                    អូសឈ្មោះមកទីនេះ
+                                  </div>
+                                )}
+                              </div>
+                            </DropZone>
                           );
                         })}
                       </div>
                     </div>
-                  ))}
-                </div>
-
-                {/* Randomizer & Officer Options */}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
-                  <label className="inline-flex items-center gap-2 text-xs text-[#1d1d1f] dark:text-[#f5f5f7]">
-                    <span className="font-semibold text-[#6e6e73] dark:text-[#98989d]">
-                      របៀបចែក៖
-                    </span>
-                    <select
-                      aria-label="របៀបចែកវេន"
-                      value={fillMode}
-                      onChange={(e) => setFillMode(e.target.value as CleaningDutyFillMode)}
-                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-                    >
-                      <option value="even" className="dark:bg-[#1c1c1e]">
-                        ចែកស្មើគ្នាគ្រប់ថ្ងៃ
-                      </option>
-                      <option value="morningFirst" className="dark:bg-[#1c1c1e]">
-                        បំពេញពេលព្រឹកមុន
-                      </option>
-                    </select>
-                  </label>
-
-                  {fillMode === 'morningFirst' && (
-                    <label className="inline-flex items-center gap-1.5 text-xs text-[#1d1d1f] dark:text-[#f5f5f7]">
-                      <span className="text-[#6e6e73] dark:text-[#98989d]">
-                        អតិបរមាក្នុង១ថ្ងៃ (ព្រឹក)៖
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={20}
-                        aria-label="អតិបរមាក្នុង១ថ្ងៃពេលព្រឹក"
-                        value={maxPerMorningDay}
-                        onChange={(e) =>
-                          setMaxPerMorningDay(Math.max(1, Number(e.target.value) || 1))
-                        }
-                        className="w-16 px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-                      />
-                    </label>
-                  )}
-
-                  <label className="inline-flex items-center gap-2 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={roster.excludeOfficers}
-                      onChange={(e) => void handleToggleExcludeOfficers(e.target.checked)}
-                      className="w-4 h-4 accent-[#0071e3]"
-                    />
-                    <span>មិនដាក់ប្រធាន/អនុប្រធានក្នុងវេន</span>
-                  </label>
-
-                  <label className="inline-flex items-center gap-2 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={balanceGender}
-                      onChange={(e) => setBalanceGender(e.target.checked)}
-                      className="w-4 h-4 accent-[#0071e3]"
-                    />
-                    <span>ចែកប្រុស/ស្រីឲ្យស្មើគ្នា</span>
-                  </label>
-                </div>
+                  );
+                })}
               </div>
             </section>
 
-            {/* Officers Card (3 rows) */}
-            <section className={sectionClass}>
-              <div className="mb-3">
+            {/* Right column: officers + unassigned students */}
+            <div className="space-y-5 lg:sticky lg:top-20">
+              <section className={sectionClass}>
                 <h2 className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy">
-                  ថ្នាក់ដឹកនាំថ្នាក់ (ប្រធាន / អនុប្រធាន)
+                  ប្រធាន និងអនុប្រធាន
                 </h2>
-                <p className="text-[11px] text-[#86868b]">
-                  យកលំនាំដើមពីគណៈកម្មាធិការសាខាថ្នាក់ — អាចជ្រើសឈ្មោះ និងកែតួនាទី ឬភារកិច្ចបាន
-                </p>
-              </div>
-              <div className="space-y-2.5">
-                {roster.officers.map((officer, idx) => (
-                  <div
-                    key={`officer-${idx}`}
-                    className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center"
-                  >
-                    <div className="md:col-span-5">
+                <p className="text-[11px] text-[#86868b] mb-3">យកពីគណៈកម្មាធិការសាខាថ្នាក់</p>
+                <div className="space-y-3">
+                  {roster.officers.map((officer, idx) => (
+                    <div key={`officer-${idx}`} className="space-y-1">
                       <LeaderSlot
                         title={officer.roleLabel || `ថ្នាក់ដឹកនាំទី ${fmt(idx + 1)}`}
                         accent={idx === 0 ? 'red' : 'blue'}
                         showPhoto={false}
                         selected={
-                          officer.studentId !== null
-                            ? studentMap.get(officer.studentId)
-                            : undefined
+                          officer.studentId !== null ? studentMap.get(officer.studentId) : undefined
                         }
                         students={activeStudents}
                         placementOf={placementOf}
                         onPick={(id) => void handleOfficerPick(idx, id)}
                       />
+                      <div className="flex gap-1.5 px-1">
+                        <input
+                          type="text"
+                          aria-label={`តួនាទីទី ${idx + 1}`}
+                          value={officer.roleLabel}
+                          onChange={(e) => handleOfficerTextChange(idx, 'roleLabel', e.target.value)}
+                          placeholder="តួនាទី"
+                          className={`${inlineInputClass} w-[38%]`}
+                        />
+                        <input
+                          type="text"
+                          aria-label={`ភារកិច្ចទី ${idx + 1}`}
+                          value={officer.dutyLabel}
+                          onChange={(e) => handleOfficerTextChange(idx, 'dutyLabel', e.target.value)}
+                          placeholder="ភារកិច្ច"
+                          className={`${inlineInputClass} flex-1 min-w-0`}
+                        />
+                      </div>
                     </div>
-                    <div className="md:col-span-3">
-                      <input
-                        type="text"
-                        aria-label={`តួនាទីទី ${idx + 1}`}
-                        value={officer.roleLabel}
-                        onChange={(e) => handleOfficerTextChange(idx, 'roleLabel', e.target.value)}
-                        placeholder="តួនាទី..."
-                        className="w-full px-3 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                      />
-                    </div>
-                    <div className="md:col-span-4">
-                      <input
-                        type="text"
-                        aria-label={`ភារកិច្ចទី ${idx + 1}`}
-                        value={officer.dutyLabel}
-                        onChange={(e) => handleOfficerTextChange(idx, 'dutyLabel', e.target.value)}
-                        placeholder="ភារកិច្ច..."
-                        className="w-full px-3 py-2.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
 
-            {/* Main Grid + Unassigned Side Panel */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-              {/* Session Grids */}
-              <div className="xl:col-span-9 space-y-5">
-                {activeCells.length === 0 ? (
-                  <section className={sectionClass}>
-                    <div className="py-8 text-center text-xs text-[#86868b]">
-                      មិនទាន់មានថ្ងៃសម្អាតណាត្រូវបានបើកទេ។ សូមធីកជ្រើសថ្ងៃនៅផ្នែកខាងលើ។
-                    </div>
-                  </section>
+              <DropZone
+                label="សិស្សមិនទាន់ចាត់"
+                onDropStudent={handleUnassign}
+                className={`${sectionClass} transition-shadow`}
+                activeClassName="ring-2 ring-amber-500"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h2 className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy">
+                    សិស្សមិនទាន់ចាត់ ({fmt(unassignedIds.length)})
+                  </h2>
+                </div>
+                {unassignedIds.length === 0 ? (
+                  <div className="text-[11px] text-[#86868b]">
+                    សិស្សទាំងអស់មានវេនហើយ។ អូសឈ្មោះមកទីនេះ ដើម្បីដកចេញពីវេន។
+                  </div>
                 ) : (
-                  DUTY_SESSIONS.map((session) => {
-                    const days = roster.activeDays[session];
-                    if (days.length === 0) return null;
-                    const sessionTotal = days.reduce(
-                      (acc, day) => acc + (roster.slots[session]?.[day]?.length ?? 0),
-                      0
-                    );
-                    return (
-                      <section key={session} className={sectionClass}>
-                        <div className="flex items-center justify-between gap-2 mb-3.5">
-                          <div>
-                            <h2 className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy">
-                              {SESSION_LABELS[session]}
-                            </h2>
-                            <p className="text-[11px] text-[#86868b]">
-                              អូសឈ្មោះសិស្សទៅថ្ងៃផ្សេង ឬចុចលើឈ្មោះដើម្បីផ្លាស់ប្ដូរ / ដកចេញ
-                            </p>
-                          </div>
-                          <AppleBadge variant="blue" size="sm">
-                            {fmt(sessionTotal)} នាក់
-                          </AppleBadge>
-                        </div>
-
-                        <div
-                          className="grid gap-2.5"
-                          style={{
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(155px, 1fr))',
-                          }}
-                        >
-                          {days.map((day) => {
-                            const slotIds = roster.slots[session]?.[day] ?? [];
-                            return (
-                              <DropZone
-                                key={`${session}-${day}`}
-                                label={`${SESSION_LABELS[session]} ${WEEKDAY_LABELS[day]}`}
-                                onDropStudent={(id) => handleMoveToCell(id, session, day)}
-                                className="rounded-2xl bg-[#f5f5f7] dark:bg-white/[0.04] p-2.5 flex flex-col gap-1.5 min-h-[120px] transition-shadow"
-                              >
-                                <div className="flex items-center justify-between px-0.5 pb-1 border-b border-black/[0.06] dark:border-white/[0.08]">
-                                  <h3 className="text-[13px] font-bold text-[#1e3a8a] dark:text-[#60a5fa] font-kantumruy">
-                                    {WEEKDAY_LABELS[day]}
-                                  </h3>
-                                  <span className="text-[11px] text-[#86868b]">
-                                    {fmt(slotIds.length)} នាក់
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-col gap-1.5 flex-1">
-                                  {slotIds.map((studentId, rowIdx) => {
-                                    const st = studentMap.get(studentId);
-                                    if (!st) return null;
-
-                                    const actions: ChipMenuAction[] = [];
-                                    if (rowIdx > 0) {
-                                      actions.push({
-                                        label: 'រំកិលឡើងលើ',
-                                        onSelect: () =>
-                                          handleMoveToCell(studentId, session, day, rowIdx - 1),
-                                      });
-                                    }
-                                    if (rowIdx < slotIds.length - 1) {
-                                      actions.push({
-                                        label: 'រំកិលចុះក្រោម',
-                                        onSelect: () =>
-                                          handleMoveToCell(studentId, session, day, rowIdx + 1),
-                                      });
-                                    }
-                                    actions.push({
-                                      label: 'ដកចេញ',
-                                      danger: true,
-                                      onSelect: () => handleUnassign(studentId),
-                                    });
-
-                                    const moveTargets = activeCells
-                                      .filter(
-                                        (c) => !(c.session === session && c.day === day)
-                                      )
-                                      .map((c) => ({
-                                        label: formatCellLabel(c.session, c.day),
-                                        onSelect: () =>
-                                          handleMoveToCell(studentId, c.session, c.day),
-                                      }));
-
-                                    return (
-                                      <DropZone
-                                        key={`slot-${session}-${day}-${studentId}`}
-                                        onDropStudent={(draggedId) =>
-                                          handleMoveToCell(draggedId, session, day, rowIdx)
-                                        }
-                                        activeClassName="ring-2 ring-[#0071e3] rounded-xl"
-                                      >
-                                        <StudentChip
-                                          student={st}
-                                          role="member"
-                                          title="ចុចដើម្បីកែ ឬអូសទៅថ្ងៃផ្សេង"
-                                          prefix={
-                                            <span className="text-[11px] font-semibold text-[#86868b] w-4 shrink-0 text-right">
-                                              {fmt(rowIdx + 1)}
-                                            </span>
-                                          }
-                                          actions={actions}
-                                          moveLabel="ផ្លាស់ទៅថ្ងៃ"
-                                          moveTargets={moveTargets}
-                                          moveTargetAutoWidth
-                                        />
-                                      </DropZone>
-                                    );
-                                  })}
-
-                                  {slotIds.length === 0 && (
-                                    <div className="text-[11px] text-[#86868b] italic px-1 py-3 text-center">
-                                      អូសឈ្មោះមកទីនេះ
-                                    </div>
-                                  )}
-                                </div>
-                              </DropZone>
-                            );
-                          })}
-                        </div>
-                      </section>
-                    );
-                  })
+                  <>
+                    <div className="relative mb-2">
+                      <Search
+                        size={13}
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#86868b]"
+                      />
+                      <input
+                        type="text"
+                        aria-label="ស្វែងរកសិស្សមិនទាន់ចាត់"
+                        value={unassignedSearch}
+                        onChange={(e) => setUnassignedSearch(e.target.value)}
+                        placeholder="ស្វែងរកឈ្មោះ..."
+                        className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-transparent focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+                      />
+                    </div>
+                    {filteredUnassignedIds.length === 0 ? (
+                      <div className="text-[11px] text-[#86868b] py-2">រកមិនឃើញឈ្មោះសិស្ស</div>
+                    ) : (
+                      <div className="flex flex-col gap-1 max-h-[420px] overflow-y-auto pr-0.5">
+                        {filteredUnassignedIds.map((id) => {
+                          const st = studentMap.get(id);
+                          if (!st) return null;
+                          return (
+                            <StudentChip
+                              key={`unassigned-${id}`}
+                              student={st}
+                              role="unassigned"
+                              title="អូសទៅថ្ងៃ ឬចុចដើម្បីជ្រើសថ្ងៃ"
+                              actions={[]}
+                              moveLabel="ដាក់ចូលថ្ងៃ"
+                              moveTargetAutoWidth
+                              moveTargets={activeCells.map((c) => ({
+                                label: formatCellLabel(c.session, c.day),
+                                onSelect: () =>
+                                  void updateRoster((prev) => assignStudentToSlot(prev, id, c.session, c.day)),
+                              }))}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
-              </div>
-
-              {/* Unassigned Students Panel */}
-              <div className="xl:col-span-3 xl:sticky xl:top-20">
-                <DropZone
-                  label="សិស្សមិនទាន់ចាត់"
-                  onDropStudent={handleUnassign}
-                  className={`rounded-2xl border border-dashed p-4 transition-shadow ${
-                    unassignedIds.length > 0
-                      ? 'border-amber-500/50 bg-amber-50/70 dark:bg-amber-500/[0.06]'
-                      : 'border-black/[0.12] dark:border-white/[0.12] bg-white dark:bg-[#1c1c1e]'
-                  }`}
-                  activeClassName="ring-2 ring-amber-500"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <h2 className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                      សិស្សមិនទាន់ចាត់ ({fmt(unassignedIds.length)})
-                    </h2>
-                    <span className="text-[11px] font-semibold text-[#0071e3]">
-                      បានចាត់ {fmt(slotAssignedIds.size)}/{fmt(activeStudents.length)}
-                    </span>
-                  </div>
-
-                  <div className="relative mb-2.5">
-                    <Search
-                      size={13}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#86868b]"
-                    />
-                    <input
-                      type="text"
-                      aria-label="ស្វែងរកសិស្សមិនទាន់ចាត់"
-                      value={unassignedSearch}
-                      onChange={(e) => setUnassignedSearch(e.target.value)}
-                      placeholder="ស្វែងរកឈ្មោះសិស្ស..."
-                      className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                    />
-                  </div>
-
-                  {unassignedIds.length === 0 ? (
-                    <div className="text-[11px] text-[#86868b] py-2">
-                      សិស្សទាំងអស់ត្រូវបានចាត់វេនហើយ។ អូសឈ្មោះមកទីនេះ ដើម្បីដកចេញពីវេន។
-                    </div>
-                  ) : filteredUnassignedIds.length === 0 ? (
-                    <div className="text-[11px] text-[#86868b] py-2">រកមិនឃើញឈ្មោះសិស្ស</div>
-                  ) : (
-                    <div className="flex flex-col gap-1.5 max-h-[520px] overflow-y-auto pr-0.5">
-                      {filteredUnassignedIds.map((id) => {
-                        const st = studentMap.get(id);
-                        if (!st) return null;
-                        return (
-                          <StudentChip
-                            key={`unassigned-${id}`}
-                            student={st}
-                            role="unassigned"
-                            title="អូសទៅថ្ងៃ ឬចុចដើម្បីជ្រើសថ្ងៃ"
-                            actions={[]}
-                            moveLabel="ដាក់ចូលថ្ងៃ"
-                            moveTargetAutoWidth
-                            moveTargets={activeCells.map((c) => ({
-                              label: formatCellLabel(c.session, c.day),
-                              onSelect: () =>
-                                void updateRoster((prev) =>
-                                  assignStudentToSlot(prev, id, c.session, c.day)
-                                ),
-                            }))}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                </DropZone>
-              </div>
+              </DropZone>
             </div>
           </div>
         )}
