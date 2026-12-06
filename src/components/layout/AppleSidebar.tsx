@@ -43,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'roster', label: 'បញ្ជីហៅឈ្មោះ', icon: <ListOrdered size={18} /> },
   { id: 'attendance', label: 'បញ្ជីវត្តមាន', icon: <CalendarCheck size={18} /> },
   { id: 'scores', label: 'បញ្ជីពិន្ទុ', icon: <ClipboardList size={18} /> },
+  { id: 'subjectScoreEntry', label: 'បញ្ជីបំពេញពិន្ទុ', icon: <ClipboardList size={18} /> },
   { id: 'monthlyResults', label: 'លទ្ធផលប្រចាំខែ', icon: <BarChart3 size={18} /> },
   { id: 'reportCards', label: 'សិក្សាបត្រ', icon: <FileText size={18} /> },
   { id: 'honorRoll', label: 'តារាងកិត្តិយស', icon: <Trophy size={18} /> },
@@ -94,7 +95,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   {
     id: 'attendanceScores',
     label: 'វត្តមាន និងពិន្ទុ',
-    items: ['attendance', 'scores', 'monthlyResults', 'reportCards'],
+    items: ['attendance', 'scores', 'subjectScoreEntry', 'monthlyResults', 'reportCards'],
   },
   { id: 'honors', label: 'កិត្តិយស និងរង្វាន់', items: ['honorRoll', 'certificates'] },
   { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty'] },

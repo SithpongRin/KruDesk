@@ -16,6 +16,7 @@ const VIEW_TITLES: Record<ActiveView, string> = {
   roster: 'បញ្ជីហៅឈ្មោះ',
   attendance: 'បញ្ជីវត្តមាន',
   scores: 'បញ្ជីពិន្ទុ',
+  subjectScoreEntry: 'បញ្ជីបំពេញពិន្ទុ',
   monthlyResults: 'លទ្ធផលប្រចាំខែ',
   reportCards: 'សិក្សាបត្រ',
   honorRoll: 'តារាងកិត្តិយស',

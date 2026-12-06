@@ -53,7 +53,7 @@ describe('AppleSidebar NAV_SECTIONS & accordion', () => {
     expect(NAV_TOP_ITEMS).toEqual(['dashboard']);
     expect(NAV_SECTIONS.map((s) => [s.label, s.items])).toEqual([
       ['សិស្ស និងថ្នាក់', ['students', 'roster', 'cards']],
-      ['វត្តមាន និងពិន្ទុ', ['attendance', 'scores', 'monthlyResults', 'reportCards']],
+      ['វត្តមាន និងពិន្ទុ', ['attendance', 'scores', 'subjectScoreEntry', 'monthlyResults', 'reportCards']],
       ['កិត្តិយស និងរង្វាន់', ['honorRoll', 'certificates']],
       ['ការងារថ្នាក់', ['branchCommittee', 'cleaningDuty']],
     ]);
@@ -152,6 +152,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'roster',
       'attendance',
       'scores',
+      'subjectScoreEntry',
       'monthlyResults',
       'reportCards',
       'honorRoll',
@@ -167,6 +168,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'បញ្ជីហៅឈ្មោះ',
       'បញ្ជីវត្តមាន',
       'បញ្ជីពិន្ទុ',
+      'បញ្ជីបំពេញពិន្ទុ',
       'លទ្ធផលប្រចាំខែ',
       'សិក្សាបត្រ',
       'តារាងកិត្តិយស',
@@ -187,6 +189,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'roster',
       'attendance',
       'scores',
+      'subjectScoreEntry',
       'monthlyResults',
       'reportCards',
       'honorRoll',
@@ -231,6 +234,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
     expect(isPhoneAllowedView('adminUsers', true)).toBe(true);
     expect(isPhoneAllowedView('dashboard', true)).toBe(false);
     expect(isPhoneAllowedView('scores', true)).toBe(false);
+    expect(isPhoneAllowedView('subjectScoreEntry', true)).toBe(false);
     expect(isPhoneAllowedView('reportCards', true)).toBe(false);
     expect(isPhoneAllowedView('cards', true)).toBe(false);
     expect(isPhoneAllowedView('cleaningDuty', true)).toBe(false);

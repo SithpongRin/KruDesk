@@ -41,6 +41,11 @@ const AttendanceView = lazy(() =>
 const ScoresView = lazy(() =>
   import('../features/scores/ScoresView').then((m) => ({ default: m.ScoresView }))
 );
+const SubjectScoreEntryView = lazy(() =>
+  import('../features/scores/SubjectScoreEntryView').then((m) => ({
+    default: m.SubjectScoreEntryView,
+  }))
+);
 const MonthlyResultsView = lazy(() =>
   import('../features/results/MonthlyResultsView').then((m) => ({
     default: m.MonthlyResultsView,
@@ -469,6 +474,8 @@ const AppInner: React.FC<{
         return <AttendanceView profile={profile} />;
       case 'scores':
         return <ScoresView profile={profile} />;
+      case 'subjectScoreEntry':
+        return <SubjectScoreEntryView profile={profile} />;
       case 'monthlyResults':
         return <MonthlyResultsView profile={profile} />;
       case 'reportCards':
