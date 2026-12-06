@@ -95,6 +95,10 @@ interface DocumentSignatureProps {
   /** Dates chosen in the sign dialog; without it the last saved lunar line and place are used. */
   signOptions?: DocumentSignOptions;
   teacherTitle?: string;
+  /** Override the name printed under `teacherTitle`; empty string renders «ឈ្មោះ…………………». */
+  teacherName?: string;
+  /** Hide the teacher signature image & PDF preview anchor (e.g. blank subject-teacher sheets). */
+  hideTeacherSignature?: boolean;
   /** false → only the director signs (certificate): dates, «នាយកសាលា» and name on the right. */
   showTeacher?: boolean;
   color?: string;
@@ -277,6 +281,8 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
   profile,
   signOptions,
   teacherTitle = TEACHER_TITLE,
+  teacherName,
+  hideTeacherSignature = false,
   showTeacher = true,
   color = '#000000',
   gapMm = 20,
@@ -302,6 +308,8 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
   const teacherSignatureScale = signOptions?.teacherSignatureScale;
   const teacherSignatureOffsetXMm = signOptions?.teacherSignatureOffsetXMm;
   const teacherSignatureOffsetYMm = signOptions?.teacherSignatureOffsetYMm;
+  const resolvedTeacherName =
+    teacherName === undefined ? profile.teacherName : teacherName.trim() || 'ឈ្មោះ…………………';
 
   const lunarLine = formatDocumentLunarLine(
     signOptions?.lunarDate ?? (savedLunar?.value as string | undefined) ?? ''
@@ -395,14 +403,14 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
         <SealSpace
           gapMm={gapMm}
           fontSizePt={fontSizePt}
-          signature={teacherSignature}
-          isTeacher
+          signature={hideTeacherSignature ? undefined : teacherSignature}
+          isTeacher={!hideTeacherSignature}
           signatureScale={teacherSignatureScale}
           signatureOffsetXMm={teacherSignatureOffsetXMm}
           signatureOffsetYMm={teacherSignatureOffsetYMm}
         />
         <div className="relative" style={{ fontFamily: MOUL, zIndex: 1 }}>
-          {profile.teacherName}
+          {resolvedTeacherName}
         </div>
       </div>
     </div>

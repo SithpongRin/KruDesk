@@ -5,6 +5,7 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  ClipboardList,
   Download,
   GraduationCap,
   Layers,
@@ -69,6 +70,7 @@ import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
+import { AppleModal } from '../../components/common/AppleModal';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { DocumentSignDialog } from '../../components/common/DocumentSignDialog';
@@ -80,6 +82,7 @@ import {
   type MonthlyScoreSheetPageData,
 } from '../../print/MonthlyScoreSheet';
 import { SemesterSheet } from '../../print/SemesterSheet';
+import { SubjectScoreEntrySheet } from '../../print/SubjectScoreEntrySheet';
 import {
   exportMonthlyScoreExcel,
   exportSemesterSummaryExcel,
@@ -269,6 +272,14 @@ type PrintStageState =
       cls: SchoolClass;
       summaries: SemesterStudentSummary[];
       paperSize: PaperSize;
+      signOptions?: DocumentSignOptions;
+    }
+  | {
+      kind: 'subject-entry';
+      cls: SchoolClass;
+      students: Student[];
+      subjectName?: string;
+      periodLabel?: string;
       signOptions?: DocumentSignOptions;
     };
 
@@ -1112,6 +1123,88 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
     paperSize?: PaperSize;
     orientation?: PageOrientation;
   } | null>(null);
+  const [subjectEntryModalOpen, setSubjectEntryModalOpen] = useState(false);
+  const [subjectEntrySubject, setSubjectEntrySubject] = useState('');
+  const [subjectEntryPeriodMode, setSubjectEntryPeriodMode] = useState<'blank' | 'selectedMonth'>(
+    'blank'
+  );
+  const [subjectEntryFormat, setSubjectEntryFormat] = useState<'print' | 'pdf'>('print');
+  const [pendingSubjectEntry, setPendingSubjectEntry] = useState<{
+    classId: number;
+    format: 'print' | 'pdf';
+    subjectName?: string;
+    periodLabel?: string;
+  } | null>(null);
+
+  const selectedMonthPeriodLabel = useMemo(() => {
+    const { year, month } = parseYearMonth(selectedMonth);
+    return `ខែ${getKhmerMonthName(month)} ${fmtNum(year)}`;
+  }, [selectedMonth, fmtNum]);
+
+  const executeSubjectEntryExport = async ({
+    classId,
+    format,
+    subjectName,
+    periodLabel,
+    signOptions,
+  }: {
+    classId: number;
+    format: 'print' | 'pdf';
+    subjectName?: string;
+    periodLabel?: string;
+    signOptions?: DocumentSignOptions;
+  }) => {
+    const cls = classes?.find((c) => c.id === classId);
+    if (!cls) return;
+    const students = await db.students.where('classId').equals(classId).toArray();
+    const sortedClsStudents = [...students].sort((a, b) => a.order - b.order);
+
+    try {
+      setPrintStage({
+        kind: 'subject-entry',
+        cls,
+        students: sortedClsStudents,
+        subjectName,
+        periodLabel,
+        signOptions,
+      });
+      await new Promise((r) => setTimeout(r, 80));
+      await nextPaint();
+
+      if (format === 'print') {
+        await printPortalContent('A4', 'portrait', () => setPrintStage(null));
+        return;
+      }
+
+      const stage = pdfStageRef.current;
+      if (!stage) return;
+      const pageNodes = Array.from(stage.querySelectorAll<HTMLElement>('[data-print-page]'));
+      const fileName = buildExportFileName({
+        document: 'បញ្ជីបំពេញពិន្ទុ',
+        className: cls.name,
+        suffix: subjectName?.trim() || 'ទទេ',
+        ext: 'pdf',
+        useKhmerDigits: useKhmerNumerals,
+      });
+      const exported = await exportPrintNodesToPdf(pageNodes, {
+        fileName,
+        orientation: 'portrait',
+        pageSize: 'A4',
+        pixelRatio: 3,
+      });
+      if (exported) addToast({ type: 'success', title: 'នាំចេញ PDF ជោគជ័យ!', message: fileName });
+    } catch (err) {
+      setPrintStage(null);
+      console.error('Subject entry export failed:', err);
+      addToast({
+        type: 'error',
+        title: 'នាំចេញមិនបានសម្រេច',
+        message: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      if (format !== 'print') setPrintStage(null);
+    }
+  };
 
   const executeExport = async ({
     format,
@@ -1377,6 +1470,21 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 { value: 'subjects', label: 'មុខវិជ្ជា' },
               ]}
             />
+
+            <AppleButton
+              variant="secondary"
+              size="sm"
+              icon={<ClipboardList size={14} />}
+              disabled={currentClass?.id == null || (allStudents?.length ?? 0) === 0}
+              onClick={() => {
+                setSubjectEntrySubject('');
+                setSubjectEntryPeriodMode('blank');
+                setSubjectEntryFormat('print');
+                setSubjectEntryModalOpen(true);
+              }}
+            >
+              បញ្ជីបំពេញពិន្ទុ
+            </AppleButton>
 
             {activeTab !== 'subjects' && (
               <AppleButton
@@ -2400,71 +2508,216 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
         }}
       />
 
-      {/* Off-screen PDF capture & print portal */}
-      {printStage && (
-        <>
-          <div
-            ref={pdfStageRef}
-            aria-hidden="true"
-            style={{
-              position: 'fixed',
-              left: '-14000px',
-              top: 0,
-              pointerEvents: 'none',
-              zIndex: -1,
-            }}
-            className="print:hidden"
-          >
-            {printStage.kind === 'monthly' ? (
-              <MonthlyScoreSheet
-                cls={printStage.cls}
-                students={printStage.students}
-                profile={profile}
-                sheets={printStage.sheets}
-                scoreConfig={scoreConfig}
-                orientation={printStage.orientation}
-                useKhmerDigits={useKhmerNumerals}
-                signOptions={printStage.signOptions}
-              />
-            ) : (
-              <SemesterSheet
-                cls={printStage.cls}
-                profile={profile}
-                summaries={printStage.summaries}
-                scoreConfig={scoreConfig}
-                paperSize={printStage.paperSize}
-                useKhmerDigits={useKhmerNumerals}
-                signOptions={printStage.signOptions}
-              />
-            )}
+      {/* Subject Score-Entry Options Modal */}
+      <AppleModal
+        isOpen={subjectEntryModalOpen}
+        onClose={() => setSubjectEntryModalOpen(false)}
+        title="បញ្ជីបំពេញពិន្ទុ"
+        subtitle={currentClass ? `ថ្នាក់ទី ${currentClass.name}` : undefined}
+        maxWidth="sm"
+        footer={
+          <>
+            <AppleButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSubjectEntryModalOpen(false)}
+            >
+              បោះបង់
+            </AppleButton>
+            <AppleButton
+              type="submit"
+              form="subject-entry-options-form"
+              variant="primary"
+              size="sm"
+            >
+              បន្ត
+            </AppleButton>
+          </>
+        }
+      >
+        <form
+          id="subject-entry-options-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (currentClass?.id == null) return;
+            const chosenSubject = subjectEntrySubject.trim() || undefined;
+            const chosenPeriod =
+              subjectEntryPeriodMode === 'selectedMonth' ? selectedMonthPeriodLabel : undefined;
+            setSubjectEntryModalOpen(false);
+            setPendingSubjectEntry({
+              classId: currentClass.id,
+              format: subjectEntryFormat,
+              subjectName: chosenSubject,
+              periodLabel: chosenPeriod,
+            });
+          }}
+          className="space-y-4 font-kantumruy"
+        >
+          <div>
+            <label
+              htmlFor="subject-entry-subject"
+              className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
+            >
+              មុខវិជ្ជា
+            </label>
+            <select
+              id="subject-entry-subject"
+              value={subjectEntrySubject}
+              onChange={(e) => setSubjectEntrySubject(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+            >
+              <option value="">ទុកទទេ (ឲ្យគ្រូបំពេញ)</option>
+              {activeSubjects.map((s) => (
+                <option key={s.id} value={s.name}>
+                  {s.group ? `${s.name} (${s.group})` : s.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <PrintPortal>
-            {printStage.kind === 'monthly' ? (
-              <MonthlyScoreSheet
-                cls={printStage.cls}
-                students={printStage.students}
-                profile={profile}
-                sheets={printStage.sheets}
-                scoreConfig={scoreConfig}
-                orientation={printStage.orientation}
-                useKhmerDigits={useKhmerNumerals}
-                signOptions={printStage.signOptions}
-              />
-            ) : (
-              <SemesterSheet
-                cls={printStage.cls}
-                profile={profile}
-                summaries={printStage.summaries}
-                scoreConfig={scoreConfig}
-                paperSize={printStage.paperSize}
-                useKhmerDigits={useKhmerNumerals}
-                signOptions={printStage.signOptions}
-              />
-            )}
-          </PrintPortal>
-        </>
-      )}
+          <div>
+            <span className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
+              ខែ/ឆមាស
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSubjectEntryPeriodMode('blank')}
+                className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                  subjectEntryPeriodMode === 'blank'
+                    ? 'border-[#0071e3] bg-[#0071e3]/10 text-[#0071e3]'
+                    : 'border-black/[0.08] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                }`}
+              >
+                ទុកទទេ
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubjectEntryPeriodMode('selectedMonth')}
+                className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                  subjectEntryPeriodMode === 'selectedMonth'
+                    ? 'border-[#0071e3] bg-[#0071e3]/10 text-[#0071e3]'
+                    : 'border-black/[0.08] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                }`}
+              >
+                {selectedMonthPeriodLabel}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
+              ទម្រង់
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSubjectEntryFormat('print')}
+                className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                  subjectEntryFormat === 'print'
+                    ? 'border-[#0071e3] bg-[#0071e3]/10 text-[#0071e3]'
+                    : 'border-black/[0.08] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                }`}
+              >
+                បោះពុម្ព
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubjectEntryFormat('pdf')}
+                className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                  subjectEntryFormat === 'pdf'
+                    ? 'border-[#0071e3] bg-[#0071e3]/10 text-[#0071e3]'
+                    : 'border-black/[0.08] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                }`}
+              >
+                PDF
+              </button>
+            </div>
+          </div>
+        </form>
+      </AppleModal>
+
+      <DocumentSignDialog
+        isOpen={pendingSubjectEntry !== null}
+        onClose={() => setPendingSubjectEntry(null)}
+        title={
+          pendingSubjectEntry?.format === 'print'
+            ? 'កំណត់ហត្ថលេខា និងត្រា (បោះពុម្ពបញ្ជីបំពេញពិន្ទុ)'
+            : 'កំណត់ហត្ថលេខា និងត្រា (PDF បញ្ជីបំពេញពិន្ទុ)'
+        }
+        subtitle={(() => {
+          const target = classes?.find((c) => c.id === pendingSubjectEntry?.classId) ?? currentClass;
+          const sub = pendingSubjectEntry?.subjectName;
+          if (!target) return undefined;
+          return sub ? `ថ្នាក់ទី ${target.name} · ${sub}` : `ថ្នាក់ទី ${target.name}`;
+        })()}
+        month={selectedMonth}
+        intent={pendingSubjectEntry?.format === 'print' ? 'print' : 'export'}
+        hideTeacherSignature
+        onConfirm={async (signOptions) => {
+          const req = pendingSubjectEntry;
+          setPendingSubjectEntry(null);
+          if (req) await executeSubjectEntryExport({ ...req, signOptions });
+        }}
+      />
+
+      {/* Off-screen PDF capture & print portal */}
+      {printStage && (() => {
+        const rendered =
+          printStage.kind === 'monthly' ? (
+            <MonthlyScoreSheet
+              cls={printStage.cls}
+              students={printStage.students}
+              profile={profile}
+              sheets={printStage.sheets}
+              scoreConfig={scoreConfig}
+              orientation={printStage.orientation}
+              useKhmerDigits={useKhmerNumerals}
+              signOptions={printStage.signOptions}
+            />
+          ) : printStage.kind === 'semester' ? (
+            <SemesterSheet
+              cls={printStage.cls}
+              profile={profile}
+              summaries={printStage.summaries}
+              scoreConfig={scoreConfig}
+              paperSize={printStage.paperSize}
+              useKhmerDigits={useKhmerNumerals}
+              signOptions={printStage.signOptions}
+            />
+          ) : (
+            <SubjectScoreEntrySheet
+              cls={printStage.cls}
+              students={printStage.students}
+              profile={profile}
+              useKhmerDigits={useKhmerNumerals}
+              signOptions={printStage.signOptions}
+              subjectName={printStage.subjectName}
+              periodLabel={printStage.periodLabel}
+            />
+          );
+        return (
+          <>
+            <div
+              ref={pdfStageRef}
+              aria-hidden="true"
+              style={{
+                position: 'fixed',
+                left: '-14000px',
+                top: 0,
+                pointerEvents: 'none',
+                zIndex: -1,
+              }}
+              className="print:hidden"
+            >
+              {rendered}
+            </div>
+
+            <PrintPortal>{rendered}</PrintPortal>
+          </>
+        );
+      })()}
     </div>
   );
 };

@@ -22,6 +22,8 @@ interface DocumentSignDialogProps {
   onConfirm: (options: DocumentSignOptions) => void | Promise<void>;
   confirmLabel?: string;
   intent?: 'export' | 'print';
+  /** Hide the «ដាក់ហត្ថលេខាគ្រូ» toggle when printing sheets for another teacher. */
+  hideTeacherSignature?: boolean;
   children?: React.ReactNode;
 }
 
@@ -44,6 +46,7 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
   onConfirm,
   confirmLabel,
   intent = 'export',
+  hideTeacherSignature = false,
   children,
 }) => {
   const resolvedConfirmLabel =
@@ -299,7 +302,7 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
           </label>
         )}
 
-        {seal.teacher && (
+        {!hideTeacherSignature && seal.teacher && (
           <label className="flex items-center gap-2 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer select-none">
             <input
               type="checkbox"

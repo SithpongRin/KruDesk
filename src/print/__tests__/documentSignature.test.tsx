@@ -274,4 +274,25 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
     ).find((el) => el.textContent === profile.directorName);
     expect(directorName?.style.zIndex).toBe('1');
   });
+
+  it('supports teacherName override (dotted blank when empty) and hideTeacherSignature', () => {
+    const seal = { dataUrl: 'data:image/png;base64,AAAA', width: 20, height: 10 };
+    const base = { month: '2026-12', lunarDate: '', place: 'ភ្នំពេញ', gregorianDate: '2026-12-06' };
+    const { container } = render(
+      <DocumentSignature
+        profile={profile}
+        teacherTitle="គ្រូមុខវិជ្ជា"
+        teacherName=""
+        hideTeacherSignature
+        signOptions={{ ...base, directorStamp: seal, teacherSignature: seal }}
+      />
+    );
+    expect(container.textContent).toContain('គ្រូមុខវិជ្ជា');
+    expect(container.textContent).toContain('ឈ្មោះ…………………');
+    expect(container.textContent).not.toContain(profile.teacherName);
+    expect(container.querySelector('[data-teacher-signature]')).toBeNull();
+    expect(container.querySelector('[data-teacher-sign-anchor]')).toBeNull();
+    expect(container.querySelector('[data-director-seal-anchor]')).toBeTruthy();
+    expect(container.querySelector('[data-director-seal]')).toBeTruthy();
+  });
 });
