@@ -18,6 +18,7 @@ import {
   Wifi,
   WifiOff,
   Send,
+  ChevronDown,
 } from 'lucide-react';
 import { ADMIN_TELEGRAM_URL, TELEGRAM_BLUE } from '../../lib/contact';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
@@ -75,6 +76,85 @@ export function getNavItems(isAdmin: boolean): NavItem[] {
   ];
 }
 
+export type NavSectionId = 'studentsClass' | 'attendanceScores' | 'honors' | 'classWork';
+
+export interface NavSection {
+  id: NavSectionId;
+  label: string;
+  items: ActiveView[];
+}
+
+/** Desktop sidebar grouping. Dashboard sits on top (no header); adminUsers + settings are pinned at the bottom. */
+export const NAV_TOP_ITEMS: readonly ActiveView[] = ['dashboard'];
+
+export const NAV_SECTIONS: readonly NavSection[] = [
+  { id: 'studentsClass', label: 'សិស្ស និងថ្នាក់', items: ['students', 'roster', 'cards'] },
+  {
+    id: 'attendanceScores',
+    label: 'វត្តមាន និងពិន្ទុ',
+    items: ['attendance', 'scores', 'monthlyResults'],
+  },
+  { id: 'honors', label: 'កិត្តិយស និងរង្វាន់', items: ['honorRoll', 'certificates'] },
+  { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty'] },
+];
+
+export const NAV_BOTTOM_ITEMS: readonly ActiveView[] = ['adminUsers', 'settings'];
+
+export const SIDEBAR_SECTIONS_STORAGE_KEY = 'krudesk.sidebarSections';
+
+export type SectionOpenState = Record<NavSectionId, boolean>;
+
+export function defaultSectionState(): SectionOpenState {
+  return { studentsClass: true, attendanceScores: true, honors: true, classWork: true };
+}
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+
+function getStorage(): StorageLike | null {
+  try {
+    return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadSectionState(storage: StorageLike | null = getStorage()): SectionOpenState {
+  const state = defaultSectionState();
+  if (!storage) return state;
+  try {
+    const raw = storage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY);
+    if (!raw) return state;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const section of NAV_SECTIONS) {
+      if (typeof parsed?.[section.id] === 'boolean') state[section.id] = parsed[section.id] as boolean;
+    }
+  } catch {
+    /* ignore corrupt value */
+  }
+  return state;
+}
+
+export function saveSectionState(
+  state: SectionOpenState,
+  storage: StorageLike | null = getStorage()
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    /* storage full / blocked */
+  }
+}
+
+/** The section containing the active view is always shown expanded. */
+export function isSectionExpanded(
+  section: NavSection,
+  state: SectionOpenState,
+  activeView: ActiveView
+): boolean {
+  return section.items.includes(activeView) || state[section.id] !== false;
+}
+
 export const PHONE_ALLOWED_VIEWS: readonly ActiveView[] = [
   'attendance',
   'students',
@@ -107,10 +187,69 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
   } = useAppStore();
   const { isAdmin, pendingUsersCount } = useAuthStore();
   const navItems = getNavItems(isAdmin);
+  const [sectionState, setSectionState] = React.useState<SectionOpenState>(() =>
+    loadSectionState()
+  );
+
+  const toggleSection = (id: NavSectionId) => {
+    setSectionState((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      saveSectionState(next);
+      return next;
+    });
+  };
+
+  const findItem = (id: ActiveView) => navItems.find((item) => item.id === id);
+
+  const renderItem = (item: NavItem) => {
+    const isActive = activeView === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => setActiveView(item.id)}
+        className={clsx(
+          'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all duration-150 group text-left active:scale-[0.98]',
+          isActive
+            ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.25)]'
+            : 'text-[#1d1d1f] dark:text-[#e5e5ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+        )}
+      >
+        <span
+          className={clsx(
+            'transition-colors shrink-0',
+            isActive
+              ? 'text-white'
+              : 'text-[#6e6e73] dark:text-[#98989d] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+          )}
+        >
+          {item.icon}
+        </span>
+        <span className="font-kantumruy leading-snug text-[13px] flex-1">{item.label}</span>
+        {item.id === 'adminUsers' && isAdmin && pendingUsersCount > 0 && (
+          <span
+            aria-label="ចំនួនអ្នករង់ចាំអនុញ្ញាត"
+            className={clsx(
+              'px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none shrink-0',
+              isActive ? 'bg-white text-[#0071e3]' : 'bg-[#ff9500] text-white'
+            )}
+          >
+            {useKhmerNumerals ? toKhmerNumerals(pendingUsersCount) : pendingUsersCount}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const renderItems = (ids: readonly ActiveView[]) =>
+    ids
+      .map(findItem)
+      .filter((item): item is NavItem => Boolean(item))
+      .map(renderItem);
 
   const renderNavContent = () => (
     <>
-      <div>
+      <div className="flex-1 min-h-0 flex flex-col">
         <div className="p-5 pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
@@ -126,51 +265,36 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
           </div>
         </div>
 
-        <nav className="px-3 py-2 space-y-1">
-          {navItems.map((item) => {
-            const isActive = activeView === item.id;
+        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1" data-testid="sidebar-nav">
+          {renderItems(NAV_TOP_ITEMS)}
+          {NAV_SECTIONS.map((section) => {
+            const expanded = isSectionExpanded(section, sectionState, activeView);
+            const locked = section.items.includes(activeView);
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveView(item.id)}
-                className={clsx(
-                  'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all duration-150 group text-left active:scale-[0.98]',
-                  isActive
-                    ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.25)]'
-                    : 'text-[#1d1d1f] dark:text-[#e5e5ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                )}
-              >
-                <span
+              <div key={section.id} className="pt-2" data-testid={`sidebar-section-${section.id}`}>
+                <button
+                  type="button"
+                  onClick={() => !locked && toggleSection(section.id)}
+                  aria-expanded={expanded}
                   className={clsx(
-                    'transition-colors shrink-0',
-                    isActive
-                      ? 'text-white'
-                      : 'text-[#6e6e73] dark:text-[#98989d] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+                    'w-full flex items-center justify-between px-3.5 py-1 font-kantumruy text-[11px] font-medium text-[#86868b] dark:text-[#98989d] rounded-lg',
+                    locked ? 'cursor-default' : 'hover:text-[#1d1d1f] dark:hover:text-white'
                   )}
                 >
-                  {item.icon}
-                </span>
-                <span className="font-kantumruy leading-snug text-[13px] flex-1">
-                  {item.label}
-                </span>
-                {item.id === 'adminUsers' && isAdmin && pendingUsersCount > 0 && (
-                  <span
-                    aria-label="ចំនួនអ្នករង់ចាំអនុញ្ញាត"
-                    className={clsx(
-                      'px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none shrink-0',
-                      isActive
-                        ? 'bg-white text-[#0071e3]'
-                        : 'bg-[#ff9500] text-white'
-                    )}
-                  >
-                    {useKhmerNumerals ? toKhmerNumerals(pendingUsersCount) : pendingUsersCount}
-                  </span>
-                )}
-              </button>
+                  <span>{section.label}</span>
+                  <ChevronDown
+                    size={13}
+                    className={clsx('transition-transform', !expanded && '-rotate-90')}
+                  />
+                </button>
+                {expanded && <div className="mt-1 space-y-1">{renderItems(section.items)}</div>}
+              </div>
             );
           })}
         </nav>
+        <div className="px-3 py-2 space-y-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+          {renderItems(NAV_BOTTOM_ITEMS)}
+        </div>
       </div>
 
       {/* Sidebar Footer: Teacher name + School name + Offline ✓ badge */}

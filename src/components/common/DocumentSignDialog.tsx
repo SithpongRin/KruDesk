@@ -20,6 +20,7 @@ interface DocumentSignDialogProps {
   month: string;
   onConfirm: (options: DocumentSignOptions) => void | Promise<void>;
   confirmLabel?: string;
+  intent?: 'export' | 'print';
   children?: React.ReactNode;
 }
 
@@ -30,9 +31,12 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
   subtitle,
   month,
   onConfirm,
-  confirmLabel = 'បង្កើតឯកសារ',
+  confirmLabel,
+  intent = 'export',
   children,
 }) => {
+  const resolvedConfirmLabel =
+    confirmLabel ?? (intent === 'print' ? 'បោះពុម្ព' : 'បង្កើតឯកសារ');
   const [lunarDate, setLunarDate] = useState('');
   const [place, setPlace] = useState('');
   const [gregorianDate, setGregorianDate] = useState(() => toLocalDateKey());
@@ -175,7 +179,7 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
             size="sm"
             disabled={submitting}
           >
-            {submitting ? 'កំពុងរៀបចំ...' : confirmLabel}
+            {submitting ? 'កំពុងរៀបចំ...' : resolvedConfirmLabel}
           </AppleButton>
         </>
       }

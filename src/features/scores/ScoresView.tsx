@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Layers,
   Plus,
+  Printer,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -82,13 +83,14 @@ import {
   exportSemesterSummaryExcel,
 } from '../../services/excelExport';
 import {
-  ensurePrintFontsReady,
   exportPrintNodesToPdf,
   nextPaint,
-  printWithPageSetup,
   type PageOrientation,
   type PaperSize,
 } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 interface ScoresViewProps {
   profile: Profile;
@@ -1158,8 +1160,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
       await nextPaint();
 
       if (format === 'print') {
-        await ensurePrintFontsReady();
-        printWithPageSetup(paperSize, 'landscape');
+        await printPortalContent(paperSize, 'landscape', () => setPrintStage(null));
         return;
       }
 
@@ -1255,8 +1256,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
     await nextPaint();
 
     if (format === 'print') {
-      await ensurePrintFontsReady();
-      printWithPageSetup('A4', orientation);
+      await printPortalContent('A4', orientation, () => setPrintStage(null));
       return;
     }
 
@@ -1298,6 +1298,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
       if (exported) addToast({ type: 'success', title: 'នាំចេញ PDF ជោគជ័យ!', message: fileName });
     }
     } catch (err) {
+      setPrintStage(null);
       console.error('Scores export failed:', err);
       addToast({
         type: 'error',
@@ -1326,12 +1327,11 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-5">
       {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-              បញ្ជីពិន្ទុ
-            </h1>
+      <PageHeader
+        title="បញ្ជីពិន្ទុ"
+        hint="បញ្ចូលពិន្ទុប្រចាំខែ ប្រឡងឆមាស ស្រង់លទ្ធផលឆមាស/ឆ្នាំ និងគ្រប់គ្រងមុខវិជ្ជាប្រចាំថ្នាក់"
+        badges={
+          <>
             {currentClass && (
               <AppleBadge variant="blue" size="sm">
                 ថ្នាក់ទី {currentClass.name} ({fmtNum(currentClass.academicYear)})
@@ -1349,36 +1349,50 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 បានរក្សាទុក
               </span>
             )}
-          </div>
-          <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
-            បញ្ចូលពិន្ទុប្រចាំខែ ប្រឡងឆមាស ស្រង់លទ្ធផលឆមាស/ឆ្នាំ និងគ្រប់គ្រងមុខវិជ្ជាប្រចាំថ្នាក់
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <AppleSegmentedControl
-            value={activeTab}
-            onChange={(val) => void handleSwitchTab(val as ScoreTab)}
-            options={[
-              { value: 'monthly', label: 'ប្រចាំខែ' },
-              { value: 'exam', label: 'ប្រឡងឆមាស' },
-              { value: 'semester', label: 'ស្រង់ពិន្ទុឆមាស/ឆ្នាំ' },
-              { value: 'subjects', label: 'មុខវិជ្ជា' },
-            ]}
-          />
-
-          {activeTab !== 'subjects' && (
-            <AppleButton
-              variant="primary"
+          </>
+        }
+        actions={
+          <>
+            <AppleSegmentedControl
               size="sm"
-              icon={<Download size={15} />}
-              onClick={() => setExportOpen(true)}
-            >
-              នាំចេញ
-            </AppleButton>
-          )}
-        </div>
-      </div>
+              value={activeTab}
+              onChange={(val) => void handleSwitchTab(val as ScoreTab)}
+              options={[
+                { value: 'monthly', label: 'ប្រចាំខែ' },
+                { value: 'exam', label: 'ប្រឡងឆមាស' },
+                { value: 'semester', label: 'ស្រង់ពិន្ទុឆមាស/ឆ្នាំ' },
+                { value: 'subjects', label: 'មុខវិជ្ជា' },
+              ]}
+            />
+
+            {activeTab !== 'subjects' && (
+              <AppleButton
+                variant="secondary"
+                size="sm"
+                icon={<Printer size={14} />}
+                disabled={currentClass?.id == null || (allStudents?.length ?? 0) === 0}
+                onClick={() =>
+                  currentClass?.id != null &&
+                  void handleExport({ format: 'print', classId: currentClass.id, months: [selectedMonth] })
+                }
+              >
+                បោះពុម្ព
+              </AppleButton>
+            )}
+
+            {activeTab !== 'subjects' && (
+              <AppleButton
+                variant="primary"
+                size="sm"
+                icon={<Download size={14} />}
+                onClick={() => setExportOpen(true)}
+              >
+                នាំចេញ
+              </AppleButton>
+            )}
+          </>
+        }
+      />
 
       {showPresetHint && (
         <div
@@ -2377,7 +2391,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
             )}
           </div>
 
-          <div className="hidden print:block fixed inset-0 bg-white z-[9999]">
+          <PrintPortal>
             {printStage.kind === 'monthly' ? (
               <MonthlyScoreSheet
                 cls={printStage.cls}
@@ -2398,7 +2412,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 useKhmerDigits={useKhmerNumerals}
               />
             )}
-          </div>
+          </PrintPortal>
         </>
       )}
     </div>

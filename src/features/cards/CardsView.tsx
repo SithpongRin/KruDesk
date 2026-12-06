@@ -61,6 +61,7 @@ import {
 } from '../../components/card/CardStampOverlay';
 import { CardStampControls } from '../../components/card/CardStampControls';
 import { TemplateDesigner } from './TemplateDesigner';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 interface CardsViewProps {
   profile: Profile;
@@ -382,29 +383,20 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-5">
       {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-              កាតសិស្ស
-            </h1>
-            {currentClass && (
-              <AppleBadge variant="blue" size="sm">
-                ថ្នាក់ទី {currentClass.name} ({fmtUi(currentClass.academicYear)})
-              </AppleBadge>
-            )}
-            <AppleBadge variant="gray" size="sm">
-              {fmtUi(effectiveTemplate.cardWidthMm)}×{fmtUi(effectiveTemplate.cardHeightMm)} mm ·{' '}
-              {fmtUi(cardsPerPage)} កាត/A4
+      <PageHeader
+        title="កាតសិស្ស"
+        badges={
+          currentClass ? (
+            <AppleBadge variant="blue" size="sm">
+              ថ្នាក់ទី {currentClass.name} ({fmtUi(currentClass.academicYear)})
             </AppleBadge>
-          </div>
-          <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
-            ជ្រើសរើសសិស្ស ពិនិត្យកាតគំរូ និងបង្កើត PDF លើក្រដាស A4 កម្រិត 300 DPI (គាំទ្រសងខាង Duplex និងបន្ទាត់កាត់)
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+          ) : undefined
+        }
+        subtitle={`${fmtUi(effectiveTemplate.cardWidthMm)}×${fmtUi(effectiveTemplate.cardHeightMm)} mm · ${fmtUi(cardsPerPage)} កាត/A4`}
+        hint="ជ្រើសរើសសិស្ស ពិនិត្យកាតគំរូ និងបង្កើត PDF លើក្រដាស A4 កម្រិត 300 DPI (គាំទ្រសងខាង Duplex និងបន្ទាត់កាត់)"
+        actions={
           <AppleSegmentedControl
+            size="sm"
             value={activeTab}
             onChange={(v) => setActiveTab(v as CardsTab)}
             options={[
@@ -412,8 +404,8 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
               { value: 'designer', label: 'កែសម្រួលគំរូកាត' },
             ]}
           />
-        </div>
-      </div>
+        }
+      />
 
       {activeTab === 'designer' && (
         <TemplateDesigner
@@ -427,109 +419,84 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
         <div className="space-y-5">
           {/* Control Strip */}
           <AppleCard className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                {/* Class Selector */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="cards-class-select"
-                    className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
-                  >
-                    ថ្នាក់៖
-                  </label>
-                  <select
-                    id="cards-class-select"
-                    value={currentClass?.id ?? ''}
-                    onChange={(e) => setSelectedClassId(Number(e.target.value))}
-                    className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                  >
-                    {classes.map((c) => (
-                      <option key={c.id} value={c.id} className="dark:bg-[#1c1c1e]">
-                        ថ្នាក់ទី {c.name} ({c.academicYear})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Template Variant */}
-                <AppleSegmentedControl
-                  size="sm"
-                  value={currentTemplate.variant}
-                  onChange={(v) => {
-                    const matched = PREDEFINED_TEMPLATES.find((t) => t.variant === v);
-                    if (matched) void selectTemplate(matched.id);
-                  }}
-                  options={[
-                    { value: 'top-photo', label: 'គំរូទី១ (លើ)' },
-                    { value: 'bottom-photo', label: 'គំរូទី២ (ក្រោម)' },
-                  ]}
-                />
-
-                {/* A4 Grid Size */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Class Selector */}
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="cards-class-select"
+                  className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
+                >
+                  ថ្នាក់៖
+                </label>
                 <select
-                  aria-label="ទំហំកាត និងប្លង់លើ A4"
-                  value={`${currentTemplate.cardWidthMm}x${currentTemplate.cardHeightMm}`}
-                  onChange={(e) => {
-                    const [w, h] = e.target.value.split('x').map(Number);
-                    const preset = CARD_SIZE_PRESETS.find(
-                      (p) => p.widthMm === w && p.heightMm === h
-                    );
-                    setCardDimensions(w, h, {
-                      whiteMarginMm: preset?.whiteMarginMm,
-                      photoWidthMm: preset?.photoWidthMm,
-                      photoHeightMm: preset?.photoHeightMm,
-                    });
-                    const isFour = w > 68 || h > 95;
-                    updatePrintSetting('cardsPerPage', isFour ? 4 : 9);
-                    updatePrintSetting('gridColumns', isFour ? 2 : 3);
-                    updatePrintSetting('gridRows', isFour ? 2 : 3);
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]"
+                  id="cards-class-select"
+                  value={currentClass?.id ?? ''}
+                  onChange={(e) => setSelectedClassId(Number(e.target.value))}
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
                 >
-                  <option value="81x116">7.5 × 11 cm ស៊ុម (4 កាត/A4)</option>
-                  <option value="60x90">6 × 9 cm A2 Pouch (9 កាត/A4)</option>
-                  <option value="64x92">6.4 × 9.2 cm MoEYS (9 កាត/A4)</option>
-                  <option value="70x100">7 × 10 cm A3 Pouch (4 កាត/A4)</option>
-                  <option value="95x135">9.5 × 13.5 cm A6 (4 កាត/A4)</option>
-                  <option value="86x54">86 × 54 mm CR80 ផ្ដេក (10 កាត/A4)</option>
-                  <option value="54x86">54 × 86 mm CR80 បញ្ឈរ (9 កាត/A4)</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id} className="dark:bg-[#1c1c1e]">
+                      ថ្នាក់ទី {c.name} ({c.academicYear})
+                    </option>
+                  ))}
                 </select>
-
-                {/* Print Mode */}
-                <AppleSegmentedControl
-                  size="sm"
-                  value={printMode}
-                  onChange={(v) => setPrintMode(v as PrintMode)}
-                  options={[
-                    { value: 'duplex', label: 'សងខាង (Duplex)' },
-                    { value: 'front-only', label: 'តែខាងមុខ' },
-                    { value: 'back-only', label: 'តែខាងក្រោយ' },
-                  ]}
-                />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <AppleButton
-                  variant="secondary"
-                  size="sm"
-                  icon={<Sliders size={14} />}
-                  onClick={() => setShowCalibration((v) => !v)}
-                >
-                  {showCalibration ? 'លាក់ការកំណត់' : 'គម្លាត & បន្ទាត់កាត់'}
-                </AppleButton>
+              {/* Template Variant */}
+              <AppleSegmentedControl
+                size="sm"
+                value={currentTemplate.variant}
+                onChange={(v) => {
+                  const matched = PREDEFINED_TEMPLATES.find((t) => t.variant === v);
+                  if (matched) void selectTemplate(matched.id);
+                }}
+                options={[
+                  { value: 'top-photo', label: 'គំរូទី១ (លើ)' },
+                  { value: 'bottom-photo', label: 'គំរូទី២ (ក្រោម)' },
+                ]}
+              />
 
-                <AppleButton
-                  variant="primary"
-                  size="sm"
-                  icon={<FileDown size={15} />}
-                  onClick={() => void handleExportPdf()}
-                  disabled={isGenerating || totalCards === 0}
-                >
-                  {isGenerating
-                    ? 'កំពុងបង្កើត PDF...'
-                    : `បង្កើត A4 PDF (${fmtUi(totalCards)} កាត)`}
-                </AppleButton>
-              </div>
+              {/* A4 Grid Size */}
+              <select
+                aria-label="ទំហំកាត និងប្លង់លើ A4"
+                value={`${currentTemplate.cardWidthMm}x${currentTemplate.cardHeightMm}`}
+                onChange={(e) => {
+                  const [w, h] = e.target.value.split('x').map(Number);
+                  const preset = CARD_SIZE_PRESETS.find(
+                    (p) => p.widthMm === w && p.heightMm === h
+                  );
+                  setCardDimensions(w, h, {
+                    whiteMarginMm: preset?.whiteMarginMm,
+                    photoWidthMm: preset?.photoWidthMm,
+                    photoHeightMm: preset?.photoHeightMm,
+                  });
+                  const isFour = w > 68 || h > 95;
+                  updatePrintSetting('cardsPerPage', isFour ? 4 : 9);
+                  updatePrintSetting('gridColumns', isFour ? 2 : 3);
+                  updatePrintSetting('gridRows', isFour ? 2 : 3);
+                }}
+                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]"
+              >
+                <option value="81x116">7.5 × 11 cm ស៊ុម (4 កាត/A4)</option>
+                <option value="60x90">6 × 9 cm A2 Pouch (9 កាត/A4)</option>
+                <option value="64x92">6.4 × 9.2 cm MoEYS (9 កាត/A4)</option>
+                <option value="70x100">7 × 10 cm A3 Pouch (4 កាត/A4)</option>
+                <option value="95x135">9.5 × 13.5 cm A6 (4 កាត/A4)</option>
+                <option value="86x54">86 × 54 mm CR80 ផ្ដេក (10 កាត/A4)</option>
+                <option value="54x86">54 × 86 mm CR80 បញ្ឈរ (9 កាត/A4)</option>
+              </select>
+
+              {/* Print Mode */}
+              <AppleSegmentedControl
+                size="sm"
+                value={printMode}
+                onChange={(v) => setPrintMode(v as PrintMode)}
+                options={[
+                  { value: 'duplex', label: 'សងខាង (Duplex)' },
+                  { value: 'front-only', label: 'តែខាងមុខ' },
+                  { value: 'back-only', label: 'តែខាងក្រោយ' },
+                ]}
+              />
             </div>
 
             <div className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 text-xs">
@@ -554,40 +521,62 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                 </label>
                 {!directorStamp && (
                   <span className="text-[11px] text-[#86868b] dark:text-[#98989d]">
-                    សូមបញ្ចូលរូបត្រានៅ ការកំណត់ ជាមុនសិន
+                    (បញ្ចូលត្រានៅ ការកំណត់)
                   </span>
+                )}
+                {activeDirectorStamp && (
+                  <div
+                    data-testid="cards-stamp-toolbar"
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <CardStampControls
+                      value={draftStampTransform}
+                      onChange={(next) => void persistStampTransform(next)}
+                      useKhmerNumerals={useKhmerNumerals}
+                      testIdPrefix="cards-stamp"
+                    />
+                    <AppleButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Move size={13} />}
+                      data-testid="cards-open-stamp-editor"
+                      onClick={() => {
+                        setPreviewCardStudent(
+                          selectedCardStudents[0] ?? allCardStudentsInClass[0]
+                        );
+                        setPreviewInitialSide('front');
+                        setIsPreviewOpen(true);
+                      }}
+                    >
+                      សារ៉េលើកាតធំ
+                    </AppleButton>
+                  </div>
                 )}
               </div>
 
-              {activeDirectorStamp && (
-                <div
-                  data-testid="cards-stamp-toolbar"
-                  className="flex flex-wrap items-center gap-2"
+              <div className="flex flex-wrap items-center gap-2">
+                <AppleButton
+                  variant="secondary"
+                  size="sm"
+                  icon={<Sliders size={14} />}
+                  onClick={() => setShowCalibration((v) => !v)}
                 >
-                  <CardStampControls
-                    value={draftStampTransform}
-                    onChange={(next) => void persistStampTransform(next)}
-                    useKhmerNumerals={useKhmerNumerals}
-                    testIdPrefix="cards-stamp"
-                  />
-                  <AppleButton
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    icon={<Move size={13} />}
-                    data-testid="cards-open-stamp-editor"
-                    onClick={() => {
-                      setPreviewCardStudent(
-                        selectedCardStudents[0] ?? allCardStudentsInClass[0]
-                      );
-                      setPreviewInitialSide('front');
-                      setIsPreviewOpen(true);
-                    }}
-                  >
-                    សារ៉េលើកាតធំ
-                  </AppleButton>
-                </div>
-              )}
+                  {showCalibration ? 'លាក់ការកំណត់' : 'គម្លាត & បន្ទាត់កាត់'}
+                </AppleButton>
+
+                <AppleButton
+                  variant="primary"
+                  size="sm"
+                  icon={<FileDown size={15} />}
+                  onClick={() => void handleExportPdf()}
+                  disabled={isGenerating || totalCards === 0}
+                >
+                  {isGenerating
+                    ? 'កំពុងបង្កើត PDF...'
+                    : `បង្កើត A4 PDF (${fmtUi(totalCards)} កាត)`}
+                </AppleButton>
+              </div>
             </div>
 
             {showCalibration && (

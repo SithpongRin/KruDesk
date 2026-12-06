@@ -11,6 +11,7 @@ import {
   Copy,
   FileSpreadsheet,
   Download,
+  Printer,
   User,
   GraduationCap,
 } from 'lucide-react';
@@ -32,18 +33,16 @@ import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { EmptyState } from '../../components/common/EmptyState';
+import { HeaderOverflowMenu } from '../../components/layout/PageHeader';
 import { ExportDialog, type ExportFormat } from '../../components/common/ExportDialog';
 import { ClassFormModal } from './ClassFormModal';
 import { StudentFormModal } from './StudentFormModal';
 import { ExcelImportModal } from './ExcelImportModal';
 import { downloadStudentImportTemplate } from '../../services/excelImport';
 import { exportStudentListExcel } from '../../services/excelExport';
-import {
-  ensurePrintFontsReady,
-  exportPrintNodesToPdf,
-  nextPaint,
-  printWithPageSetup,
-} from '../../services/pdfExport';
+import { exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
 import { StudentListSheet } from '../../print/StudentListSheet';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 
@@ -288,8 +287,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
       await nextPaint();
 
       if (format === 'print') {
-        await ensurePrintFontsReady();
-        printWithPageSetup('A4', 'landscape');
+        await printPortalContent('A4', 'landscape', () => setPrintPayload(null));
         return;
       }
 
@@ -316,6 +314,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
         });
       }
     } catch (err) {
+      setPrintPayload(null);
       console.error('Students export failed:', err);
       addToast({
         type: 'error',
@@ -506,13 +505,33 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <HeaderOverflowMenu
+                items={[
+                  {
+                    id: 'import-excel',
+                    label: 'នាំចូល Excel',
+                    icon: <FileSpreadsheet size={14} />,
+                    onSelect: () => setIsImportModalOpen(true),
+                  },
+                  {
+                    id: 'download-template',
+                    label: 'ទាញយកគំរូ Excel',
+                    icon: <Download size={14} />,
+                    onSelect: () => void downloadStudentImportTemplate(),
+                  },
+                ]}
+              />
               <AppleButton
                 variant="secondary"
                 size="sm"
-                icon={<FileSpreadsheet size={14} />}
-                onClick={() => setIsImportModalOpen(true)}
+                icon={<Printer size={14} />}
+                disabled={classStudents.length === 0}
+                onClick={() =>
+                  currentClass?.id != null &&
+                  void handleExport({ format: 'print', classId: currentClass.id })
+                }
               >
-                នាំចូល Excel
+                បោះពុម្ព
               </AppleButton>
               <AppleButton
                 variant="secondary"
@@ -833,14 +852,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
             />
           </div>
 
-          <div className="hidden print:block fixed inset-0 bg-white z-[9999]">
+          <PrintPortal>
             <StudentListSheet
               cls={printPayload.cls}
               students={printPayload.students}
               profile={profile}
               useKhmerDigits={useKhmerNumerals}
             />
-          </div>
+          </PrintPortal>
         </>
       )}
     </div>

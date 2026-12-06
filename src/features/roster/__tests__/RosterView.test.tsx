@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import React from 'react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import { RosterView } from '../RosterView';
@@ -133,5 +133,49 @@ describe('RosterView («បញ្ជីហៅឈ្មោះ»)', () => {
     expect(screen.getByText('ប្រុស 1')).toBeTruthy();
     expect(screen.getByText('ស្រី 1')).toBeTruthy();
     expect(screen.getByText('សរុប 2')).toBeTruthy();
+  });
+
+  it('prints current class roster via PrintPortal (A4 landscape) and cleans up after print', async () => {
+    const printMock = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const classId = await db.classes.add({
+      name: '៧ក',
+      gradeLevel: 7,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+    await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'KD-01',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '01/02/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+
+    useAppStore.setState({ selectedClassId: classId, useKhmerNumerals: false });
+    render(<RosterView profile={TEST_PROFILE} />);
+
+    await waitFor(() => expect(screen.getByText('កែវ ម៉ាលី')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'បោះពុម្ព' }));
+
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    expect(document.body.classList.contains('krudesk-printing')).toBe(true);
+    expect(screen.getByTestId('print-portal')).toBeTruthy();
+    expect(document.getElementById('krudesk-dynamic-print-page-style')?.textContent).toContain(
+      'size: A4 landscape'
+    );
+
+    window.dispatchEvent(new Event('afterprint'));
+    await waitFor(() => {
+      expect(document.body.classList.contains('krudesk-printing')).toBe(false);
+      expect(document.getElementById('krudesk-dynamic-print-page-style')).toBeNull();
+      expect(screen.queryByTestId('print-portal')).toBeNull();
+    });
+    printMock.mockRestore();
   });
 });

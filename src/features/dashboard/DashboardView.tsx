@@ -276,7 +276,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
             សិស្ស និងថ្នាក់
           </AppleButton>
           <AppleButton
-            variant="secondary"
+            variant="primary"
             size="sm"
             icon={<CalendarCheck size={15} />}
             onClick={() => setActiveView('attendance')}
@@ -292,7 +292,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
             បញ្ជីពិន្ទុ
           </AppleButton>
           <AppleButton
-            variant="primary"
+            variant="secondary"
             size="sm"
             icon={<CreditCard size={15} />}
             onClick={() => setActiveView('cards')}
@@ -542,9 +542,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
                 <AppleButton
                   variant="ghost"
                   size="sm"
+                  className="whitespace-nowrap shrink-0"
                   onClick={() => setActiveView('students')}
                 >
-                  គ្រប់គ្រងថ្នាក់ <ArrowRight size={14} className="ml-1" />
+                  គ្រប់គ្រងថ្នាក់ <ArrowRight size={14} className="ml-1 shrink-0" />
                 </AppleButton>
               }
             >

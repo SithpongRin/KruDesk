@@ -4,7 +4,57 @@ import {
   getNavItems,
   getPhoneNavItems,
   isPhoneAllowedView,
+  NAV_SECTIONS,
+  NAV_TOP_ITEMS,
+  NAV_BOTTOM_ITEMS,
+  SIDEBAR_SECTIONS_STORAGE_KEY,
+  defaultSectionState,
+  loadSectionState,
+  saveSectionState,
+  isSectionExpanded,
 } from '../AppleSidebar';
+
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => (data.has(k) ? (data.get(k) as string) : null),
+    setItem: (k: string, v: string) => void data.set(k, v),
+  };
+}
+
+describe('AppleSidebar NAV_SECTIONS', () => {
+  it('groups desktop items into 4 sections with dashboard on top and admin/settings pinned bottom', () => {
+    expect(NAV_TOP_ITEMS).toEqual(['dashboard']);
+    expect(NAV_SECTIONS.map((s) => [s.label, s.items])).toEqual([
+      ['សិស្ស និងថ្នាក់', ['students', 'roster', 'cards']],
+      ['វត្តមាន និងពិន្ទុ', ['attendance', 'scores', 'monthlyResults']],
+      ['កិត្តិយស និងរង្វាន់', ['honorRoll', 'certificates']],
+      ['ការងារថ្នាក់', ['branchCommittee', 'cleaningDuty']],
+    ]);
+    expect(NAV_BOTTOM_ITEMS).toEqual(['adminUsers', 'settings']);
+    const grouped = [...NAV_TOP_ITEMS, ...NAV_SECTIONS.flatMap((s) => s.items), ...NAV_BOTTOM_ITEMS];
+    expect([...grouped].sort()).toEqual(getNavItems(true).map((i) => i.id).sort());
+  });
+
+  it('persists open/closed state in localStorage key krudesk.sidebarSections', () => {
+    const storage = memoryStorage();
+    expect(loadSectionState(storage)).toEqual(defaultSectionState());
+    saveSectionState({ ...defaultSectionState(), honors: false }, storage);
+    expect(JSON.parse(storage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY) as string).honors).toBe(false);
+    expect(loadSectionState(storage).honors).toBe(false);
+    expect(loadSectionState(storage).studentsClass).toBe(true);
+    storage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, '{bad json');
+    expect(loadSectionState(storage)).toEqual(defaultSectionState());
+  });
+
+  it('always expands the section containing the active view', () => {
+    const honors = NAV_SECTIONS.find((s) => s.id === 'honors')!;
+    const closed = { ...defaultSectionState(), honors: false };
+    expect(isSectionExpanded(honors, closed, 'dashboard')).toBe(false);
+    expect(isSectionExpanded(honors, closed, 'certificates')).toBe(true);
+    expect(isSectionExpanded(honors, defaultSectionState(), 'dashboard')).toBe(true);
+  });
+});
 
 describe('AppleSidebar NAV_ITEMS', () => {
   it('has the exact sidebar order and Khmer labels including monthlyResults, honorRoll, and certificates', () => {

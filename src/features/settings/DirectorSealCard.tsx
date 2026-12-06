@@ -6,6 +6,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { ImageCropModal } from '../../components/common/ImageCropModal';
+import { InfoHint } from '../../components/layout/PageHeader';
 import { DocumentSignature } from '../../print/DocumentSignature';
 import type { Profile } from '../../types/domain';
 import {
@@ -92,11 +93,22 @@ const SealSlot: React.FC<{ slot: (typeof SLOTS)[number] }> = ({ slot }) => {
 
   return (
     <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-3 flex flex-col gap-2">
-      <div>
-        <div className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">{slot.title}</div>
-        <div className="text-[11px] text-[#86868b]">{slot.hint}</div>
+      <div className="min-h-[38px]">
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">{slot.title}</span>
+          {slot.key === 'directorStamp' && (
+            <InfoHint text="បើត្រា និងហត្ថលេខានៅក្នុងរូបតែមួយ ដាក់វានៅទីនេះ ហើយទុកប្រអប់ «ហត្ថលេខានាយក» ទទេ។" />
+          )}
+        </div>
+        <div className="text-[11px] text-[#86868b] dark:text-[#98989d] truncate">
+          {slot.key === 'directorStamp' ? 'រូបថត ឬ scan ត្រាលើក្រដាសស' : slot.hint}
+        </div>
       </div>
-      <div className="h-28 rounded-xl bg-white border border-dashed border-black/[0.12] flex items-center justify-center overflow-hidden">
+      <div
+        className={`mt-auto h-28 rounded-xl border border-dashed border-black/[0.12] dark:border-white/[0.14] flex items-center justify-center overflow-hidden ${
+          image ? 'bg-white' : 'bg-[#f5f5f7] dark:bg-white/[0.06]'
+        }`}
+      >
         {image ? (
           <img
             src={image.dataUrl}

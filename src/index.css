@@ -75,9 +75,26 @@ select optgroup {
   }
 }
 
+/* Direct-print stage (components/common/PrintPortal) — offscreen on screen */
+.krudesk-print-root {
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  pointer-events: none;
+}
+
 @media print {
   @page {
     margin: 0;
+  }
+
+  /* While printPortalContent() runs, print only the portal sheet in normal flow */
+  body.krudesk-printing > :not(.krudesk-print-root) {
+    display: none !important;
+  }
+  body.krudesk-printing > .krudesk-print-root {
+    position: static !important;
+    left: auto !important;
   }
 
   body {

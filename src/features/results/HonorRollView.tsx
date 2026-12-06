@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Download, Trophy } from 'lucide-react';
+import { Download, Printer, Trophy } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
 import {
@@ -30,6 +30,9 @@ import {
 } from '../../print/DocumentSignature';
 import { HonorRollSheet } from '../../print/HonorRollSheet';
 import { ensurePrintFontsReady, exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 interface HonorRollViewProps {
   profile: Profile;
@@ -115,8 +118,11 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
   const savedPlaceRow = useLiveQuery(() => db.settings.get('documentPlace'), []);
   const savedLunarRow = useLiveQuery(() => db.settings.get('documentLunarDate'), []);
 
-  const [isSignOpen, setIsSignOpen] = useState(false);
+  const [signAction, setSignAction] = useState<'pdf' | 'print' | null>(null);
   const [printSignOptions, setPrintSignOptions] = useState<DocumentSignOptions | null>(null);
+  const [directPrintSignOptions, setDirectPrintSignOptions] = useState<DocumentSignOptions | null>(
+    null
+  );
   const pdfStageRef = useRef<HTMLDivElement>(null);
 
   const previewSignOptions = useMemo(
@@ -129,7 +135,26 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
 
   const handleConfirmExport = async (signOptions: DocumentSignOptions) => {
     if (!currentClass) return;
-    setIsSignOpen(false);
+    const action = signAction;
+    setSignAction(null);
+    if (action === 'print') {
+      try {
+        setDirectPrintSignOptions(signOptions);
+        await new Promise((r) => setTimeout(r, 80));
+        await nextPaint();
+        await printPortalContent('A4', 'portrait', () => setDirectPrintSignOptions(null));
+      } catch (err) {
+        setDirectPrintSignOptions(null);
+        console.error('HonorRoll print failed:', err);
+        addToast({
+          type: 'error',
+          title: 'បោះពុម្ពមិនបានសម្រេច',
+          message: err instanceof Error ? err.message : undefined,
+        });
+      }
+      return;
+    }
+
     try {
       setPrintSignOptions(signOptions);
       await new Promise((r) => setTimeout(r, 80));
@@ -179,65 +204,67 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-            តារាងកិត្តិយស — ថ្នាក់ទី {currentClass.name}
-          </h1>
-          <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
-            {formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សលេខ ១ ដល់ ៥ ({fmt(honor.items.length)} នាក់)
-          </p>
-        </div>
+      <PageHeader
+        title={`តារាងកិត្តិយស — ថ្នាក់ទី ${currentClass.name}`}
+        subtitle={`${formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សលេខ ១ ដល់ ៥ (${fmt(honor.items.length)} នាក់)`}
+        actions={
+          <>
+            {classes.length > 1 && (
+              <select
+                aria-label="ជ្រើសរើសថ្នាក់"
+                value={currentClass.id ?? ''}
+                onChange={(e) => setSelectedClassId(Number(e.target.value))}
+                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+              >
+                {classes.map((cls) => (
+                  <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
+                    ថ្នាក់ {cls.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {classes.length > 1 && (
             <select
-              aria-label="ជ្រើសរើសថ្នាក់"
-              value={currentClass.id ?? ''}
-              onChange={(e) => setSelectedClassId(Number(e.target.value))}
+              aria-label="ជ្រើសរើសខែ"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
               className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
             >
-              {classes.map((cls) => (
-                <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                  ថ្នាក់ {cls.name}
+              {(academicMonthOptions.includes(selectedMonth)
+                ? academicMonthOptions
+                : [selectedMonth, ...academicMonthOptions]
+              ).map((ym) => (
+                <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
+                  {formatKhmerMonthYear(ym, useKhmerNumerals)}
                 </option>
               ))}
             </select>
-          )}
 
-          <select
-            aria-label="ជ្រើសរើសខែ"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-          >
-            {(academicMonthOptions.includes(selectedMonth)
-              ? academicMonthOptions
-              : [selectedMonth, ...academicMonthOptions]
-            ).map((ym) => (
-              <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
-                {formatKhmerMonthYear(ym, useKhmerNumerals)}
-              </option>
-            ))}
-          </select>
+            <DocumentBorderButton borderKey="honorRollBorder" />
+            <DocumentBorderButton borderKey="honorRollNameBanner" label="ស៊ុមឈ្មោះ" />
 
-          <DocumentBorderButton borderKey="honorRollBorder" />
-          <DocumentBorderButton
-            borderKey="honorRollNameBanner"
-            label="ប្ដូរស៊ុមឈ្មោះ"
-          />
+            <AppleButton
+              variant="secondary"
+              size="sm"
+              icon={<Printer size={14} />}
+              disabled={honor.items.length === 0}
+              onClick={() => setSignAction('print')}
+            >
+              បោះពុម្ព
+            </AppleButton>
 
-          <AppleButton
-            variant="primary"
-            size="sm"
-            icon={<Download size={14} />}
-            disabled={honor.items.length === 0}
-            onClick={() => setIsSignOpen(true)}
-          >
-            នាំចេញ PDF
-          </AppleButton>
-        </div>
-      </div>
+            <AppleButton
+              variant="primary"
+              size="sm"
+              icon={<Download size={14} />}
+              disabled={honor.items.length === 0}
+              onClick={() => setSignAction('pdf')}
+            >
+              នាំចេញ PDF
+            </AppleButton>
+          </>
+        }
+      />
 
       {honor.items.length === 0 ? (
         <EmptyState
@@ -264,12 +291,27 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
       )}
 
       <DocumentSignDialog
-        isOpen={isSignOpen}
-        onClose={() => setIsSignOpen(false)}
-        title="នាំចេញតារាងកិត្តិយស (PDF)"
+        isOpen={signAction !== null}
+        onClose={() => setSignAction(null)}
+        title={signAction === 'print' ? 'បោះពុម្ពតារាងកិត្តិយស' : 'នាំចេញតារាងកិត្តិយស (PDF)'}
         month={selectedMonth}
+        intent={signAction === 'print' ? 'print' : 'export'}
         onConfirm={handleConfirmExport}
       />
+
+      {directPrintSignOptions && (
+        <PrintPortal>
+          <HonorRollSheet
+            nameBanner={honorRollNameBanner}
+            borderImage={honorRollBorder}
+            cls={currentClass}
+            profile={profile}
+            month={selectedMonth}
+            items={honor.items}
+            signOptions={directPrintSignOptions}
+          />
+        </PrintPortal>
+      )}
 
       {printSignOptions && (
         <div

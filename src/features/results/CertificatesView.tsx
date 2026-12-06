@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Award, Download } from 'lucide-react';
+import { Award, Download, Printer } from 'lucide-react';
 import { db, setSetting } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
 import {
@@ -37,6 +37,9 @@ import {
 } from '../../print/DocumentSignature';
 import { CertificateSheet } from '../../print/CertificateSheet';
 import { ensurePrintFontsReady, exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 interface CertificatesViewProps {
   profile: Profile;
@@ -126,8 +129,15 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
   const savedPlaceRow = useLiveQuery(() => db.settings.get('documentPlace'), []);
   const savedLunarRow = useLiveQuery(() => db.settings.get('documentLunarDate'), []);
 
-  const [pendingTarget, setPendingTarget] = useState<'all' | MonthlyResultRow | null>(null);
+  const [pendingRequest, setPendingRequest] = useState<{
+    target: 'all' | MonthlyResultRow;
+    action: 'pdf' | 'print';
+  } | null>(null);
   const [printPayload, setPrintPayload] = useState<{
+    items: MonthlyResultRow[];
+    signOptions: DocumentSignOptions;
+  } | null>(null);
+  const [directPrintPayload, setDirectPrintPayload] = useState<{
     items: MonthlyResultRow[];
     signOptions: DocumentSignOptions;
   } | null>(null);
@@ -159,13 +169,23 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
 
   const handleConfirmExport = async (signOptions: DocumentSignOptions) => {
     if (!currentClass) return;
-    const target = pendingTarget;
-    setPendingTarget(null);
-    if (!target) return;
+    const req = pendingRequest;
+    setPendingRequest(null);
+    if (!req) return;
+    const { target, action } = req;
 
     try {
       await setSetting('certificateGradeWords', gradeWords).catch(() => {});
       const items = target === 'all' ? top3 : [target];
+
+      if (action === 'print') {
+        setDirectPrintPayload({ items, signOptions });
+        await new Promise((r) => setTimeout(r, 80));
+        await nextPaint();
+        await printPortalContent('A4', 'landscape', () => setDirectPrintPayload(null));
+        return;
+      }
+
       setPrintPayload({ items, signOptions });
       await new Promise((r) => setTimeout(r, 80));
       await nextPaint();
@@ -191,10 +211,11 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
       });
       if (exported) addToast({ type: 'success', title: 'នាំចេញ PDF ជោគជ័យ!', message: fileName });
     } catch (err) {
+      setDirectPrintPayload(null);
       console.error('Certificates export failed:', err);
       addToast({
         type: 'error',
-        title: 'នាំចេញមិនបានសម្រេច',
+        title: action === 'print' ? 'បោះពុម្ពមិនបានសម្រេច' : 'នាំចេញមិនបានសម្រេច',
         message: err instanceof Error ? err.message : 'មានបញ្ហាក្នុងការបង្កើត PDF',
       });
     } finally {
@@ -218,61 +239,66 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-            ប័ណ្ណសរសើរ — ថ្នាក់ទី {currentClass.name}
-          </h1>
-          <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
-            {formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សចំណាត់ថ្នាក់លេខ ១ ដល់ ៣ ({fmt(top3.length)} នាក់)
-          </p>
-        </div>
+      <PageHeader
+        title={`ប័ណ្ណសរសើរ — ថ្នាក់ទី ${currentClass.name}`}
+        subtitle={`${formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សចំណាត់ថ្នាក់លេខ ១ ដល់ ៣ (${fmt(top3.length)} នាក់)`}
+        actions={
+          <>
+            {classes.length > 1 && (
+              <select
+                aria-label="ជ្រើសរើសថ្នាក់"
+                value={currentClass.id ?? ''}
+                onChange={(e) => setSelectedClassId(Number(e.target.value))}
+                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+              >
+                {classes.map((cls) => (
+                  <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
+                    ថ្នាក់ {cls.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {classes.length > 1 && (
             <select
-              aria-label="ជ្រើសរើសថ្នាក់"
-              value={currentClass.id ?? ''}
-              onChange={(e) => setSelectedClassId(Number(e.target.value))}
+              aria-label="ជ្រើសរើសខែ"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
               className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
             >
-              {classes.map((cls) => (
-                <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                  ថ្នាក់ {cls.name}
+              {(academicMonthOptions.includes(selectedMonth)
+                ? academicMonthOptions
+                : [selectedMonth, ...academicMonthOptions]
+              ).map((ym) => (
+                <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
+                  {formatKhmerMonthYear(ym, useKhmerNumerals)}
                 </option>
               ))}
             </select>
-          )}
 
-          <select
-            aria-label="ជ្រើសរើសខែ"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-          >
-            {(academicMonthOptions.includes(selectedMonth)
-              ? academicMonthOptions
-              : [selectedMonth, ...academicMonthOptions]
-            ).map((ym) => (
-              <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
-                {formatKhmerMonthYear(ym, useKhmerNumerals)}
-              </option>
-            ))}
-          </select>
+            <DocumentBorderButton borderKey="certificateBorder" enablePerRank />
 
-          <DocumentBorderButton borderKey="certificateBorder" enablePerRank />
+            <AppleButton
+              variant="secondary"
+              size="sm"
+              icon={<Printer size={14} />}
+              disabled={top3.length === 0}
+              onClick={() => setPendingRequest({ target: 'all', action: 'print' })}
+            >
+              បោះពុម្ពទាំងអស់
+            </AppleButton>
 
-          <AppleButton
-            variant="primary"
-            size="sm"
-            icon={<Download size={14} />}
-            disabled={top3.length === 0}
-            onClick={() => setPendingTarget('all')}
-          >
-            ទាញយកទាំងអស់
-          </AppleButton>
-        </div>
-      </div>
+            <AppleButton
+              variant="primary"
+              size="sm"
+              icon={<Download size={14} />}
+              disabled={top3.length === 0}
+              onClick={() => setPendingRequest({ target: 'all', action: 'pdf' })}
+            >
+              ទាញយកទាំងអស់
+            </AppleButton>
+          </>
+        }
+      />
 
       {top3.length === 0 ? (
         <EmptyState
@@ -319,7 +345,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
                     icon={<Download size={13} />}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setPendingTarget(row);
+                      setPendingRequest({ target: row, action: 'pdf' });
                     }}
                   >
                     ទាញយក
@@ -366,14 +392,19 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
       )}
 
       <DocumentSignDialog
-        isOpen={pendingTarget !== null}
-        onClose={() => setPendingTarget(null)}
+        isOpen={pendingRequest !== null}
+        onClose={() => setPendingRequest(null)}
         title={
-          pendingTarget === 'all'
-            ? 'ទាញយកប័ណ្ណសរសើរទាំងអស់ (PDF)'
-            : `ប័ណ្ណសរសើរ — ${pendingTarget?.student.nameKm ?? ''}`
+          pendingRequest?.action === 'print'
+            ? pendingRequest.target === 'all'
+              ? 'បោះពុម្ពប័ណ្ណសរសើរទាំងអស់'
+              : `បោះពុម្ពប័ណ្ណសរសើរ — ${pendingRequest.target.student.nameKm}`
+            : pendingRequest?.target === 'all'
+              ? 'ទាញយកប័ណ្ណសរសើរទាំងអស់ (PDF)'
+              : `ប័ណ្ណសរសើរ — ${pendingRequest?.target.student.nameKm ?? ''}`
         }
         month={selectedMonth}
+        intent={pendingRequest?.action === 'print' ? 'print' : 'export'}
         onConfirm={handleConfirmExport}
       >
         <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
@@ -398,6 +429,21 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
           </div>
         </div>
       </DocumentSignDialog>
+
+      {directPrintPayload && (
+        <PrintPortal>
+          <CertificateSheet
+            borderImage={certificateBorder}
+            borderImagesByRank={certificateRankBorders}
+            cls={currentClass}
+            profile={profile}
+            month={selectedMonth}
+            items={directPrintPayload.items}
+            signOptions={directPrintPayload.signOptions}
+            gradeWords={gradeWords}
+          />
+        </PrintPortal>
+      )}
 
       {printPayload && (
         <div

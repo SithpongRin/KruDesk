@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Download,
   GraduationCap,
+  Printer,
   Save,
   Search,
   Settings as SettingsIcon,
@@ -57,7 +58,10 @@ import {
   type AttendanceMonthRenderData,
 } from '../../print/AttendanceSheet';
 import { exportAttendanceExcel } from '../../services/excelExport';
-import { ensurePrintFontsReady, exportPrintNodesToPdf, nextPaint, printWithPageSetup } from '../../services/pdfExport';
+import { exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 interface AttendanceViewProps {
   profile: Profile;
@@ -720,8 +724,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
       await nextPaint();
 
       if (format === 'print') {
-        await ensurePrintFontsReady();
-        printWithPageSetup('A4', 'landscape');
+        await printPortalContent('A4', 'landscape', () => setPrintData(null));
         return;
       }
 
@@ -754,6 +757,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
         if (exported) addToast({ type: 'success', title: 'នាំចេញ PDF ជោគជ័យ!', message: fileName });
       }
     } catch (err) {
+      setPrintData(null);
       console.error('Attendance export failed:', err);
       addToast({
         type: 'error',
@@ -992,49 +996,57 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
     <div className="px-2.5 py-2 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-2.5 sm:space-y-5">
       {/* Top Toolbar (desktop/tablet only) */}
       {!isPhone && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-              បញ្ជីវត្តមាន — ថ្នាក់ទី {currentClass.name}
-            </h1>
-            <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
-              {formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សកំពុងរៀន{' '}
-              {fmtNum(effectiveTab === 'rollcall' ? rollCallStudents.length : activeStudents.length)}{' '}
-              នាក់
-            </p>
-          </div>
+        <PageHeader
+          title={`បញ្ជីវត្តមាន — ថ្នាក់ទី ${currentClass.name}`}
+          subtitle={`${formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សកំពុងរៀន ${fmtNum(
+            effectiveTab === 'rollcall' ? rollCallStudents.length : activeStudents.length
+          )} នាក់`}
+          actions={
+            <>
+              <AppleSegmentedControl<ViewTab>
+                size="sm"
+                value={effectiveTab}
+                onChange={handleRequestTabChange}
+                options={[
+                  { value: 'rollcall', label: 'ហៅឈ្មោះ', icon: <CalendarCheck size={13} /> },
+                  { value: 'grid', label: 'តារាងប្រចាំខែ', icon: <Table2 size={13} /> },
+                ]}
+              />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <AppleSegmentedControl<ViewTab>
-              size="sm"
-              value={effectiveTab}
-              onChange={handleRequestTabChange}
-              options={[
-                { value: 'rollcall', label: 'ហៅឈ្មោះ', icon: <CalendarCheck size={13} /> },
-                { value: 'grid', label: 'តារាងប្រចាំខែ', icon: <Table2 size={13} /> },
-              ]}
-            />
+              <AppleButton
+                variant="secondary"
+                size="sm"
+                icon={<SettingsIcon size={14} />}
+                onClick={() => setActiveView('settings')}
+              >
+                ថ្ងៃឈប់សម្រាក
+              </AppleButton>
 
-            <AppleButton
-              variant="secondary"
-              size="sm"
-              icon={<SettingsIcon size={14} />}
-              onClick={() => setActiveView('settings')}
-            >
-              ថ្ងៃឈប់សម្រាក
-            </AppleButton>
+              <AppleButton
+                variant="secondary"
+                size="sm"
+                icon={<Printer size={14} />}
+                onClick={() =>
+                  currentClass.id != null &&
+                  void handleExport({ format: 'print', classId: currentClass.id, months: [selectedMonth] })
+                }
+                disabled={activeStudents.length === 0}
+              >
+                បោះពុម្ព
+              </AppleButton>
 
-            <AppleButton
-              variant="primary"
-              size="sm"
-              icon={<Download size={14} />}
-              onClick={() => setIsExportOpen(true)}
-              disabled={activeStudents.length === 0}
-            >
-              នាំចេញ
-            </AppleButton>
-          </div>
-        </div>
+              <AppleButton
+                variant="primary"
+                size="sm"
+                icon={<Download size={14} />}
+                onClick={() => setIsExportOpen(true)}
+                disabled={activeStudents.length === 0}
+              >
+                នាំចេញ
+              </AppleButton>
+            </>
+          }
+        />
       )}
 
       {/* Legend (desktop/tablet only) */}
@@ -1368,7 +1380,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
             />
           </div>
 
-          <div className="hidden print:block fixed inset-0 bg-white z-[9999]">
+          <PrintPortal>
             <AttendanceSheet
               cls={printData.cls}
               students={printData.students}
@@ -1379,7 +1391,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
               todayKey={todayKey}
               useKhmerDigits={useKhmerNumerals}
             />
-          </div>
+          </PrintPortal>
         </>
       )}
     </div>

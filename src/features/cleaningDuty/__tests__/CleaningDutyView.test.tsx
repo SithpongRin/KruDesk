@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import React from 'react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import type { Profile } from '../../../types/domain';
@@ -127,4 +127,31 @@ describe('CleaningDutyView', () => {
     fireEvent.click(screen.getByRole('button', { name: /មើលទម្រង់ Print/ }));
     expect(screen.getAllByText('វេនសម្អាតថ្នាក់ទី ៨ (ក)').length).toBeGreaterThanOrEqual(1);
   }, 15000);
+
+  it('opens DocumentSignDialog with បោះពុម្ព confirm and prints A4 portrait via PrintPortal', async () => {
+    const printMock = vi.spyOn(window, 'print').mockImplementation(() => {});
+    render(<CleaningDutyView profile={profile} />);
+
+    const printBtn = await screen.findByRole('button', { name: 'បោះពុម្ព' }, { timeout: 5000 });
+    await waitFor(() => expect((printBtn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(printBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    const confirmBtn = within(dialog).getByRole('button', { name: 'បោះពុម្ព' });
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    expect(document.body.classList.contains('krudesk-printing')).toBe(true);
+    expect(screen.getByTestId('print-portal')).toBeTruthy();
+    expect(document.getElementById('krudesk-dynamic-print-page-style')?.textContent).toContain(
+      'size: A4 portrait'
+    );
+
+    window.dispatchEvent(new Event('afterprint'));
+    await waitFor(() => {
+      expect(document.body.classList.contains('krudesk-printing')).toBe(false);
+      expect(screen.queryByTestId('print-portal')).toBeNull();
+    });
+    printMock.mockRestore();
+  });
 });

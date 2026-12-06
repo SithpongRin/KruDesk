@@ -60,8 +60,10 @@ import {
   ensurePrintFontsReady,
   exportPrintNodesToPdf,
   nextPaint,
-  printWithPageSetup,
 } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
+import { HeaderOverflowMenu, PageHeader } from '../../components/layout/PageHeader';
 
 interface BranchCommitteeViewProps {
   profile: Profile;
@@ -170,9 +172,12 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
   const savedPlaceRow = useLiveQuery(() => db.settings.get('documentPlace'), []);
   const savedLunarRow = useLiveQuery(() => db.settings.get('documentLunarDate'), []);
 
-  const [isSignOpen, setIsSignOpen] = useState(false);
+  const [signAction, setSignAction] = useState<'pdf' | 'print' | null>(null);
   const [isHeaderOpen, setIsHeaderOpen] = useState(false);
   const [printSignOptions, setPrintSignOptions] = useState<DocumentSignOptions | null>(null);
+  const [directPrintSignOptions, setDirectPrintSignOptions] = useState<DocumentSignOptions | null>(
+    null
+  );
   const pdfStageRef = useRef<HTMLDivElement>(null);
   const previewWrapRef = useRef<HTMLDivElement>(null);
   const [previewScale, setPreviewScale] = useState(0.7);
@@ -326,7 +331,26 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
 
   const handleConfirmExport = async (signOptions: DocumentSignOptions) => {
     if (!currentClass) return;
-    setIsSignOpen(false);
+    const action = signAction;
+    setSignAction(null);
+    if (action === 'print') {
+      try {
+        setDirectPrintSignOptions(signOptions);
+        await new Promise((r) => setTimeout(r, 80));
+        await nextPaint();
+        await printPortalContent('A4', 'landscape', () => setDirectPrintSignOptions(null));
+      } catch (err) {
+        setDirectPrintSignOptions(null);
+        console.error('BranchCommittee print failed:', err);
+        addToast({
+          type: 'error',
+          title: 'បោះពុម្ពមិនបានសម្រេច',
+          message: err instanceof Error ? err.message : undefined,
+        });
+      }
+      return;
+    }
+
     try {
       setPrintSignOptions(signOptions);
       await new Promise((r) => setTimeout(r, 80));
@@ -360,11 +384,6 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
     } finally {
       setPrintSignOptions(null);
     }
-  };
-
-  const handleDirectPrint = async () => {
-    await ensurePrintFontsReady();
-    printWithPageSetup('A4', 'landscape');
   };
 
   if (!classes || classes.length === 0 || !currentClass) {
@@ -456,15 +475,11 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
       {/* Screen UI (hidden when printing via browser) */}
       <div className="space-y-5 print:hidden">
         {/* Top Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-              គណៈកម្មាធិការសាខាថ្នាក់ទី {currentClass.name}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2 mt-1.5">
-              <span className="text-xs text-[#86868b] dark:text-[#98989d]">
-                ឆ្នាំសិក្សា {fmt(currentClass.academicYear)}
-              </span>
+        <PageHeader
+          title={`គណៈកម្មាធិការសាខាថ្នាក់ទី ${currentClass.name}`}
+          subtitle={
+            <>
+              <span>ឆ្នាំសិក្សា {fmt(currentClass.academicYear)}</span>
               <AppleBadge variant="blue" size="sm">
                 សិស្សសរុប {fmt(activeStudents.length)}
               </AppleBadge>
@@ -476,64 +491,68 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
                   នៅសល់ {fmt(unassignedIds.length)}
                 </AppleBadge>
               )}
-            </div>
-          </div>
+            </>
+          }
+          actions={
+            <>
+              {classes.length > 1 && (
+                <select
+                  aria-label="ជ្រើសរើសថ្នាក់"
+                  value={currentClass.id ?? ''}
+                  onChange={(e) => setSelectedClassId(Number(e.target.value))}
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+                >
+                  {classes.map((cls) => (
+                    <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
+                      ថ្នាក់ {cls.name}
+                    </option>
+                  ))}
+                </select>
+              )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {classes.length > 1 && (
-              <select
-                aria-label="ជ្រើសរើសថ្នាក់"
-                value={currentClass.id ?? ''}
-                onChange={(e) => setSelectedClassId(Number(e.target.value))}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+              <AppleSegmentedControl<ViewTab>
+                size="sm"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: 'edit', label: 'រៀបចំ', icon: <SlidersHorizontal size={13} /> },
+                  { value: 'preview', label: 'មើលទម្រង់ Print', icon: <Eye size={13} /> },
+                ]}
+              />
+
+              <HeaderOverflowMenu
+                items={[
+                  {
+                    id: 'header-setup',
+                    label: 'ក្បាលទំព័រ',
+                    icon: <Settings2 size={14} />,
+                    onSelect: () => setIsHeaderOpen(true),
+                  },
+                ]}
+              />
+
+              <AppleButton
+                variant="secondary"
+                size="sm"
+                icon={<Printer size={14} />}
+                disabled={activeStudents.length === 0}
+                onClick={() => setSignAction('print')}
               >
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                    ថ្នាក់ {cls.name}
-                  </option>
-                ))}
-              </select>
-            )}
+                បោះពុម្ព
+              </AppleButton>
 
-            <AppleButton
-              variant="secondary"
-              size="sm"
-              icon={<Settings2 size={14} />}
-              onClick={() => setIsHeaderOpen(true)}
-            >
-              ក្បាលទំព័រ
-            </AppleButton>
-
-            <AppleSegmentedControl<ViewTab>
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'edit', label: 'រៀបចំ', icon: <SlidersHorizontal size={13} /> },
-                { value: 'preview', label: 'មើលទម្រង់ Print', icon: <Eye size={13} /> },
-              ]}
-            />
-
-            <AppleButton
-              variant="secondary"
-              size="sm"
-              icon={<Printer size={14} />}
-              disabled={activeStudents.length === 0}
-              onClick={() => void handleDirectPrint()}
-            >
-              បោះពុម្ព
-            </AppleButton>
-
-            <AppleButton
-              variant="primary"
-              size="sm"
-              icon={<Download size={14} />}
-              disabled={activeStudents.length === 0}
-              onClick={() => setIsSignOpen(true)}
-            >
-              នាំចេញ PDF
-            </AppleButton>
-          </div>
-        </div>
+              <AppleButton
+                variant="primary"
+                size="sm"
+                icon={<Download size={14} />}
+                disabled={activeStudents.length === 0}
+                onClick={() => setSignAction('pdf')}
+              >
+                នាំចេញ PDF
+              </AppleButton>
+            </>
+          }
+        />
 
         {rawStudents === undefined ? (
           <div className="p-8 text-center text-xs text-[#86868b]">កំពុងផ្ទុកទិន្នន័យសិស្ស...</div>
@@ -872,26 +891,32 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
         </div>
       </AppleModal>
 
-      {/* Browser Direct Print Sheet (offscreen on screen, full-page in @media print) */}
-      <div className="fixed left-[-10000px] top-0 pointer-events-none print:static print:pointer-events-auto">
-        <BranchCommitteeSheet
-          cls={currentClass}
-          profile={profile}
-          committee={committee}
-          students={activeStudents}
-          teacherPhoto={teacherPhoto}
-          signOptions={previewSignOptions}
-        />
-      </div>
-
       <DocumentSignDialog
-        isOpen={isSignOpen}
-        onClose={() => setIsSignOpen(false)}
-        title="នាំចេញរចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់ (PDF)"
+        isOpen={signAction !== null}
+        onClose={() => setSignAction(null)}
+        title={
+          signAction === 'print'
+            ? 'បោះពុម្ពរចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់'
+            : 'នាំចេញរចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់ (PDF)'
+        }
         subtitle={`ថ្នាក់ទី ${currentClass.name} · ឆ្នាំសិក្សា ${fmt(currentClass.academicYear)}`}
         month={selectedMonth}
+        intent={signAction === 'print' ? 'print' : 'export'}
         onConfirm={handleConfirmExport}
       />
+
+      {directPrintSignOptions && (
+        <PrintPortal>
+          <BranchCommitteeSheet
+            cls={currentClass}
+            profile={profile}
+            committee={committee}
+            students={activeStudents}
+            teacherPhoto={teacherPhoto}
+            signOptions={directPrintSignOptions}
+          />
+        </PrintPortal>
+      )}
 
       {printSignOptions && (
         <div

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import React from 'react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import { ScoresView } from '../ScoresView';
@@ -118,5 +118,59 @@ describe('ScoresView Excel paste, validation & persistence', () => {
       expect(r3?.scores.s2).toBe(30);
       expect(r3?.scores.s3).toBe(20);
     });
+  });
+
+  it('shows បោះពុម្ព button on monthly/exam/semester tabs, hides on subjects tab, and prints via PrintPortal (A4 landscape)', async () => {
+    const printMock = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const classId = await db.classes.add({
+      name: '៧ក',
+      gradeLevel: 7,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: TEST_SUBJECTS,
+      createdAt: Date.now(),
+    });
+    await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'S001',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '01/01/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: '2026-11',
+      useKhmerNumerals: false,
+    });
+
+    render(<ScoresView profile={TEST_PROFILE} />);
+    const printBtn = await screen.findByRole('button', { name: 'បោះពុម្ព' }, { timeout: 5000 });
+    await waitFor(() => expect((printBtn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(printBtn);
+
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    expect(document.body.classList.contains('krudesk-printing')).toBe(true);
+    expect(screen.getByTestId('print-portal')).toBeTruthy();
+    expect(document.getElementById('krudesk-dynamic-print-page-style')?.textContent).toContain(
+      'size: A4 landscape'
+    );
+
+    window.dispatchEvent(new Event('afterprint'));
+    await waitFor(() => {
+      expect(document.body.classList.contains('krudesk-printing')).toBe(false);
+      expect(screen.queryByTestId('print-portal')).toBeNull();
+    });
+
+    // Hidden on subjects tab
+    fireEvent.click(screen.getByRole('button', { name: 'មុខវិជ្ជា' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'បោះពុម្ព' })).toBeNull();
+    });
+    printMock.mockRestore();
   });
 });

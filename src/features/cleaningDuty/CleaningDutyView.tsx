@@ -64,8 +64,10 @@ import {
   ensurePrintFontsReady,
   exportPrintNodesToPdf,
   nextPaint,
-  printWithPageSetup,
 } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 interface CleaningDutyViewProps {
   profile: Profile;
@@ -198,8 +200,11 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
   const savedPlaceRow = useLiveQuery(() => db.settings.get('documentPlace'), []);
   const savedLunarRow = useLiveQuery(() => db.settings.get('documentLunarDate'), []);
 
-  const [isSignOpen, setIsSignOpen] = useState(false);
+  const [signAction, setSignAction] = useState<'pdf' | 'print' | null>(null);
   const [printSignOptions, setPrintSignOptions] = useState<DocumentSignOptions | null>(null);
+  const [directPrintSignOptions, setDirectPrintSignOptions] = useState<DocumentSignOptions | null>(
+    null
+  );
   const pdfStageRef = useRef<HTMLDivElement>(null);
   const previewWrapRef = useRef<HTMLDivElement>(null);
   const [previewScale, setPreviewScale] = useState(0.75);
@@ -308,7 +313,26 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
 
   const handleConfirmExport = async (signOptions: DocumentSignOptions) => {
     if (!currentClass) return;
-    setIsSignOpen(false);
+    const action = signAction;
+    setSignAction(null);
+    if (action === 'print') {
+      try {
+        setDirectPrintSignOptions(signOptions);
+        await new Promise((r) => setTimeout(r, 80));
+        await nextPaint();
+        await printPortalContent('A4', 'portrait', () => setDirectPrintSignOptions(null));
+      } catch (err) {
+        setDirectPrintSignOptions(null);
+        console.error('CleaningDuty print failed:', err);
+        addToast({
+          type: 'error',
+          title: 'បោះពុម្ពមិនបានសម្រេច',
+          message: err instanceof Error ? err.message : undefined,
+        });
+      }
+      return;
+    }
+
     try {
       setPrintSignOptions(signOptions);
       await new Promise((r) => setTimeout(r, 80));
@@ -342,11 +366,6 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
     } finally {
       setPrintSignOptions(null);
     }
-  };
-
-  const handleDirectPrint = async () => {
-    await ensurePrintFontsReady();
-    printWithPageSetup('A4', 'portrait');
   };
 
   if (!classes || classes.length === 0 || !currentClass) {
@@ -428,15 +447,11 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
       {/* Screen UI */}
       <div className="space-y-5 print:hidden">
         {/* Top Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-              វេនសម្អាតថ្នាក់ទី {currentClass.name}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2 mt-1.5">
-              <span className="text-xs text-[#86868b] dark:text-[#98989d]">
-                ឆ្នាំសិក្សា {fmt(currentClass.academicYear)}
-              </span>
+        <PageHeader
+          title={`វេនសម្អាតថ្នាក់ទី ${currentClass.name}`}
+          subtitle={
+            <>
+              <span>ឆ្នាំសិក្សា {fmt(currentClass.academicYear)}</span>
               <AppleBadge variant="green" size="sm">
                 បានចាត់ {fmt(slotAssignedIds.size)}/{fmt(activeStudents.length)}
               </AppleBadge>
@@ -445,68 +460,70 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
                   នៅសល់ {fmt(unassignedIds.length)}
                 </AppleBadge>
               )}
-            </div>
-          </div>
+            </>
+          }
+          actions={
+            <>
+              {classes.length > 1 && (
+                <select
+                  aria-label="ជ្រើសរើសថ្នាក់"
+                  value={currentClass.id ?? ''}
+                  onChange={(e) => setSelectedClassId(Number(e.target.value))}
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+                >
+                  {classes.map((cls) => (
+                    <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
+                      ថ្នាក់ {cls.name}
+                    </option>
+                  ))}
+                </select>
+              )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {classes.length > 1 && (
-              <select
-                aria-label="ជ្រើសរើសថ្នាក់"
-                value={currentClass.id ?? ''}
-                onChange={(e) => setSelectedClassId(Number(e.target.value))}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+              <AppleSegmentedControl<ViewTab>
+                size="sm"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: 'edit', label: 'រៀបចំ', icon: <SlidersHorizontal size={13} /> },
+                  { value: 'preview', label: 'មើលទម្រង់ Print', icon: <Eye size={13} /> },
+                ]}
+              />
+
+              <AppleButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<Shuffle size={14} />}
+                disabled={activeStudents.length === 0 || activeCells.length === 0}
+                onClick={() => void handleRandomize()}
               >
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                    ថ្នាក់ {cls.name}
-                  </option>
-                ))}
-              </select>
-            )}
+                ចាត់ដោយចៃដន្យ
+              </AppleButton>
 
-            <AppleSegmentedControl<ViewTab>
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'edit', label: 'រៀបចំ', icon: <SlidersHorizontal size={13} /> },
-                { value: 'preview', label: 'មើលទម្រង់ Print', icon: <Eye size={13} /> },
-              ]}
-            />
+              <AppleButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<Printer size={14} />}
+                disabled={activeStudents.length === 0}
+                onClick={() => setSignAction('print')}
+              >
+                បោះពុម្ព
+              </AppleButton>
 
-            <AppleButton
-              type="button"
-              variant="primary"
-              size="sm"
-              icon={<Shuffle size={14} />}
-              disabled={activeStudents.length === 0 || activeCells.length === 0}
-              onClick={() => void handleRandomize()}
-            >
-              ចាត់ដោយចៃដន្យ
-            </AppleButton>
-
-            <AppleButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              icon={<Printer size={14} />}
-              disabled={activeStudents.length === 0}
-              onClick={() => void handleDirectPrint()}
-            >
-              បោះពុម្ព
-            </AppleButton>
-
-            <AppleButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              icon={<Download size={14} />}
-              disabled={activeStudents.length === 0}
-              onClick={() => setIsSignOpen(true)}
-            >
-              នាំចេញ PDF
-            </AppleButton>
-          </div>
-        </div>
+              <AppleButton
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={<Download size={14} />}
+                disabled={activeStudents.length === 0}
+                onClick={() => setSignAction('pdf')}
+              >
+                នាំចេញ PDF
+              </AppleButton>
+            </>
+          }
+        />
 
         {rawStudents === undefined ? (
           <div className="p-8 text-center text-xs text-[#86868b]">កំពុងផ្ទុកទិន្នន័យសិស្ស...</div>
@@ -849,25 +866,31 @@ export const CleaningDutyView: React.FC<CleaningDutyViewProps> = ({ profile }) =
         )}
       </div>
 
-      {/* Browser Direct Print Sheet */}
-      <div className="fixed left-[-10000px] top-0 pointer-events-none print:static print:pointer-events-auto">
-        <CleaningDutySheet
-          cls={currentClass}
-          profile={profile}
-          roster={roster}
-          students={activeStudents}
-          signOptions={previewSignOptions}
-        />
-      </div>
-
       <DocumentSignDialog
-        isOpen={isSignOpen}
-        onClose={() => setIsSignOpen(false)}
-        title="នាំចេញតារាងវេនសម្អាតថ្នាក់ (PDF)"
+        isOpen={signAction !== null}
+        onClose={() => setSignAction(null)}
+        title={
+          signAction === 'print'
+            ? 'បោះពុម្ពតារាងវេនសម្អាតថ្នាក់'
+            : 'នាំចេញតារាងវេនសម្អាតថ្នាក់ (PDF)'
+        }
         subtitle={`ថ្នាក់ទី ${currentClass.name} · ឆ្នាំសិក្សា ${fmt(currentClass.academicYear)}`}
         month={selectedMonth}
+        intent={signAction === 'print' ? 'print' : 'export'}
         onConfirm={handleConfirmExport}
       />
+
+      {directPrintSignOptions && (
+        <PrintPortal>
+          <CleaningDutySheet
+            cls={currentClass}
+            profile={profile}
+            roster={roster}
+            students={activeStudents}
+            signOptions={directPrintSignOptions}
+          />
+        </PrintPortal>
+      )}
 
       {printSignOptions && (
         <div

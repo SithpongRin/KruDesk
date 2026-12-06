@@ -481,4 +481,56 @@ describe('AttendanceView Roll Call & Session workflow', () => {
       expect(rows[0].status).toBe('ច្ប');
     });
   });
+
+  it('prints current class and month directly via PrintPortal with A4 landscape setup and cleans up on afterprint', async () => {
+    const printMock = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const classId = await db.classes.add({
+      name: '៧ក',
+      gradeLevel: 7,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+    await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'KD-01',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '01/01/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+
+    const testDate = findRecentWeekdayDateKey(new Date());
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: testDate.slice(0, 7),
+      useKhmerNumerals: false,
+      pendingRollCallDate: testDate,
+    });
+
+    render(<AttendanceView profile={TEST_PROFILE} />);
+    const printBtn = await screen.findByRole('button', { name: 'បោះពុម្ព' }, { timeout: 5000 });
+    await waitFor(() => expect((printBtn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(printBtn);
+
+    await waitFor(() => {
+      expect(printMock).toHaveBeenCalledTimes(1);
+    });
+    expect(document.body.classList.contains('krudesk-printing')).toBe(true);
+    expect(screen.getByTestId('print-portal')).toBeTruthy();
+    const pageStyle = document.getElementById('krudesk-dynamic-print-page-style');
+    expect(pageStyle?.textContent).toContain('size: A4 landscape');
+
+    window.dispatchEvent(new Event('afterprint'));
+    await waitFor(() => {
+      expect(document.body.classList.contains('krudesk-printing')).toBe(false);
+      expect(document.getElementById('krudesk-dynamic-print-page-style')).toBeNull();
+      expect(screen.queryByTestId('print-portal')).toBeNull();
+    });
+    printMock.mockRestore();
+  });
 });

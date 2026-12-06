@@ -41,6 +41,7 @@ import { AppleSegmentedControl } from '../../components/common/AppleSegmentedCon
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { BackupRestoreModal } from '../../components/common/BackupRestoreModal';
 import { AboutAppCard } from './AboutAppCard';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { CloudBackupCard } from './CloudBackupCard';
 import { DirectorSealCard } from './DirectorSealCard';
 import { InstallAppCard } from './InstallAppCard';
@@ -337,15 +338,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-          ការកំណត់
-        </h1>
-        <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
-          គ្រប់គ្រងព័ត៌មានគ្រូ និងសាលា រូបរាងបង្ហាញ និងការបម្រុងទុកទិន្នន័យ
-        </p>
-      </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-5">
+      <PageHeader
+        title="ការកំណត់"
+        subtitle="គ្រប់គ្រងព័ត៌មានគ្រូ និងសាលា រូបរាងបង្ហាញ និងការបម្រុងទុកទិន្នន័យ"
+      />
 
       {/* Signed-in Google Account Card (§4.6) */}
       {user && (

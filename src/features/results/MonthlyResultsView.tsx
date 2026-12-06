@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Dexie from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BarChart3, Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { BarChart3, Download, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
 import {
@@ -49,6 +49,9 @@ import {
   exportSemesterResultsExcel,
 } from '../../services/excelExport';
 import { ensurePrintFontsReady, exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
+import { printPortalContent } from '../../services/directPrint';
+import { PrintPortal } from '../../components/common/PrintPortal';
+import { HeaderOverflowMenu, PageHeader } from '../../components/layout/PageHeader';
 
 interface MonthlyResultsViewProps {
   profile: Profile;
@@ -220,14 +223,17 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
 
   const [pendingExportType, setPendingExportType] = useState<
     | 'pdf'
+    | 'print-monthly'
     | 'excel'
     | 'report-all'
     | 'report-one'
     | 'sem-pdf'
+    | 'print-sem'
     | 'sem-excel'
     | 'sem-report-all'
     | 'sem-report-one'
     | 'annual-pdf'
+    | 'print-annual'
     | 'annual-excel'
     | null
   >(null);
@@ -247,6 +253,10 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
   const [printAnnualSignOptions, setPrintAnnualSignOptions] = useState<DocumentSignOptions | null>(
     null
   );
+  const [directPrintState, setDirectPrintState] = useState<{
+    kind: 'monthly' | 'sem' | 'annual';
+    signOptions: DocumentSignOptions;
+  } | null>(null);
   const pdfStageRef = useRef<HTMLDivElement>(null);
   const reportStageRef = useRef<HTMLDivElement>(null);
   const semStageRef = useRef<HTMLDivElement>(null);
@@ -274,6 +284,14 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
           useKhmerDigits: useKhmerNumerals,
         });
         addToast({ type: 'success', title: 'នាំចេញ Excel ជោគជ័យ!', message: fileName });
+        return;
+      }
+
+      if (mode === 'print-annual' && annualSummary) {
+        setDirectPrintState({ kind: 'annual', signOptions });
+        await new Promise((r) => setTimeout(r, 80));
+        await nextPaint();
+        await printPortalContent('A4', 'portrait', () => setDirectPrintState(null));
         return;
       }
 
@@ -311,6 +329,14 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
           useKhmerDigits: useKhmerNumerals,
         });
         addToast({ type: 'success', title: 'នាំចេញ Excel ជោគជ័យ!', message: fileName });
+        return;
+      }
+
+      if (mode === 'print-sem' && semesterSummary) {
+        setDirectPrintState({ kind: 'sem', signOptions });
+        await new Promise((r) => setTimeout(r, 80));
+        await nextPaint();
+        await printPortalContent('A4', 'portrait', () => setDirectPrintState(null));
         return;
       }
 
@@ -449,6 +475,14 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
         return;
       }
 
+      if (mode === 'print-monthly') {
+        setDirectPrintState({ kind: 'monthly', signOptions });
+        await new Promise((r) => setTimeout(r, 80));
+        await nextPaint();
+        await printPortalContent('A4', 'portrait', () => setDirectPrintState(null));
+        return;
+      }
+
       setPrintSignOptions(signOptions);
       await new Promise((r) => setTimeout(r, 80));
       await nextPaint();
@@ -470,10 +504,14 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
       });
       if (exported) addToast({ type: 'success', title: 'នាំចេញ PDF ជោគជ័យ!', message: fileName });
     } catch (err) {
+      setDirectPrintState(null);
       console.error('MonthlyResults export failed:', err);
       addToast({
         type: 'error',
-        title: 'នាំចេញមិនបានសម្រេច',
+        title:
+          mode === 'print-monthly' || mode === 'print-sem' || mode === 'print-annual'
+            ? 'បោះពុម្ពមិនបានសម្រេច'
+            : 'នាំចេញមិនបានសម្រេច',
         message: err instanceof Error ? err.message : 'មានបញ្ហាក្នុងការបង្កើតឯកសារ',
       });
     } finally {
@@ -502,13 +540,11 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-            លទ្ធផលប្រចាំខែ — ថ្នាក់ទី {currentClass.name}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 mt-1.5">
-            <span className="text-xs text-[#86868b] dark:text-[#98989d]">
+      <PageHeader
+        title={`លទ្ធផលប្រចាំខែ — ថ្នាក់ទី ${currentClass.name}`}
+        subtitle={
+          <>
+            <span>
               {formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · ឆ្នាំសិក្សា{' '}
               {fmt(currentClass.academicYear)}
             </span>
@@ -522,121 +558,147 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
                 </AppleBadge>
               </>
             )}
-          </div>
-        </div>
+          </>
+        }
+        actions={
+          <>
+            {classes.length > 1 && (
+              <select
+                aria-label="ជ្រើសរើសថ្នាក់"
+                value={currentClass.id ?? ''}
+                onChange={(e) => setSelectedClassId(Number(e.target.value))}
+                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+              >
+                {classes.map((cls) => (
+                  <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
+                    ថ្នាក់ {cls.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <AppleSegmentedControl<PeriodMode>
-            size="sm"
-            value={periodMode}
-            onChange={setPeriodMode}
-            options={[
-              { value: 'monthly', label: 'ប្រចាំខែ' },
-              { value: 'sem1', label: `ឆមាសទី ${fmt(1)}` },
-              { value: 'sem2', label: `ឆមាសទី ${fmt(2)}` },
-              { value: 'annual', label: 'ប្រចាំឆ្នាំ' },
-            ]}
-          />
+            {periodMode === 'monthly' && (
+              <select
+                aria-label="ជ្រើសរើសខែ"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
+              >
+                {(academicMonthOptions.includes(selectedMonth)
+                  ? academicMonthOptions
+                  : [selectedMonth, ...academicMonthOptions]
+                ).map((ym) => (
+                  <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
+                    {formatKhmerMonthYear(ym, useKhmerNumerals)}
+                  </option>
+                ))}
+              </select>
+            )}
 
-          {classes.length > 1 && (
-            <select
-              aria-label="ជ្រើសរើសថ្នាក់"
-              value={currentClass.id ?? ''}
-              onChange={(e) => setSelectedClassId(Number(e.target.value))}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-            >
-              {classes.map((cls) => (
-                <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                  ថ្នាក់ {cls.name}
-                </option>
-              ))}
-            </select>
-          )}
+            <AppleSegmentedControl<PeriodMode>
+              size="sm"
+              value={periodMode}
+              onChange={setPeriodMode}
+              options={[
+                { value: 'monthly', label: 'ប្រចាំខែ' },
+                { value: 'sem1', label: `ឆមាសទី ${fmt(1)}` },
+                { value: 'sem2', label: `ឆមាសទី ${fmt(2)}` },
+                { value: 'annual', label: 'ប្រចាំឆ្នាំ' },
+              ]}
+            />
 
-          {periodMode === 'monthly' && (
-            <select
-              aria-label="ជ្រើសរើសខែ"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-            >
-              {(academicMonthOptions.includes(selectedMonth)
-                ? academicMonthOptions
-                : [selectedMonth, ...academicMonthOptions]
-              ).map((ym) => (
-                <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
-                  {formatKhmerMonthYear(ym, useKhmerNumerals)}
-                </option>
-              ))}
-            </select>
-          )}
+            <HeaderOverflowMenu
+              items={[
+                ...(periodMode !== 'annual'
+                  ? [
+                      {
+                        id: 'report-all',
+                        label: 'ទាញយកសិក្សាបត្រទាំងអស់',
+                        icon: <Download size={14} />,
+                        title: 'ទាញយកសិក្សាបត្ររបស់សិស្សទាំងអស់ (១ ទំព័រ ១ នាក់)',
+                        disabled:
+                          periodMode === 'monthly'
+                            ? !summary || summary.rows.every((r) => r.rank === null)
+                            : !semesterSummary || semesterSummary.rows.every((r) => r.rank === null),
+                        onSelect: () =>
+                          setPendingExportType(
+                            periodMode === 'monthly' ? 'report-all' : 'sem-report-all'
+                          ),
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'export-excel',
+                  label: 'នាំចេញ Excel',
+                  icon: <FileSpreadsheet size={14} className="text-[#34c759]" />,
+                  disabled:
+                    periodMode === 'monthly'
+                      ? !summary || summary.rows.length === 0
+                      : periodMode === 'annual'
+                        ? !annualSummary || annualSummary.rows.length === 0
+                        : !semesterSummary || semesterSummary.rows.length === 0,
+                  onSelect: () =>
+                    setPendingExportType(
+                      periodMode === 'monthly'
+                        ? 'excel'
+                        : periodMode === 'annual'
+                          ? 'annual-excel'
+                          : 'sem-excel'
+                    ),
+                },
+              ]}
+            />
 
-          {periodMode !== 'annual' && (
             <AppleButton
               variant="secondary"
               size="sm"
-              icon={<Download size={14} />}
+              icon={<Printer size={14} />}
               disabled={
                 periodMode === 'monthly'
-                  ? !summary || summary.rows.every((r) => r.rank === null)
-                  : !semesterSummary || semesterSummary.rows.every((r) => r.rank === null)
+                  ? !summary || summary.rows.length === 0
+                  : periodMode === 'annual'
+                    ? !annualSummary || annualSummary.rows.length === 0
+                    : !semesterSummary || semesterSummary.rows.length === 0
               }
               onClick={() =>
-                setPendingExportType(periodMode === 'monthly' ? 'report-all' : 'sem-report-all')
+                setPendingExportType(
+                  periodMode === 'monthly'
+                    ? 'print-monthly'
+                    : periodMode === 'annual'
+                      ? 'print-annual'
+                      : 'print-sem'
+                )
               }
-              title="ទាញយកសិក្សាបត្ររបស់សិស្សទាំងអស់ (១ ទំព័រ ១ នាក់)"
             >
-              ទាញយកសិក្សាបត្រទាំងអស់
+              បោះពុម្ព
             </AppleButton>
-          )}
-          <AppleButton
-            variant="secondary"
-            size="sm"
-            icon={<FileSpreadsheet size={14} />}
-            disabled={
-              periodMode === 'monthly'
-                ? !summary || summary.rows.length === 0
-                : periodMode === 'annual'
-                  ? !annualSummary || annualSummary.rows.length === 0
-                  : !semesterSummary || semesterSummary.rows.length === 0
-            }
-            onClick={() =>
-              setPendingExportType(
+
+            <AppleButton
+              variant="primary"
+              size="sm"
+              icon={<FileText size={14} />}
+              disabled={
                 periodMode === 'monthly'
-                  ? 'excel'
+                  ? !summary || summary.rows.length === 0
                   : periodMode === 'annual'
-                    ? 'annual-excel'
-                    : 'sem-excel'
-              )
-            }
-          >
-            Excel
-          </AppleButton>
-          <AppleButton
-            variant="primary"
-            size="sm"
-            icon={<FileText size={14} />}
-            disabled={
-              periodMode === 'monthly'
-                ? !summary || summary.rows.length === 0
-                : periodMode === 'annual'
-                  ? !annualSummary || annualSummary.rows.length === 0
-                  : !semesterSummary || semesterSummary.rows.length === 0
-            }
-            onClick={() =>
-              setPendingExportType(
-                periodMode === 'monthly'
-                  ? 'pdf'
-                  : periodMode === 'annual'
-                    ? 'annual-pdf'
-                    : 'sem-pdf'
-              )
-            }
-          >
-            PDF
-          </AppleButton>
-        </div>
-      </div>
+                    ? !annualSummary || annualSummary.rows.length === 0
+                    : !semesterSummary || semesterSummary.rows.length === 0
+              }
+              onClick={() =>
+                setPendingExportType(
+                  periodMode === 'monthly'
+                    ? 'pdf'
+                    : periodMode === 'annual'
+                      ? 'annual-pdf'
+                      : 'sem-pdf'
+                )
+              }
+            >
+              នាំចេញ PDF
+            </AppleButton>
+          </>
+        }
+      />
 
       {periodMode === 'annual' ? (
         !annualSummary || annualSummary.rows.length === 0 ? (
@@ -1060,19 +1122,30 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
           setTargetSemReportRow(null);
         }}
         title={
-          pendingExportType === 'excel' ||
-          pendingExportType === 'sem-excel' ||
-          pendingExportType === 'annual-excel'
-            ? 'នាំចេញលទ្ធផល (Excel)'
-            : pendingExportType === 'report-one'
-              ? `លទ្ធផលសិក្សា — ${targetReportRow?.student.nameKm ?? ''}`
-              : pendingExportType === 'sem-report-one'
-                ? `លទ្ធផលឆមាស — ${targetSemReportRow?.student.nameKm ?? ''}`
-                : pendingExportType === 'report-all' || pendingExportType === 'sem-report-all'
-                  ? 'ទាញយកសិក្សាបត្រទាំងអស់ (PDF)'
-                  : 'នាំចេញលទ្ធផល (PDF)'
+          pendingExportType === 'print-monthly' ||
+          pendingExportType === 'print-sem' ||
+          pendingExportType === 'print-annual'
+            ? 'បោះពុម្ពលទ្ធផល'
+            : pendingExportType === 'excel' ||
+                pendingExportType === 'sem-excel' ||
+                pendingExportType === 'annual-excel'
+              ? 'នាំចេញលទ្ធផល (Excel)'
+              : pendingExportType === 'report-one'
+                ? `លទ្ធផលសិក្សា — ${targetReportRow?.student.nameKm ?? ''}`
+                : pendingExportType === 'sem-report-one'
+                  ? `លទ្ធផលឆមាស — ${targetSemReportRow?.student.nameKm ?? ''}`
+                  : pendingExportType === 'report-all' || pendingExportType === 'sem-report-all'
+                    ? 'ទាញយកសិក្សាបត្រទាំងអស់ (PDF)'
+                    : 'នាំចេញលទ្ធផល (PDF)'
         }
         month={selectedMonth}
+        intent={
+          pendingExportType === 'print-monthly' ||
+          pendingExportType === 'print-sem' ||
+          pendingExportType === 'print-annual'
+            ? 'print'
+            : 'export'
+        }
         onConfirm={handleConfirmExport}
       >
         {(pendingExportType === 'report-all' || pendingExportType === 'sem-report-all') && (
@@ -1099,6 +1172,42 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
           </div>
         )}
       </DocumentSignDialog>
+
+      {directPrintState && (
+        <PrintPortal>
+          {directPrintState.kind === 'monthly' && summary && (
+            <MonthlyResultsSheet
+              cls={currentClass}
+              profile={profile}
+              month={selectedMonth}
+              summary={summary}
+              scoreConfig={scoreConfig}
+              signOptions={directPrintState.signOptions}
+              useKhmerDigits={useKhmerNumerals}
+            />
+          )}
+          {directPrintState.kind === 'sem' && semesterSummary && (
+            <SemesterResultsSheet
+              cls={currentClass}
+              profile={profile}
+              summary={semesterSummary}
+              scoreConfig={scoreConfig}
+              signOptions={directPrintState.signOptions}
+              useKhmerDigits={useKhmerNumerals}
+            />
+          )}
+          {directPrintState.kind === 'annual' && annualSummary && (
+            <AnnualResultsSheet
+              cls={currentClass}
+              profile={profile}
+              summary={annualSummary}
+              scoreConfig={scoreConfig}
+              signOptions={directPrintState.signOptions}
+              useKhmerDigits={useKhmerNumerals}
+            />
+          )}
+        </PrintPortal>
+      )}
 
       {printSemSignOptions && semesterSummary && (
         <div
