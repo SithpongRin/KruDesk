@@ -9,7 +9,11 @@ import {
 } from '../lib/attendance';
 import { getKhmerMonthName, parseYearMonth } from '../lib/khmerDate';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
-import { DocumentSignature, estimateSignatureBlockHeightMm } from './DocumentSignature';
+import {
+  DocumentSignature,
+  estimateSignatureBlockHeightMm,
+  type DocumentSignOptions,
+} from './DocumentSignature';
 import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
@@ -28,6 +32,7 @@ interface AttendanceSheetProps {
   holidayDates: Set<string>;
   todayKey: string;
   useKhmerDigits?: boolean;
+  signOptions?: DocumentSignOptions;
 }
 
 const MAX_ROWS_PER_PAGE = 45;
@@ -69,6 +74,7 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
   holidayDates,
   todayKey,
   useKhmerDigits = false,
+  signOptions,
 }) => {
   const fmt = (val: number | string) =>
     useKhmerDigits ? toKhmerNumerals(val) : toArabicNumerals(String(val));
@@ -443,6 +449,7 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
                 <div style={{ marginTop: `${sign.marginTopMm}mm` }}>
                   <DocumentSignature
                     profile={profile}
+                    signOptions={signOptions}
                     fontSizePt={sign.fontPt}
                     gapMm={sign.gapMm}
                     ptMm={sign.ptMm}

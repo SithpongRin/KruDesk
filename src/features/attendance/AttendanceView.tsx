@@ -51,8 +51,10 @@ import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { DocumentSignDialog } from '../../components/common/DocumentSignDialog';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ExportDialog, type ExportFormat } from '../../components/common/ExportDialog';
+import { type DocumentSignOptions } from '../../print/DocumentSignature';
 import {
   AttendanceSheet,
   type AttendanceMonthRenderData,
@@ -664,16 +666,24 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
     cls: SchoolClass;
     students: Student[];
     monthsData: AttendanceMonthRenderData[];
+    signOptions?: DocumentSignOptions;
+  } | null>(null);
+  const [pendingExport, setPendingExport] = useState<{
+    format: 'pdf' | 'print';
+    classId: number;
+    months: string[];
   } | null>(null);
 
-  const handleExport = async ({
+  const executeExport = async ({
     format,
     classId,
     months,
+    signOptions,
   }: {
     format: ExportFormat;
     classId: number;
     months: string[];
+    signOptions?: DocumentSignOptions;
   }) => {
     const cls = classes?.find((c) => c.id === classId);
     if (!cls) return;
@@ -719,7 +729,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
         return;
       }
 
-      setPrintData({ cls, students, monthsData });
+      setPrintData({ cls, students, monthsData, signOptions });
       await new Promise((r) => setTimeout(r, 80));
       await nextPaint();
 
@@ -1028,7 +1038,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
                 icon={<Printer size={14} />}
                 onClick={() =>
                   currentClass.id != null &&
-                  void handleExport({ format: 'print', classId: currentClass.id, months: [selectedMonth] })
+                  setPendingExport({ format: 'print', classId: currentClass.id, months: [selectedMonth] })
                 }
                 disabled={activeStudents.length === 0}
               >
@@ -1351,7 +1361,31 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
         defaultClassId={currentClass.id ?? null}
         showMonthPicker={true}
         defaultMonth={selectedMonth}
-        onExport={handleExport}
+        onExport={async (req) => {
+          if (req.format === 'excel') {
+            await executeExport(req);
+            return;
+          }
+          setPendingExport({ format: req.format, classId: req.classId, months: req.months });
+        }}
+      />
+
+      <DocumentSignDialog
+        isOpen={pendingExport !== null}
+        onClose={() => setPendingExport(null)}
+        title={
+          pendingExport?.format === 'print'
+            ? 'កំណត់ហត្ថលេខា និងត្រា (បោះពុម្ពវត្តមាន)'
+            : 'កំណត់ហត្ថលេខា និងត្រា (PDF បញ្ជីវត្តមាន)'
+        }
+        subtitle={`ថ្នាក់ទី ${currentClass.name}`}
+        month={pendingExport?.months[pendingExport.months.length - 1] ?? selectedMonth}
+        intent={pendingExport?.format === 'print' ? 'print' : 'export'}
+        onConfirm={async (signOptions) => {
+          const req = pendingExport;
+          setPendingExport(null);
+          if (req) await executeExport({ ...req, signOptions });
+        }}
       />
 
       {printData && (
@@ -1377,6 +1411,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
               holidayDates={holidayDates}
               todayKey={todayKey}
               useKhmerDigits={useKhmerNumerals}
+              signOptions={printData.signOptions}
             />
           </div>
 
@@ -1390,6 +1425,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
               holidayDates={holidayDates}
               todayKey={todayKey}
               useKhmerDigits={useKhmerNumerals}
+              signOptions={printData.signOptions}
             />
           </PrintPortal>
         </>

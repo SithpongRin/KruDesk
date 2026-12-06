@@ -844,9 +844,9 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
 
             {/* Right: Lunar Date, Place + Gregorian Date, Homeroom Teacher + Interactive Signature Anchor */}
             <div className="text-center">
-              <div>{lunarLine}</div>
-              <div>{gregorianLine}</div>
-              <div className="mt-0.5" style={{ fontFamily: MOUL }}>
+              <div className="relative" style={{ zIndex: 1 }}>{lunarLine}</div>
+              <div className="relative" style={{ zIndex: 1 }}>{gregorianLine}</div>
+              <div className="relative mt-0.5" style={{ fontFamily: MOUL, zIndex: 1 }}>
                 (ទីប្រឹក្សា) គ្រូទទួលបន្ទុកថ្នាក់
               </div>
               <div
@@ -881,6 +881,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
                       transform: 'translateX(-50%)',
                       top: `${teacherSigBox.topMm}mm`,
                       opacity: 1,
+                      zIndex: 0,
                     }}
                   />
                 )}

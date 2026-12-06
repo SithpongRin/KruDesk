@@ -32,9 +32,11 @@ import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { DocumentSignDialog } from '../../components/common/DocumentSignDialog';
 import { EmptyState } from '../../components/common/EmptyState';
 import { HeaderOverflowMenu } from '../../components/layout/PageHeader';
 import { ExportDialog, type ExportFormat } from '../../components/common/ExportDialog';
+import { type DocumentSignOptions } from '../../print/DocumentSignature';
 import { ClassFormModal } from './ClassFormModal';
 import { StudentFormModal } from './StudentFormModal';
 import { ExcelImportModal } from './ExcelImportModal';
@@ -84,6 +86,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
   const {
     selectedClassId,
     setSelectedClassId,
+    selectedMonth,
     useKhmerNumerals,
     pendingOpenCreateClass,
     clearPendingOpenCreateClass,
@@ -135,6 +138,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
   const [printPayload, setPrintPayload] = useState<{
     cls: SchoolClass;
     students: Student[];
+    signOptions?: DocumentSignOptions;
+  } | null>(null);
+  const [pendingExport, setPendingExport] = useState<{
+    format: 'pdf' | 'print';
+    classId: number;
   } | null>(null);
 
   const fmtNum = (val: number | string) =>
@@ -261,7 +269,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
     }
   };
 
-  const handleExport = async ({ format, classId }: { format: ExportFormat; classId: number }) => {
+  const executeExport = async ({
+    format,
+    classId,
+    signOptions,
+  }: {
+    format: ExportFormat;
+    classId: number;
+    signOptions?: DocumentSignOptions;
+  }) => {
     const cls = classes?.find((c) => c.id === classId);
     if (!cls) return;
     const clsStudents = (allStudents || [])
@@ -280,7 +296,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
       }
 
       // Mount print sheet for PDF or window.print()
-      setPrintPayload({ cls, students: clsStudents });
+      setPrintPayload({ cls, students: clsStudents, signOptions });
 
       // Wait for React commit + layout
       await new Promise((r) => setTimeout(r, 80));
@@ -528,7 +544,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
                 disabled={classStudents.length === 0}
                 onClick={() =>
                   currentClass?.id != null &&
-                  void handleExport({ format: 'print', classId: currentClass.id })
+                  setPendingExport({ format: 'print', classId: currentClass.id })
                 }
               >
                 បោះពុម្ព
@@ -797,7 +813,34 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
         title="នាំចេញបញ្ជីឈ្មោះសិស្ស"
         classes={classes || []}
         defaultClassId={currentClass?.id ?? selectedClassId}
-        onExport={handleExport}
+        onExport={async (req) => {
+          if (req.format === 'excel') {
+            await executeExport(req);
+            return;
+          }
+          setPendingExport({ format: req.format, classId: req.classId });
+        }}
+      />
+
+      <DocumentSignDialog
+        isOpen={pendingExport !== null}
+        onClose={() => setPendingExport(null)}
+        title={
+          pendingExport?.format === 'print'
+            ? 'កំណត់ហត្ថលេខា និងត្រា (បោះពុម្ពបញ្ជីឈ្មោះសិស្ស)'
+            : 'កំណត់ហត្ថលេខា និងត្រា (PDF បញ្ជីឈ្មោះសិស្ស)'
+        }
+        subtitle={(() => {
+          const target = classes?.find((c) => c.id === pendingExport?.classId) ?? currentClass;
+          return target ? `ថ្នាក់ទី ${target.name}` : undefined;
+        })()}
+        month={selectedMonth}
+        intent={pendingExport?.format === 'print' ? 'print' : 'export'}
+        onConfirm={async (signOptions) => {
+          const req = pendingExport;
+          setPendingExport(null);
+          if (req) await executeExport({ ...req, signOptions });
+        }}
       />
 
       {/* Delete Class Confirm (shows cascade counts) */}
@@ -849,6 +892,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
               students={printPayload.students}
               profile={profile}
               useKhmerDigits={useKhmerNumerals}
+              signOptions={printPayload.signOptions}
             />
           </div>
 
@@ -858,6 +902,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({ profile }) => {
               students={printPayload.students}
               profile={profile}
               useKhmerDigits={useKhmerNumerals}
+              signOptions={printPayload.signOptions}
             />
           </PrintPortal>
         </>

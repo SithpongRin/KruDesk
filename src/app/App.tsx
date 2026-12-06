@@ -46,6 +46,11 @@ const MonthlyResultsView = lazy(() =>
     default: m.MonthlyResultsView,
   }))
 );
+const ReportCardsView = lazy(() =>
+  import('../features/results/ReportCardsView').then((m) => ({
+    default: m.ReportCardsView,
+  }))
+);
 const HonorRollView = lazy(() =>
   import('../features/results/HonorRollView').then((m) => ({
     default: m.HonorRollView,
@@ -466,6 +471,8 @@ const AppInner: React.FC<{
         return <ScoresView profile={profile} />;
       case 'monthlyResults':
         return <MonthlyResultsView profile={profile} />;
+      case 'reportCards':
+        return <ReportCardsView profile={profile} />;
       case 'honorRoll':
         return <HonorRollView profile={profile} />;
       case 'certificates':

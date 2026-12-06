@@ -2,7 +2,7 @@ import React from 'react';
 import type { Profile, SchoolClass, Student } from '../types/domain';
 import { getActiveStudentsOrdered } from '../lib/attendance';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
-import { DocumentSignature } from './DocumentSignature';
+import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
 import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
@@ -11,6 +11,7 @@ interface RosterSheetProps {
   students: Student[];
   profile: Profile;
   useKhmerDigits?: boolean;
+  signOptions?: DocumentSignOptions;
 }
 
 export const RosterSheet: React.FC<RosterSheetProps> = ({
@@ -18,6 +19,7 @@ export const RosterSheet: React.FC<RosterSheetProps> = ({
   students,
   profile,
   useKhmerDigits = false,
+  signOptions,
 }) => {
   const fmt = (val: number | string) =>
     useKhmerDigits ? toKhmerNumerals(val) : toArabicNumerals(String(val));
@@ -214,6 +216,7 @@ export const RosterSheet: React.FC<RosterSheetProps> = ({
               <div style={{ marginTop: '3mm' }}>
                 <DocumentSignature
                   profile={profile}
+                  signOptions={signOptions}
                   fontSizePt={10}
                   gapMm={20}
                   middle={

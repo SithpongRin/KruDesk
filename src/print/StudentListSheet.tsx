@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Profile, SchoolClass, Student } from '../types/domain';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
-import { DocumentSignature } from './DocumentSignature';
+import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
 import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
@@ -10,6 +10,7 @@ interface StudentListSheetProps {
   students: Student[];
   profile: Profile;
   useKhmerDigits?: boolean;
+  signOptions?: DocumentSignOptions;
 }
 
 export const StudentListSheet: React.FC<StudentListSheetProps> = ({
@@ -17,6 +18,7 @@ export const StudentListSheet: React.FC<StudentListSheetProps> = ({
   students,
   profile,
   useKhmerDigits = false,
+  signOptions,
 }) => {
   const fmt = (val: number | string) =>
     useKhmerDigits ? toKhmerNumerals(val) : toArabicNumerals(String(val));
@@ -213,6 +215,7 @@ export const StudentListSheet: React.FC<StudentListSheetProps> = ({
               <div style={{ marginTop: '3mm' }}>
                 <DocumentSignature
                   profile={profile}
+                  signOptions={signOptions}
                   fontSizePt={10}
                   gapMm={20}
                   middle={

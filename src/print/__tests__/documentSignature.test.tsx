@@ -243,4 +243,35 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
     const directorAnchor = container.querySelector('[data-director-seal-anchor]') as HTMLElement;
     expect(directorAnchor.querySelectorAll('img')).toHaveLength(2);
   });
+
+  it('layers the director stamp behind text with mix-blend-mode: multiply in both teacher and director-only modes', () => {
+    const seal = { dataUrl: 'data:image/png;base64,AAAA', width: 100, height: 100 };
+    const base = { month: '2026-11', lunarDate: '', place: 'ភ្នំពេញ', gregorianDate: '2026-12-06' };
+
+    const withTeacher = render(
+      <DocumentSignature profile={profile} signOptions={{ ...base, directorStamp: seal }} />
+    );
+    const stampImg = withTeacher.container.querySelector('[data-director-seal]') as HTMLImageElement;
+    expect(stampImg.style.mixBlendMode).toBe('multiply');
+    expect(stampImg.style.zIndex).toBe('0');
+    const directorTitle = Array.from(
+      withTeacher.container.querySelectorAll<HTMLElement>('div')
+    ).find((el) => el.textContent === DIRECTOR_TITLE);
+    expect(directorTitle?.style.zIndex).toBe('1');
+
+    const directorOnly = render(
+      <DocumentSignature
+        profile={profile}
+        showTeacher={false}
+        signOptions={{ ...base, directorStamp: seal }}
+      />
+    );
+    const certStamp = directorOnly.container.querySelector('[data-director-seal]') as HTMLImageElement;
+    expect(certStamp.style.mixBlendMode).toBe('multiply');
+    expect(certStamp.style.zIndex).toBe('0');
+    const directorName = Array.from(
+      directorOnly.container.querySelectorAll<HTMLElement>('div')
+    ).find((el) => el.textContent === profile.directorName);
+    expect(directorName?.style.zIndex).toBe('1');
+  });
 });

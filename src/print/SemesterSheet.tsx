@@ -9,7 +9,11 @@ import {
 import type { PaperSize } from '../services/pdfExport';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
 import { RotatedHeaderText } from './RotatedHeaderText';
-import { DocumentSignature, estimateSignatureBlockHeightMm } from './DocumentSignature';
+import {
+  DocumentSignature,
+  estimateSignatureBlockHeightMm,
+  type DocumentSignOptions,
+} from './DocumentSignature';
 import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
@@ -20,6 +24,7 @@ interface SemesterSheetProps {
   scoreConfig: ScoreConfig;
   paperSize?: PaperSize;
   useKhmerDigits?: boolean;
+  signOptions?: DocumentSignOptions;
 }
 
 const MAX_ROWS_PER_PAGE = 45;
@@ -65,6 +70,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
   scoreConfig,
   paperSize = 'A4',
   useKhmerDigits = false,
+  signOptions,
 }) => {
   const fmt = (val: number | string) =>
     useKhmerDigits ? toKhmerNumerals(val) : toArabicNumerals(String(val));
@@ -176,6 +182,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
     <div style={{ marginTop: `${sign.marginTopMm}mm` }}>
       <DocumentSignature
         profile={profile}
+        signOptions={signOptions}
         fontSizePt={sign.fontPt}
         gapMm={sign.gapMm}
         ptMm={sign.ptMm}

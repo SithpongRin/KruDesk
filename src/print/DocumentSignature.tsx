@@ -219,6 +219,9 @@ const SealSpace: React.FC<{
             transform: combined ? 'translateX(-40%)' : 'translateX(-50%)',
             top: `${box.topMm}mm`,
             opacity: STAMP_OPACITY,
+            // Behind the text and multiplied, so dark text stays clear through the ink.
+            zIndex: 0,
+            mixBlendMode: 'multiply',
           }}
         />
       )}
@@ -236,6 +239,7 @@ const SealSpace: React.FC<{
             transform: 'translateX(-50%)',
             top: `${sigBox.topMm}mm`,
             opacity: 1,
+            zIndex: 0,
           }}
         />
       )}
@@ -248,6 +252,7 @@ const SealSpace: React.FC<{
             height: `${signatureHeightMm}mm`,
             width: 'auto',
             transform: 'translate(-50%, -50%)',
+            zIndex: 2,
           }}
         />
       )}
@@ -308,8 +313,8 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
 
   const dateLines = (
     <>
-      <div>{lunarLine}</div>
-      <div>{gregorianLine}</div>
+      <div className="relative" style={{ zIndex: 1 }}>{lunarLine}</div>
+      <div className="relative" style={{ zIndex: 1 }}>{gregorianLine}</div>
     </>
   );
 
@@ -324,7 +329,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
       >
         <div className="text-center">
           {dateLines}
-          <div className="mt-0.5" style={{ fontFamily: MOUL }}>
+          <div className="relative mt-0.5" style={{ fontFamily: MOUL, zIndex: 1 }}>
             {DIRECTOR_TITLE}
           </div>
           <SealSpace
@@ -338,7 +343,9 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
             isDirector
             hasBottomName
           />
-          <div style={{ fontFamily: MOUL }}>{profile.directorName}</div>
+          <div className="relative" style={{ fontFamily: MOUL, zIndex: 1 }}>
+            {profile.directorName}
+          </div>
         </div>
       </div>
     );
@@ -359,10 +366,12 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
         <div className="invisible" aria-hidden="true">
           {dateLines}
         </div>
-        <div className="mt-0.5" style={{ fontFamily: MOUL }}>
+        <div className="relative mt-0.5" style={{ fontFamily: MOUL, zIndex: 1 }}>
           {APPROVER_LINE}
         </div>
-        <div style={{ fontFamily: MOUL }}>{DIRECTOR_TITLE}</div>
+        <div className="relative" style={{ fontFamily: MOUL, zIndex: 1 }}>
+          {DIRECTOR_TITLE}
+        </div>
         <SealSpace
           gapMm={gapMm}
           fontSizePt={fontSizePt}
@@ -380,7 +389,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
 
       <div className="text-center">
         {dateLines}
-        <div className="mt-0.5" style={{ fontFamily: MOUL }}>
+        <div className="relative mt-0.5" style={{ fontFamily: MOUL, zIndex: 1 }}>
           {teacherTitle}
         </div>
         <SealSpace
@@ -392,7 +401,9 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
           signatureOffsetXMm={teacherSignatureOffsetXMm}
           signatureOffsetYMm={teacherSignatureOffsetYMm}
         />
-        <div style={{ fontFamily: MOUL }}>{profile.teacherName}</div>
+        <div className="relative" style={{ fontFamily: MOUL, zIndex: 1 }}>
+          {profile.teacherName}
+        </div>
       </div>
     </div>
   );

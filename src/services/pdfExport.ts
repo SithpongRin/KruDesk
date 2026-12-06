@@ -481,7 +481,7 @@ export async function buildPdfFromPngs(
     signature: PdfTeacherSignResult;
   }
 ): Promise<Uint8Array> {
-  const { PDFDocument } = await import('pdf-lib');
+  const { PDFDocument, BlendMode } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const [pageW, pageH] = getPageDimensionsPt(options.pageSize ?? 'A4', options.orientation ?? 'landscape');
 
@@ -519,6 +519,7 @@ export async function buildPdfFromPngs(
         width: box.width,
         height: box.height,
         opacity: STAMP_OPACITY,
+        blendMode: BlendMode.Multiply,
       });
     }
 
@@ -530,13 +531,14 @@ export async function buildPdfFromPngs(
         offsetYMm: activeTeacher.offsetYMm,
       });
       const box = pageStampFracToPdfBox(frac, pageW, pageH);
-      // Crisp pen ink at full opacity (only the stamp uses STAMP_OPACITY).
+      // Crisp pen ink with multiply blend so underlying black printed text stays crisp.
       page.drawImage(embeddedTeacher, {
         x: box.x,
         y: box.y,
         width: box.width,
         height: box.height,
         opacity: 1,
+        blendMode: BlendMode.Multiply,
       });
     }
   }

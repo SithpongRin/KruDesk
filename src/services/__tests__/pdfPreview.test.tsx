@@ -259,6 +259,8 @@ describe('PDF preview («មើលមុន»), resizable stamp & Fit-to-1-Page 
     const done = exportPrintNodesToPdf([pageEl], { fileName: 'stamped.pdf', orientation: 'landscape' });
 
     await waitFor(() => expect(screen.getByTestId('pdf-stamp-box-0')).toBeTruthy());
+    const previewStampImg = screen.getByTestId('pdf-stamp-box-0').querySelector('img')!;
+    expect(previewStampImg.className).toContain('mix-blend-multiply');
 
     const filterFn = toPngMock.mock.calls[0]?.[1]?.filter;
     expect(typeof filterFn).toBe('function');
@@ -356,7 +358,9 @@ describe('PDF preview («មើលមុន»), resizable stamp & Fit-to-1-Page 
       expect(opts.width).toBeCloseTo(expected.width, 6);
       expect(opts.height).toBeCloseTo(expected.height, 6);
       expect(opts.opacity).toBe(1);
+      expect(opts.blendMode).toBe('Multiply');
       expect(drawSpy.mock.calls[1][1]!.opacity).toBeLessThan(1);
+      expect(drawSpy.mock.calls[1][1]!.blendMode).toBe('Multiply');
 
       // Disabled → not embedded.
       drawSpy.mockClear();

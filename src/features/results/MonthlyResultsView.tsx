@@ -1,32 +1,29 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Dexie from 'dexie';
+import React, { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BarChart3, Download, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
-import {
-  resolveScoreConfig,
-  type AbsenceCode,
-  type Profile,
-  type SchoolClass,
-  type ScoreConfig,
-} from '../../types/domain';
-import { buildTakenDatesSet } from '../../lib/attendance';
+import type { Profile, SchoolClass } from '../../types/domain';
 import { formatAverage } from '../../lib/grading';
-import { formatKhmerMonthYear, resolveAcademicMonthKey } from '../../lib/khmerDate';
+import { formatKhmerMonthYear } from '../../lib/khmerDate';
 import { buildExportFileName } from '../../lib/exportFilename';
 import {
   computeAnnualResults,
-  computeMonthlyResults,
-  computeSemesterResults,
   GRADE_COLOR_CLASSES,
   GRADE_ORDER,
-  orderReportRows,
   type MonthlyResultRow,
   type ReportOrderMode,
   type SemesterResultRow,
 } from '../../lib/monthlyResults';
-import { compareKhmerNames } from '../../lib/khmerSort';
+import {
+  buildAcademicMonthOptions,
+  buildMonthlyReportEntries,
+  orderSemesterReportRows,
+  useMonthlyReportData,
+  useScoreConfig,
+  useSemesterReportData,
+  useSyncMonthToAcademicYear,
+} from './reportCardData';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
@@ -84,128 +81,24 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
     return classes.find((c) => c.id === selectedClassId) ?? classes[0];
   }, [classes, selectedClassId]);
 
-  const scoreCfgRow = useLiveQuery(() => db.settings.get('scoreConfig'), []);
-  const scoreConfig: ScoreConfig = useMemo(
-    () => (resolveScoreConfig(scoreCfgRow?.value as Partial<ScoreConfig> | undefined)),
-    [scoreCfgRow]
+  const scoreConfig = useScoreConfig();
+  const { monthData, summary } = useMonthlyReportData(currentClass, selectedMonth, scoreConfig);
+
+  const academicMonthOptions = useMemo(
+    () => buildAcademicMonthOptions(currentClass?.academicYear || profile.academicYear),
+    [currentClass?.academicYear, profile.academicYear]
   );
 
-  const monthData = useLiveQuery(async () => {
-    if (!currentClass?.id) return null;
-    const classId = currentClass.id;
-    const [students, scoreRows, attRows, attSessions] = await Promise.all([
-      db.students.where('classId').equals(classId).toArray(),
-      db.monthlyScores.where('[classId+month]').equals([classId, selectedMonth]).toArray(),
-      db.attendance
-        .where('[classId+date]')
-        .between([classId, `${selectedMonth}-01`], [classId, `${selectedMonth}-31`], true, true)
-        .toArray(),
-      db.attendanceSessions
-        .where('[classId+date]')
-        .between([classId, `${selectedMonth}-01`], [classId, `${selectedMonth}-31`], true, true)
-        .toArray(),
-    ]);
+  useSyncMonthToAcademicYear(currentClass?.id, academicMonthOptions, selectedMonth, setSelectedMonth);
 
-    const scoresByStudent = new Map<number, Record<string, number | null>>();
-    const notesByStudent = new Map<number, string>();
-    for (const r of scoreRows) {
-      scoresByStudent.set(r.studentRef, r.scores);
-      if (r.note) notesByStudent.set(r.studentRef, r.note);
-    }
-
-    const attendanceLookup = new Map<string, AbsenceCode>();
-    for (const a of attRows) {
-      attendanceLookup.set(`${a.studentRef}|${a.date}`, a.status);
-    }
-
-    return {
-      students,
-      scoresByStudent,
-      notesByStudent,
-      attendanceLookup,
-      takenDates: buildTakenDatesSet(attSessions),
-    };
-  }, [currentClass?.id, selectedMonth]);
-
-  const summary = useMemo(() => {
-    if (!currentClass || !monthData) return null;
-    return computeMonthlyResults({
-      students: monthData.students,
-      subjects: currentClass.subjects,
-      month: selectedMonth,
-      scoresByStudent: monthData.scoresByStudent,
-      notesByStudent: monthData.notesByStudent,
-      attendanceLookup: monthData.attendanceLookup,
-      takenDates: monthData.takenDates,
-      scoreConfig,
-    });
-  }, [currentClass, monthData, selectedMonth, scoreConfig]);
-
-  const academicMonthOptions = useMemo(() => {
-    const yearStr = currentClass?.academicYear || profile.academicYear || '2026-2027';
-    const order = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-    return order.map((m) => resolveAcademicMonthKey(yearStr, m));
-  }, [currentClass?.academicYear, profile.academicYear]);
-
-  // If the current month is outside the class academic year, pick the latest month with scores
-  useEffect(() => {
-    if (!currentClass?.id) return;
-    if (academicMonthOptions.includes(selectedMonth)) return;
-    let cancelled = false;
-    db.monthlyScores
-      .where('[classId+month]')
-      .between([currentClass.id, Dexie.minKey], [currentClass.id, Dexie.maxKey])
-      .toArray()
-      .then((rows) => {
-        if (cancelled || rows.length === 0) return;
-        const latest = rows
-          .map((r) => r.month)
-          .sort()
-          .pop();
-        if (latest) setSelectedMonth(latest);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [currentClass?.id, academicMonthOptions, selectedMonth, setSelectedMonth]);
-
-  const semesterData = useLiveQuery(async () => {
-    if (!currentClass?.id || periodMode === 'monthly') return null;
-    const classId = currentClass.id;
-    const [students, monthlyRecords, semesterExams, attendanceRows, attendanceSessions] =
-      await Promise.all([
-        db.students.where('classId').equals(classId).toArray(),
-        db.monthlyScores
-          .where('[classId+month]')
-          .between([classId, Dexie.minKey], [classId, Dexie.maxKey])
-          .toArray(),
-        db.semesterExams
-          .where('[classId+semester]')
-          .between([classId, Dexie.minKey], [classId, Dexie.maxKey])
-          .toArray(),
-        db.attendance.where('classId').equals(classId).toArray(),
-        db.attendanceSessions.where('classId').equals(classId).toArray(),
-      ]);
-    return { students, monthlyRecords, semesterExams, attendanceRows, attendanceSessions };
-  }, [currentClass?.id, periodMode]);
-
-  const semesterSummary = useMemo(() => {
-    if (!currentClass || !semesterData || (periodMode !== 'sem1' && periodMode !== 'sem2')) {
-      return null;
-    }
-    return computeSemesterResults({
-      students: semesterData.students,
-      subjects: currentClass.subjects,
-      academicYear: currentClass.academicYear,
-      semester: periodMode === 'sem1' ? 1 : 2,
-      monthlyRecords: semesterData.monthlyRecords,
-      semesterExams: semesterData.semesterExams,
-      attendanceRows: semesterData.attendanceRows,
-      attendanceSessions: semesterData.attendanceSessions,
-      scoreConfig,
-    });
-  }, [currentClass, semesterData, periodMode, scoreConfig]);
+  const activeSemester: 1 | 2 | null =
+    periodMode === 'sem1' ? 1 : periodMode === 'sem2' ? 2 : null;
+  const { semesterData, semesterSummary } = useSemesterReportData(
+    currentClass,
+    activeSemester,
+    periodMode !== 'monthly',
+    scoreConfig
+  );
 
   const annualSummary = useMemo(() => {
     if (!currentClass || !semesterData || periodMode !== 'annual') return null;
@@ -365,19 +258,12 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
       }
 
       if ((mode === 'sem-report-one' || mode === 'sem-report-all') && semesterSummary) {
-        const rankedRows = semesterSummary.rows.filter((r) => r.rank !== null);
         const selectedRows =
           mode === 'sem-report-one'
             ? singleSemRow
               ? [singleSemRow]
               : []
-            : reportOrder === 'rank'
-              ? rankedRows
-              : [...rankedRows].sort(
-                  (a, b) =>
-                    a.student.order - b.student.order ||
-                    compareKhmerNames(a.student.nameKm, b.student.nameKm)
-                );
+            : orderSemesterReportRows(semesterSummary.rows, reportOrder);
         if (selectedRows.length === 0) {
           addToast({
             type: 'error',
@@ -429,13 +315,21 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
       }
 
       if (mode === 'report-one' || mode === 'report-all') {
-        const selectedRows =
+        const entries =
           mode === 'report-one'
             ? singleRow
-              ? [singleRow]
+              ? [
+                  {
+                    row: singleRow,
+                    scores:
+                      (singleRow.student.id !== undefined &&
+                        monthData.scoresByStudent.get(singleRow.student.id)) ||
+                      {},
+                  },
+                ]
               : []
-            : orderReportRows(summary.rows, reportOrder);
-        if (selectedRows.length === 0) {
+            : buildMonthlyReportEntries(summary, monthData.scoresByStudent, reportOrder);
+        if (entries.length === 0) {
           addToast({
             type: 'error',
             title: 'គ្មានទិន្នន័យពិន្ទុ',
@@ -443,11 +337,6 @@ export const MonthlyResultsView: React.FC<MonthlyResultsViewProps> = ({ profile 
           });
           return;
         }
-        const entries: StudentReportEntry[] = selectedRows.map((row) => ({
-          row,
-          scores:
-            (row.student.id !== undefined && monthData.scoresByStudent.get(row.student.id)) || {},
-        }));
 
         setPrintReportData({ entries, signOptions });
         await new Promise((r) => setTimeout(r, 80));

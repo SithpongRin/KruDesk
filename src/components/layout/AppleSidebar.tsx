@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   ClipboardList,
   BarChart3,
+  FileText,
   Trophy,
   Award,
   CreditCard,
@@ -43,6 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'attendance', label: 'បញ្ជីវត្តមាន', icon: <CalendarCheck size={18} /> },
   { id: 'scores', label: 'បញ្ជីពិន្ទុ', icon: <ClipboardList size={18} /> },
   { id: 'monthlyResults', label: 'លទ្ធផលប្រចាំខែ', icon: <BarChart3 size={18} /> },
+  { id: 'reportCards', label: 'សិក្សាបត្រ', icon: <FileText size={18} /> },
   { id: 'honorRoll', label: 'តារាងកិត្តិយស', icon: <Trophy size={18} /> },
   { id: 'certificates', label: 'ប័ណ្ណសរសើរ', icon: <Award size={18} /> },
   { id: 'cards', label: 'កាតសិស្ស', icon: <CreditCard size={18} /> },
@@ -92,7 +94,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   {
     id: 'attendanceScores',
     label: 'វត្តមាន និងពិន្ទុ',
-    items: ['attendance', 'scores', 'monthlyResults'],
+    items: ['attendance', 'scores', 'monthlyResults', 'reportCards'],
   },
   { id: 'honors', label: 'កិត្តិយស និងរង្វាន់', items: ['honorRoll', 'certificates'] },
   { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty'] },
@@ -102,57 +104,73 @@ export const NAV_BOTTOM_ITEMS: readonly ActiveView[] = ['adminUsers', 'settings'
 
 export const SIDEBAR_SECTIONS_STORAGE_KEY = 'krudesk.sidebarSections';
 
-export type SectionOpenState = Record<NavSectionId, boolean>;
-
-export function defaultSectionState(): SectionOpenState {
-  return { studentsClass: true, attendanceScores: true, honors: true, classWork: true };
-}
+const VALID_SECTION_IDS = new Set<string>(NAV_SECTIONS.map((s) => s.id));
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
 function getStorage(): StorageLike | null {
   try {
-    return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+    if (
+      typeof window !== 'undefined' &&
+      window.localStorage &&
+      typeof window.localStorage.getItem === 'function' &&
+      typeof window.localStorage.setItem === 'function'
+    ) {
+      return window.localStorage;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-export function loadSectionState(storage: StorageLike | null = getStorage()): SectionOpenState {
-  const state = defaultSectionState();
-  if (!storage) return state;
-  try {
-    const raw = storage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY);
-    if (!raw) return state;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    for (const section of NAV_SECTIONS) {
-      if (typeof parsed?.[section.id] === 'boolean') state[section.id] = parsed[section.id] as boolean;
-    }
-  } catch {
-    /* ignore corrupt value */
-  }
-  return state;
+export function findSectionForView(view: ActiveView): NavSectionId | null {
+  const match = NAV_SECTIONS.find((s) => s.items.includes(view));
+  return match ? match.id : null;
 }
 
-export function saveSectionState(
-  state: SectionOpenState,
+export function toggleAccordionSection(
+  current: NavSectionId | null,
+  clicked: NavSectionId
+): NavSectionId | null {
+  return current === clicked ? null : clicked;
+}
+
+/**
+ * Loads the single open section ID from localStorage.
+ * Gracefully migrates old object format `{studentsClass:true,...}` or corrupt values
+ * by falling back to the section containing `activeView` (or `null` if none).
+ */
+export function loadOpenSection(
+  activeView: ActiveView,
+  storage: StorageLike | null = getStorage()
+): NavSectionId | null {
+  const fallback = findSectionForView(activeView);
+  if (!storage) return fallback;
+  try {
+    const raw = storage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY);
+    if (raw === null) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null) return null;
+    if (typeof parsed === 'string' && VALID_SECTION_IDS.has(parsed)) {
+      return parsed as NavSectionId;
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveOpenSection(
+  openSection: NavSectionId | null,
   storage: StorageLike | null = getStorage()
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(state));
+    storage.setItem(SIDEBAR_SECTIONS_STORAGE_KEY, JSON.stringify(openSection));
   } catch {
     /* storage full / blocked */
   }
-}
-
-/** The section containing the active view is always shown expanded. */
-export function isSectionExpanded(
-  section: NavSection,
-  state: SectionOpenState,
-  activeView: ActiveView
-): boolean {
-  return section.items.includes(activeView) || state[section.id] !== false;
 }
 
 export const PHONE_ALLOWED_VIEWS: readonly ActiveView[] = [
@@ -187,29 +205,41 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
   } = useAppStore();
   const { isAdmin, pendingUsersCount } = useAuthStore();
   const navItems = getNavItems(isAdmin);
-  const [sectionState, setSectionState] = React.useState<SectionOpenState>(() =>
-    loadSectionState()
+  const [openSection, setOpenSection] = React.useState<NavSectionId | null>(() =>
+    loadOpenSection(activeView)
   );
+  const prevActiveViewRef = React.useRef<ActiveView>(activeView);
+
+  React.useEffect(() => {
+    if (prevActiveViewRef.current === activeView) return;
+    prevActiveViewRef.current = activeView;
+    const targetSection = findSectionForView(activeView);
+    if (targetSection !== null) {
+      setOpenSection(targetSection);
+      saveOpenSection(targetSection);
+    }
+  }, [activeView]);
 
   const toggleSection = (id: NavSectionId) => {
-    setSectionState((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      saveSectionState(next);
+    setOpenSection((prev) => {
+      const next = toggleAccordionSection(prev, id);
+      saveOpenSection(next);
       return next;
     });
   };
 
   const findItem = (id: ActiveView) => navItems.find((item) => item.id === id);
 
-  const renderItem = (item: NavItem) => {
+  const renderItem = (item: NavItem, tabIndex?: number) => {
     const isActive = activeView === item.id;
     return (
       <button
         key={item.id}
         type="button"
+        tabIndex={tabIndex}
         onClick={() => setActiveView(item.id)}
         className={clsx(
-          'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all duration-150 group text-left active:scale-[0.98]',
+          'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all duration-150 motion-reduce:transition-none group text-left active:scale-[0.98]',
           isActive
             ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.25)]'
             : 'text-[#1d1d1f] dark:text-[#e5e5ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -241,11 +271,11 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
     );
   };
 
-  const renderItems = (ids: readonly ActiveView[]) =>
+  const renderItems = (ids: readonly ActiveView[], tabIndex?: number) =>
     ids
       .map(findItem)
       .filter((item): item is NavItem => Boolean(item))
-      .map(renderItem);
+      .map((item) => renderItem(item, tabIndex));
 
   const renderNavContent = () => (
     <>
@@ -268,26 +298,56 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
         <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1" data-testid="sidebar-nav">
           {renderItems(NAV_TOP_ITEMS)}
           {NAV_SECTIONS.map((section) => {
-            const expanded = isSectionExpanded(section, sectionState, activeView);
-            const locked = section.items.includes(activeView);
+            const expanded = openSection === section.id;
+            const containsActive = section.items.includes(activeView);
+            const panelId = `sidebar-section-panel-${section.id}`;
             return (
               <div key={section.id} className="pt-2" data-testid={`sidebar-section-${section.id}`}>
                 <button
                   type="button"
-                  onClick={() => !locked && toggleSection(section.id)}
+                  onClick={() => toggleSection(section.id)}
                   aria-expanded={expanded}
-                  className={clsx(
-                    'w-full flex items-center justify-between px-3.5 py-1 font-kantumruy text-[11px] font-medium text-[#86868b] dark:text-[#98989d] rounded-lg',
-                    locked ? 'cursor-default' : 'hover:text-[#1d1d1f] dark:hover:text-white'
-                  )}
+                  aria-controls={panelId}
+                  className="w-full flex items-center justify-between px-3.5 py-1.5 font-kantumruy text-[11px] font-medium text-[#86868b] dark:text-[#98989d] rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1d1d1f] dark:hover:text-white transition-colors duration-150 motion-reduce:transition-none"
                 >
-                  <span>{section.label}</span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="truncate">{section.label}</span>
+                    {!expanded && containsActive && (
+                      <span
+                        data-testid={`sidebar-section-dot-${section.id}`}
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[#0071e3] shrink-0"
+                      />
+                    )}
+                  </span>
                   <ChevronDown
                     size={13}
-                    className={clsx('transition-transform', !expanded && '-rotate-90')}
+                    className={clsx(
+                      'shrink-0 transition-transform duration-[220ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
+                      !expanded && '-rotate-90'
+                    )}
                   />
                 </button>
-                {expanded && <div className="mt-1 space-y-1">{renderItems(section.items)}</div>}
+                <div
+                  id={panelId}
+                  aria-hidden={!expanded}
+                  inert={!expanded}
+                  className={clsx(
+                    'grid transition-[grid-template-rows] duration-[220ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
+                    expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                  )}
+                >
+                  <div className="overflow-hidden min-h-0">
+                    <div
+                      className={clsx(
+                        'pt-1 space-y-1 transition-[opacity,transform] duration-[220ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
+                        expanded ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1'
+                      )}
+                    >
+                      {renderItems(section.items, expanded ? undefined : -1)}
+                    </div>
+                  </div>
+                </div>
               </div>
             );
           })}

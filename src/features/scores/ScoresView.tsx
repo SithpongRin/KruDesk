@@ -71,8 +71,10 @@ import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
+import { DocumentSignDialog } from '../../components/common/DocumentSignDialog';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ExportDialog, type ExportFormat } from '../../components/common/ExportDialog';
+import { type DocumentSignOptions } from '../../print/DocumentSignature';
 import {
   MonthlyScoreSheet,
   type MonthlyScoreSheetPageData,
@@ -260,12 +262,14 @@ type PrintStageState =
       students: Student[];
       sheets: MonthlyScoreSheetPageData[];
       orientation: PageOrientation;
+      signOptions?: DocumentSignOptions;
     }
   | {
       kind: 'semester';
       cls: SchoolClass;
       summaries: SemesterStudentSummary[];
       paperSize: PaperSize;
+      signOptions?: DocumentSignOptions;
     };
 
 export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
@@ -1101,19 +1105,28 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
   const [exportOpen, setExportOpen] = useState(false);
   const pdfStageRef = useRef<HTMLDivElement>(null);
   const [printStage, setPrintStage] = useState<PrintStageState | null>(null);
+  const [pendingExport, setPendingExport] = useState<{
+    format: 'pdf' | 'print';
+    classId: number;
+    months: string[];
+    paperSize?: PaperSize;
+    orientation?: PageOrientation;
+  } | null>(null);
 
-  const handleExport = async ({
+  const executeExport = async ({
     format,
     classId,
     months,
     paperSize = 'A4',
     orientation = 'landscape',
+    signOptions,
   }: {
     format: ExportFormat;
     classId: number;
     months: string[];
     paperSize?: PaperSize;
     orientation?: PageOrientation;
+    signOptions?: DocumentSignOptions;
   }) => {
     await flushPendingSaves();
     const cls = classes?.find((c) => c.id === classId);
@@ -1155,7 +1168,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
         return;
       }
 
-      setPrintStage({ kind: 'semester', cls, summaries, paperSize });
+      setPrintStage({ kind: 'semester', cls, summaries, paperSize, signOptions });
       await new Promise((r) => setTimeout(r, 80));
       await nextPaint();
 
@@ -1251,7 +1264,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
       return;
     }
 
-    setPrintStage({ kind: 'monthly', cls, students: sortedClsStudents, sheets, orientation });
+    setPrintStage({ kind: 'monthly', cls, students: sortedClsStudents, sheets, orientation, signOptions });
     await new Promise((r) => setTimeout(r, 80));
     await nextPaint();
 
@@ -1373,7 +1386,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 disabled={currentClass?.id == null || (allStudents?.length ?? 0) === 0}
                 onClick={() =>
                   currentClass?.id != null &&
-                  void handleExport({ format: 'print', classId: currentClass.id, months: [selectedMonth] })
+                  setPendingExport({ format: 'print', classId: currentClass.id, months: [selectedMonth] })
                 }
               >
                 បោះពុម្ព
@@ -2351,7 +2364,40 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
         showPaperSizePicker={activeTab === 'semester'}
         showOrientationPicker={activeTab !== 'semester'}
         defaultMonth={selectedMonth}
-        onExport={handleExport}
+        onExport={async (req) => {
+          if (req.format === 'excel') {
+            await executeExport(req);
+            return;
+          }
+          setPendingExport({
+            format: req.format,
+            classId: req.classId,
+            months: req.months,
+            paperSize: req.paperSize,
+            orientation: req.orientation,
+          });
+        }}
+      />
+
+      <DocumentSignDialog
+        isOpen={pendingExport !== null}
+        onClose={() => setPendingExport(null)}
+        title={
+          pendingExport?.format === 'print'
+            ? 'កំណត់ហត្ថលេខា និងត្រា (បោះពុម្ពតារាងពិន្ទុ)'
+            : 'កំណត់ហត្ថលេខា និងត្រា (PDF តារាងពិន្ទុ)'
+        }
+        subtitle={(() => {
+          const target = classes?.find((c) => c.id === pendingExport?.classId) ?? currentClass;
+          return target ? `ថ្នាក់ទី ${target.name}` : undefined;
+        })()}
+        month={pendingExport?.months[pendingExport.months.length - 1] ?? selectedMonth}
+        intent={pendingExport?.format === 'print' ? 'print' : 'export'}
+        onConfirm={async (signOptions) => {
+          const req = pendingExport;
+          setPendingExport(null);
+          if (req) await executeExport({ ...req, signOptions });
+        }}
       />
 
       {/* Off-screen PDF capture & print portal */}
@@ -2378,6 +2424,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 scoreConfig={scoreConfig}
                 orientation={printStage.orientation}
                 useKhmerDigits={useKhmerNumerals}
+                signOptions={printStage.signOptions}
               />
             ) : (
               <SemesterSheet
@@ -2387,6 +2434,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 scoreConfig={scoreConfig}
                 paperSize={printStage.paperSize}
                 useKhmerDigits={useKhmerNumerals}
+                signOptions={printStage.signOptions}
               />
             )}
           </div>
@@ -2401,6 +2449,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 scoreConfig={scoreConfig}
                 orientation={printStage.orientation}
                 useKhmerDigits={useKhmerNumerals}
+                signOptions={printStage.signOptions}
               />
             ) : (
               <SemesterSheet
@@ -2410,6 +2459,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                 scoreConfig={scoreConfig}
                 paperSize={printStage.paperSize}
                 useKhmerDigits={useKhmerNumerals}
+                signOptions={printStage.signOptions}
               />
             )}
           </PrintPortal>

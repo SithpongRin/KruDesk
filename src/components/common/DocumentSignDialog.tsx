@@ -40,8 +40,8 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
   const [lunarDate, setLunarDate] = useState('');
   const [place, setPlace] = useState('');
   const [gregorianDate, setGregorianDate] = useState(() => toLocalDateKey());
-  // Teacher's default (2026-11-20): day and month left blank, written by hand after printing.
-  const [handwrittenDate, setHandwrittenDate] = useState(true);
+  // Default: prefill today's Gregorian date; teacher can opt in to leave date blank for handwriting.
+  const [handwrittenDate, setHandwrittenDate] = useState(false);
   // Director's stamp/signature: only offered when uploaded in Settings; off unless ticked.
   const [seal, setSeal] = useState<{
     stamp?: SealImage;
@@ -63,10 +63,10 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
     if (!isOpen) return;
     let cancelled = false;
     setGregorianDate(toLocalDateKey());
+    setHandwrittenDate(false);
     Promise.all([
       getSetting<string>('documentPlace'),
       getSetting<string>('documentLunarDate'),
-      getSetting<boolean>('documentDateHandwritten'),
       getSetting<unknown>('directorStamp'),
       getSetting<unknown>('directorSignature'),
       getSetting<unknown>('teacherSignature'),
@@ -81,7 +81,6 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
         ([
           savedPlace,
           savedLunar,
-          savedHandwritten,
           stamp,
           signature,
           teacher,
@@ -108,7 +107,6 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
           setTeacherOffsetYMm(clampStampOffsetMm(savedTeacherOy ?? 0));
           if (savedPlace) setPlace(savedPlace);
           if (savedLunar) setLunarDate(savedLunar);
-          if (typeof savedHandwritten === 'boolean') setHandwrittenDate(savedHandwritten);
         }
       )
       .catch(() => {});
@@ -124,7 +122,6 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
       await Promise.all([
         setSetting('documentPlace', place.trim()).catch(() => {}),
         setSetting('documentLunarDate', lunarDate.trim()).catch(() => {}),
-        setSetting('documentDateHandwritten', handwrittenDate).catch(() => {}),
       ]);
       await onConfirm({
         month,

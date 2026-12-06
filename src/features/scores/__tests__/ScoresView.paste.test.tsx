@@ -2,9 +2,10 @@
 import 'fake-indexeddb/auto';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
+import { toLocalDateKey } from '../../../lib/khmerDate';
 import { ScoresView } from '../ScoresView';
 import type { Profile, Subject } from '../../../types/domain';
 
@@ -153,9 +154,16 @@ describe('ScoresView Excel paste, validation & persistence', () => {
     await waitFor(() => expect((printBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(printBtn);
 
+    const dialog = await screen.findByRole('dialog');
+    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLInputElement;
+    expect(dateInput.value).toBe(toLocalDateKey());
+    fireEvent.change(within(dialog).getByLabelText('ទីកន្លែង'), { target: { value: 'ភ្នំពេញ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'បោះពុម្ព' }));
+
     await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
     expect(document.body.classList.contains('krudesk-printing')).toBe(true);
     expect(screen.getByTestId('print-portal')).toBeTruthy();
+    expect(within(screen.getByTestId('print-portal')).getAllByText(/ភ្នំពេញ/).length).toBeGreaterThan(0);
     expect(document.getElementById('krudesk-dynamic-print-page-style')?.textContent).toContain(
       'size: A4 landscape'
     );

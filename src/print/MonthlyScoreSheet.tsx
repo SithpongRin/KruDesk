@@ -14,7 +14,11 @@ import { getActiveStudentsOrdered } from '../lib/attendance';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
 import type { PageOrientation } from '../services/pdfExport';
 import { RotatedHeaderText } from './RotatedHeaderText';
-import { DocumentSignature, estimateSignatureBlockHeightMm } from './DocumentSignature';
+import {
+  DocumentSignature,
+  estimateSignatureBlockHeightMm,
+  type DocumentSignOptions,
+} from './DocumentSignature';
 import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
@@ -35,6 +39,7 @@ interface MonthlyScoreSheetProps {
   scoreConfig: ScoreConfig;
   orientation?: PageOrientation;
   useKhmerDigits?: boolean;
+  signOptions?: DocumentSignOptions;
 }
 
 const MAX_ROWS_PER_PAGE = 45;
@@ -84,6 +89,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
   scoreConfig,
   orientation = 'landscape',
   useKhmerDigits = false,
+  signOptions,
 }) => {
   const fmt = (val: number | string) =>
     useKhmerDigits ? toKhmerNumerals(val) : toArabicNumerals(String(val));
@@ -598,6 +604,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                 <div style={{ marginTop: `${sign.marginTopMm}mm` }}>
                   <DocumentSignature
                     profile={profile}
+                    signOptions={signOptions}
                     fontSizePt={sign.fontPt}
                     gapMm={sign.gapMm}
                     ptMm={sign.ptMm}

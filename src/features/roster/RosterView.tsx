@@ -13,9 +13,11 @@ import { AppleBadge } from '../../components/common/AppleBadge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { RosterSheet } from '../../print/RosterSheet';
+import { type DocumentSignOptions } from '../../print/DocumentSignature';
 import { exportRosterExcel } from '../../services/excelExport';
 import { exportPrintNodesToPdf, nextPaint, ensurePrintFontsReady } from '../../services/pdfExport';
 import { printPortalContent } from '../../services/directPrint';
+import { DocumentSignDialog } from '../../components/common/DocumentSignDialog';
 import { PrintPortal } from '../../components/common/PrintPortal';
 
 interface RosterViewProps {
@@ -26,6 +28,7 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
   const {
     selectedClassId,
     setSelectedClassId,
+    selectedMonth,
     useKhmerNumerals,
     setActiveView,
     addToast,
@@ -65,21 +68,24 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
 
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'print' | 'pdf' | null>(null);
   const [printData, setPrintData] = useState<{
     cls: SchoolClass;
     students: Student[];
+    signOptions?: DocumentSignOptions;
   } | null>(null);
   const pdfStageRef = useRef<HTMLDivElement>(null);
   const [directPrintData, setDirectPrintData] = useState<{
     cls: SchoolClass;
     students: Student[];
+    signOptions?: DocumentSignOptions;
   } | null>(null);
 
-  const handleDirectPrint = async () => {
+  const handleDirectPrint = async (signOptions?: DocumentSignOptions) => {
     if (!currentClass) return;
     setIsExportMenuOpen(false);
     try {
-      setDirectPrintData({ cls: currentClass, students: activeStudents });
+      setDirectPrintData({ cls: currentClass, students: activeStudents, signOptions });
       await new Promise((r) => setTimeout(r, 80));
       await nextPaint();
       await printPortalContent('A4', 'landscape', () => setDirectPrintData(null));
@@ -94,12 +100,12 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
     }
   };
 
-  const handleExportPdf = async () => {
+  const handleExportPdf = async (signOptions?: DocumentSignOptions) => {
     if (!currentClass) return;
     setIsExportMenuOpen(false);
     setIsExporting(true);
     try {
-      setPrintData({ cls: currentClass, students: activeStudents });
+      setPrintData({ cls: currentClass, students: activeStudents, signOptions });
       await new Promise((r) => setTimeout(r, 80));
       await nextPaint();
       await ensurePrintFontsReady();
@@ -211,7 +217,10 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
               size="sm"
               icon={<Printer size={14} />}
               disabled={activeStudents.length === 0 || isExporting}
-              onClick={() => void handleDirectPrint()}
+              onClick={() => {
+                setIsExportMenuOpen(false);
+                setPendingAction('print');
+              }}
             >
               បោះពុម្ព
             </AppleButton>
@@ -231,7 +240,10 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
                 <div className="absolute right-0 mt-1.5 w-44 rounded-2xl bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] shadow-xl py-1.5 z-30">
                   <button
                     type="button"
-                    onClick={() => void handleExportPdf()}
+                    onClick={() => {
+                      setIsExportMenuOpen(false);
+                      setPendingAction('pdf');
+                    }}
                     className="w-full px-3.5 py-2 text-left text-xs text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2"
                   >
                     <FileText size={14} className="text-[#ff3b30]" />
@@ -340,6 +352,25 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
         </AppleCard>
       )}
 
+      <DocumentSignDialog
+        isOpen={pendingAction !== null}
+        onClose={() => setPendingAction(null)}
+        title={
+          pendingAction === 'print'
+            ? 'កំណត់ហត្ថលេខា និងត្រា (បោះពុម្ពបញ្ជីហៅឈ្មោះ)'
+            : 'កំណត់ហត្ថលេខា និងត្រា (PDF បញ្ជីហៅឈ្មោះ)'
+        }
+        subtitle={`ថ្នាក់ទី ${currentClass.name}`}
+        month={selectedMonth}
+        intent={pendingAction === 'print' ? 'print' : 'export'}
+        onConfirm={async (signOptions) => {
+          const action = pendingAction;
+          setPendingAction(null);
+          if (action === 'print') await handleDirectPrint(signOptions);
+          else if (action === 'pdf') await handleExportPdf(signOptions);
+        }}
+      />
+
       {/* Offscreen PDF Print Stage */}
       {printData && (
         <div
@@ -352,6 +383,7 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
             students={printData.students}
             profile={profile}
             useKhmerDigits={useKhmerNumerals}
+            signOptions={printData.signOptions}
           />
         </div>
       )}
@@ -363,6 +395,7 @@ export const RosterView: React.FC<RosterViewProps> = ({ profile }) => {
             students={directPrintData.students}
             profile={profile}
             useKhmerDigits={useKhmerNumerals}
+            signOptions={directPrintData.signOptions}
           />
         </PrintPortal>
       )}

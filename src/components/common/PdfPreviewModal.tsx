@@ -759,7 +759,7 @@ export const PdfPreviewModal: React.FC = () => {
                       alt=""
                       role="presentation"
                       draggable={false}
-                      className="w-full h-full object-contain pointer-events-none select-none"
+                      className="w-full h-full object-contain pointer-events-none select-none mix-blend-multiply"
                       style={{ opacity: STAMP_OPACITY }}
                     />
 
@@ -811,7 +811,7 @@ export const PdfPreviewModal: React.FC = () => {
                       alt=""
                       role="presentation"
                       draggable={false}
-                      className="w-full h-full object-contain pointer-events-none select-none"
+                      className="w-full h-full object-contain pointer-events-none select-none mix-blend-multiply"
                       style={{ opacity: 1 }}
                     />
 

@@ -10,6 +10,7 @@ export type ActiveView =
   | 'attendance'
   | 'scores'
   | 'monthlyResults'
+  | 'reportCards'
   | 'honorRoll'
   | 'certificates'
   | 'cards'

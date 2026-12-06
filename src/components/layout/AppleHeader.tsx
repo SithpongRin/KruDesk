@@ -17,6 +17,7 @@ const VIEW_TITLES: Record<ActiveView, string> = {
   attendance: 'បញ្ជីវត្តមាន',
   scores: 'បញ្ជីពិន្ទុ',
   monthlyResults: 'លទ្ធផលប្រចាំខែ',
+  reportCards: 'សិក្សាបត្រ',
   honorRoll: 'តារាងកិត្តិយស',
   certificates: 'ប័ណ្ណសរសើរ',
   cards: 'កាតសិស្ស',
