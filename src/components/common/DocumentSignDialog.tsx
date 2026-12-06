@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getSetting, setSetting } from '../../db/database';
 import { formatKhmerMonthYear, toLocalDateKey } from '../../lib/khmerDate';
+import { formatKhmerLunarLine, getKhmerLunarDate } from '../../lib/khmerLunar';
 import type { DocumentSignOptions } from '../../print/DocumentSignature';
 import {
   DEFAULT_STAMP_SCALE,
@@ -24,6 +25,16 @@ interface DocumentSignDialogProps {
   children?: React.ReactNode;
 }
 
+function computeLunarText(dateKey: string, isHandwritten: boolean): string {
+  const safeKey =
+    dateKey && /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : toLocalDateKey();
+  try {
+    return formatKhmerLunarLine(getKhmerLunarDate(safeKey), { handwritten: isHandwritten });
+  } catch {
+    return '';
+  }
+}
+
 export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
   isOpen,
   onClose,
@@ -37,11 +48,12 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
 }) => {
   const resolvedConfirmLabel =
     confirmLabel ?? (intent === 'print' ? 'បោះពុម្ព' : 'បង្កើតឯកសារ');
-  const [lunarDate, setLunarDate] = useState('');
   const [place, setPlace] = useState('');
   const [gregorianDate, setGregorianDate] = useState(() => toLocalDateKey());
   // Default: prefill today's Gregorian date; teacher can opt in to leave date blank for handwriting.
   const [handwrittenDate, setHandwrittenDate] = useState(false);
+  const [lunarEditedManually, setLunarEditedManually] = useState(false);
+  const [lunarDate, setLunarDate] = useState(() => computeLunarText(toLocalDateKey(), false));
   // Director's stamp/signature: only offered when uploaded in Settings; off unless ticked.
   const [seal, setSeal] = useState<{
     stamp?: SealImage;
@@ -62,11 +74,13 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    setGregorianDate(toLocalDateKey());
+    const today = toLocalDateKey();
+    setGregorianDate(today);
     setHandwrittenDate(false);
+    setLunarEditedManually(false);
+    setLunarDate(computeLunarText(today, false));
     Promise.all([
       getSetting<string>('documentPlace'),
-      getSetting<string>('documentLunarDate'),
       getSetting<unknown>('directorStamp'),
       getSetting<unknown>('directorSignature'),
       getSetting<unknown>('teacherSignature'),
@@ -80,7 +94,6 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
       .then(
         ([
           savedPlace,
-          savedLunar,
           stamp,
           signature,
           teacher,
@@ -106,7 +119,6 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
           setTeacherOffsetXMm(clampStampOffsetMm(savedTeacherOx ?? 0));
           setTeacherOffsetYMm(clampStampOffsetMm(savedTeacherOy ?? 0));
           if (savedPlace) setPlace(savedPlace);
-          if (savedLunar) setLunarDate(savedLunar);
         }
       )
       .catch(() => {});
@@ -183,22 +195,37 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
     >
       <form id="doc-sign-form" onSubmit={handleSubmit} className="space-y-3.5">
         <div>
-          <label
-            htmlFor="doc-sign-lunar"
-            className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
-          >
-            ថ្ងៃខែចន្ទគតិ
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label
+              htmlFor="doc-sign-lunar"
+              className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
+            >
+              ថ្ងៃខែចន្ទគតិ
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setLunarEditedManually(false);
+                setLunarDate(computeLunarText(gregorianDate, handwrittenDate));
+              }}
+              className="text-[11px] font-medium text-[#0071e3] hover:underline"
+            >
+              គណនាឡើងវិញ
+            </button>
+          </div>
           <input
             id="doc-sign-lunar"
             type="text"
             value={lunarDate}
-            onChange={(e) => setLunarDate(e.target.value)}
+            onChange={(e) => {
+              setLunarDate(e.target.value);
+              setLunarEditedManually(true);
+            }}
             placeholder="ឧ. ថ្ងៃ.............ខែ...............ឆ្នាំ មមី អដ្ឋស័ក ព.ស. ២៥៧០"
             className="w-full px-3 py-2 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
           />
           <p className="text-[11px] text-[#86868b] mt-1">
-            វាយម្ដងប៉ុណ្ណោះ — កម្មវិធីចងចាំ ហើយប្រើលើឯកសារទាំងអស់។ ទុកទទេ ដើម្បីបង្ហាញបន្ទាត់ចុចៗ។
+            គណនាដោយស្វ័យប្រវត្តិពីកាលបរិច្ឆេទសុរិយគតិ និងអាចកែសម្រួលបាន។ ទុកទទេ ដើម្បីបង្ហាញបន្ទាត់ចុចៗ។
           </p>
         </div>
 
@@ -232,7 +259,13 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
               type="date"
               disabled={handwrittenDate}
               value={gregorianDate}
-              onChange={(e) => setGregorianDate(e.target.value)}
+              onChange={(e) => {
+                const nextDate = e.target.value;
+                setGregorianDate(nextDate);
+                if (!lunarEditedManually && nextDate) {
+                  setLunarDate(computeLunarText(nextDate, handwrittenDate));
+                }
+              }}
               className="disabled:opacity-40 w-full px-3 py-2 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
             />
           </div>
@@ -242,7 +275,13 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
           <input
             type="checkbox"
             checked={handwrittenDate}
-            onChange={(e) => setHandwrittenDate(e.target.checked)}
+            onChange={(e) => {
+              const nextHandwritten = e.target.checked;
+              setHandwrittenDate(nextHandwritten);
+              if (!lunarEditedManually) {
+                setLunarDate(computeLunarText(gregorianDate, nextHandwritten));
+              }
+            }}
             className="w-4 h-4 accent-[#0071e3]"
           />
           ទុកថ្ងៃទី និងខែទទេ ដើម្បីសរសេរដៃ (ឧ. «ថ្ងៃទី...........ខែ.........ឆ្នាំ ២០២៦»)
