@@ -985,10 +985,26 @@ export async function renderFrontCardToCanvas(
     ctx.font = `normal ${fMoul2}px ${FONT_MOUL}`;
     ctx.fillText(template.countryHeaderKm2, cx + cw / 2, curY);
 
-    // Flourish divider
+    // Flourish divider: draw the flourish chosen in the designer (template.flourishUrl)
     curY += fMoul2 + 3.5 * sRatio;
-    ctx.font = `bold ${Math.round(11 * sRatio)}px sans-serif`;
-    ctx.fillText('៚', cx + cw / 2, curY);
+    try {
+      const flImg = await loadImage(resolveFlourishUrl(template.flourishUrl));
+      const natW = flImg.naturalWidth || flImg.width || 1;
+      const natH = flImg.naturalHeight || flImg.height || 1;
+      const aspect = natW / natH;
+      let flH = 9 * sRatio;
+      let flW = flH * aspect;
+      const maxFlW = 110 * sRatio;
+      if (flW > maxFlW) {
+        flW = maxFlW;
+        flH = flW / aspect;
+      }
+      ctx.drawImage(flImg, cx + cw / 2 - flW / 2, curY, flW, flH);
+    } catch (e) {
+      // Fallback: old glyph divider when the flourish image cannot be loaded
+      ctx.font = `bold ${Math.round(11 * sRatio)}px sans-serif`;
+      ctx.fillText('៚', cx + cw / 2, curY);
+    }
 
     // Ministry & Province
     curY += 13 * sRatio;
