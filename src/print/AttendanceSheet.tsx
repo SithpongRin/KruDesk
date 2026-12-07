@@ -50,10 +50,10 @@ const COMPACT_ROWS = 25;
  * page, 14 mm at 36–39 rows (middle tier with tighter cells), 16 mm at 26–35 rows, 20 mm otherwise.
  */
 function signLayoutForRows(rows: number) {
-  if (rows > DENSE_ROWS) return { gapMm: 14, fontPt: 7.8, marginTopMm: 0, ptMm: 0.8 };
-  if (rows > 35) return { gapMm: 14, fontPt: 9.5, marginTopMm: 0, ptMm: 1.2 };
-  if (rows > COMPACT_ROWS) return { gapMm: 16, fontPt: 9.5, marginTopMm: 0.5, ptMm: 1.2 };
-  return { gapMm: 20, fontPt: 10.5, marginTopMm: 2, ptMm: undefined };
+  if (rows > DENSE_ROWS) return { gapMm: 14, fontPt: 7.8, dateFontPt: 10, marginTopMm: 0, ptMm: 0.8 };
+  if (rows > 35) return { gapMm: 14, fontPt: 9.5, dateFontPt: 11, marginTopMm: 0, ptMm: 1.2 };
+  if (rows > COMPACT_ROWS) return { gapMm: 16, fontPt: 9.5, dateFontPt: 11, marginTopMm: 0.5, ptMm: 1.2 };
+  return { gapMm: 20, fontPt: 10.5, dateFontPt: 11, marginTopMm: 2, ptMm: undefined };
 }
 
 /** Height of the signature block (with its top margin) — what the last page must keep free. */
@@ -61,7 +61,12 @@ function signBlockMm(rows: number): number {
   const sign = signLayoutForRows(rows);
   return (
     sign.marginTopMm +
-    estimateSignatureBlockHeightMm({ gapMm: sign.gapMm, fontSizePt: sign.fontPt, ptMm: sign.ptMm })
+    estimateSignatureBlockHeightMm({
+      gapMm: sign.gapMm,
+      fontSizePt: sign.fontPt,
+      dateFontPt: sign.dateFontPt,
+      ptMm: sign.ptMm,
+    })
   );
 }
 
@@ -97,22 +102,22 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
     items: activeStudents,
     maxRowsPerPage: MAX_ROWS_PER_PAGE,
     nonLastPageBudgetMm: 176,
-    // Rows + signature area measured at 180 mm (after the daily-total row); keep the signature block free.
-    lastPageBudgetMm: 178 - signBlockMm(activeStudents.length),
+    // Rows + signature area measured at ~182 mm (after the daily-total row); keep the signature block free.
+    lastPageBudgetMm: 182 - signBlockMm(activeStudents.length),
     getRowHeightMm: (s) => {
       const nameLines = estimateWrappedLines(s.nameKm, nameColWidthMm - 1.5, 6.0, 2);
       const idLines = estimateWrappedLines(fmt(s.studentId), idColWidthMm - 1, 6.0, 2);
       const lines = Math.max(nameLines, idLines);
       const dense = activeStudents.length > DENSE_ROWS;
-      // Dense rows render 3.2 mm (line-height 1.12, no cell padding); a 2-line name about 4 mm.
-      // Rendered: middle tier 3.8 mm, otherwise about 4.3 mm.
       const singleH = dense
-        ? 3.25
+        ? 3.28
         : activeStudents.length > 35
-          ? 3.65 // tighter cells from 36 rows
-          : activeStudents.length > COMPACT_ROWS
-            ? 3.8
-            : 4.3;
+          ? 3.7
+          : activeStudents.length > 30
+            ? 4.05
+            : activeStudents.length > COMPACT_ROWS
+              ? 4.65
+              : 4.9;
       return lines > 1 ? Math.max(singleH, lines * (dense ? 2.5 : 3.35)) : singleH;
     },
   });
@@ -143,7 +148,16 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
 
           // Adaptive sizing for A4 landscape (205mm usable height, 285mm usable width)
           // accounting for Khmer Battambang glyph height + daily total row + signature.
-          const rowHeightMm = tierRows > DENSE_ROWS ? 3.2 : tierRows > COMPACT_ROWS ? 3.6 : 4.1;
+          const rowHeightMm =
+            tierRows > DENSE_ROWS
+              ? 3.28
+              : tierRows > 35
+                ? 3.7
+                : tierRows > 30
+                  ? 4.05
+                  : tierRows > COMPACT_ROWS
+                    ? 4.65
+                    : 4.9;
           const fontSizePt = tierRows > DENSE_ROWS ? 7.0 : tierRows > COMPACT_ROWS ? 8.0 : 8.8;
           const baseIdFontPt = tierRows > DENSE_ROWS ? 7.0 : tierRows > COMPACT_ROWS ? 7.6 : 8.2;
           const idFontPt = baseIdFontPt;
@@ -151,6 +165,8 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
           const sign = signLayoutForRows(tierRows);
           // From 36 rows: tighter line boxes so the rows still leave room for the signatures.
           const cellLineHeight = tierRows > 35 ? 1.12 : 1.25;
+          // Battambang puts Khmer ink high in its font box; nudge down slightly so vowels above don't cross top borders.
+          const inkNudgeStyle = { transform: 'translateY(0.15mm)' };
           const sumCellPad = tierRows > COMPACT_ROWS ? ' p-0' : '';
 
           return (
@@ -318,13 +334,13 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
                             className="border border-black px-0.5 text-center font-mono"
                             style={{ fontSize: `${idFontPt}pt`, padding: '0 2px', lineHeight: cellLineHeight }}
                           >
-                            <FitText text={fmt(s.studentId)} basePt={idFontPt} minPt={6.0} lineHeight={cellLineHeight} />
+                            <FitText text={fmt(s.studentId)} basePt={idFontPt} minPt={6.0} lineHeight={cellLineHeight} style={inkNudgeStyle} />
                           </td>
                           <td
                             className="border border-black px-1.5 font-medium"
                             style={{ padding: '0 4px', lineHeight: cellLineHeight }}
                           >
-                            <FitText text={s.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={cellLineHeight} />
+                            <FitText text={s.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={cellLineHeight} style={inkNudgeStyle} />
                           </td>
                           {dayInfos.map((d) => {
                             const code =
@@ -451,6 +467,7 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
                     profile={profile}
                     signOptions={signOptions}
                     fontSizePt={sign.fontPt}
+                    dateFontPt={sign.dateFontPt}
                     gapMm={sign.gapMm}
                     ptMm={sign.ptMm}
                     middle={

@@ -106,6 +106,8 @@ interface DocumentSignatureProps {
   gapMm?: number;
   /** Text size of the block (default 9pt). */
   fontSizePt?: number;
+  /** Optional separate font size (pt) for the two date lines above the title. */
+  dateFontPt?: number;
   /** Top padding of the signature block in mm (default: Tailwind pt-2 ≈ 2.1mm when omitted). */
   ptMm?: number;
   /** Shown between the two blocks (e.g. a page number). */
@@ -117,10 +119,12 @@ export function estimateSignatureBlockHeightMm(params: {
   gapMm: number;
   fontSizePt: number;
   ptMm?: number;
+  dateFontPt?: number;
 }): number {
   const lineMm = params.fontSizePt * 0.3528 * 1.375;
+  const dateLineMm = (params.dateFontPt ?? params.fontSizePt) * 0.3528 * 1.375;
   const topMm = params.ptMm ?? 2.12;
-  return topMm + 4 * lineMm + 0.5 + params.gapMm;
+  return topMm + 2 * dateLineMm + 2 * lineMm + 0.5 + params.gapMm;
 }
 
 /**
@@ -287,6 +291,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
   color = '#000000',
   gapMm = 20,
   fontSizePt = 9,
+  dateFontPt,
   ptMm,
   middle,
 }) => {
@@ -319,10 +324,12 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
     signOptions?.gregorianDate ?? ''
   );
 
+  const dateStyle =
+    dateFontPt !== undefined ? { zIndex: 1, fontSize: `${dateFontPt}pt` } : { zIndex: 1 };
   const dateLines = (
     <>
-      <div className="relative" style={{ zIndex: 1 }}>{lunarLine}</div>
-      <div className="relative" style={{ zIndex: 1 }}>{gregorianLine}</div>
+      <div className="relative" style={dateStyle}>{lunarLine}</div>
+      <div className="relative" style={dateStyle}>{gregorianLine}</div>
     </>
   );
 

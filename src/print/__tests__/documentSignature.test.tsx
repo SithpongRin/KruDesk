@@ -9,6 +9,7 @@ import {
   DIRECTOR_TITLE,
   DocumentSignature,
   TEACHER_TITLE,
+  estimateSignatureBlockHeightMm,
   formatDocumentGregorianDate,
 } from '../DocumentSignature';
 import { toKhmerNumerals } from '../../utils/khmerNumerals';
@@ -294,5 +295,30 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
     expect(container.querySelector('[data-teacher-sign-anchor]')).toBeNull();
     expect(container.querySelector('[data-director-seal-anchor]')).toBeTruthy();
     expect(container.querySelector('[data-director-seal]')).toBeTruthy();
+  });
+
+  it('supports optional dateFontPt for larger date lines without changing default behavior', () => {
+    const baseOpts = { month: '2026-12', lunarDate: 'ថ្ងៃសុក្រ', place: 'ដំណាក់ព្រីង', gregorianDate: '2026-12-06' };
+    const { container } = render(
+      <DocumentSignature
+        profile={profile}
+        fontSizePt={7.8}
+        dateFontPt={10}
+        gapMm={14}
+        signOptions={baseOpts}
+      />
+    );
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.style.fontSize).toBe('7.8pt');
+    const [, , right] = Array.from(root.children) as HTMLElement[];
+    const dateDivs = Array.from(right.children).slice(0, 2) as HTMLElement[];
+    expect(dateDivs.map((el) => el.style.fontSize)).toEqual(['10pt', '10pt']);
+
+    const defaultH = estimateSignatureBlockHeightMm({ gapMm: 14, fontSizePt: 7.8, ptMm: 0.8 });
+    const largerH = estimateSignatureBlockHeightMm({ gapMm: 14, fontSizePt: 7.8, dateFontPt: 10, ptMm: 0.8 });
+    expect(largerH).toBeGreaterThan(defaultH);
+    expect(
+      estimateSignatureBlockHeightMm({ gapMm: 14, fontSizePt: 7.8, dateFontPt: 7.8, ptMm: 0.8 })
+    ).toBeCloseTo(defaultH, 5);
   });
 });
