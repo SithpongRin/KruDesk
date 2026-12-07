@@ -138,6 +138,28 @@ describe('BranchCommitteeView', () => {
     expect(screen.getAllByText('រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់ទី ៦ (ក)').length).toBeGreaterThanOrEqual(1);
   }, 15000);
 
+  it('toggles «ដាក់ស៊ុម» to hide the preview border and persists branchCommitteeBorder', async () => {
+    render(<BranchCommitteeView profile={profile} />);
+    const toggle = (await screen.findByTestId('branch-border-toggle', {}, { timeout: 5000 })) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /មើលទម្រង់ Print/ }));
+    await waitFor(() => expect(document.querySelector('[data-page-border]')).toBeTruthy());
+
+    fireEvent.click(toggle);
+    await waitFor(async () => {
+      expect((await db.settings.get('branchCommitteeBorder'))?.value).toBe(false);
+      expect(document.querySelector('[data-page-border]')).toBeNull();
+    });
+    expect((screen.getByTestId('branch-border-toggle') as HTMLInputElement).checked).toBe(false);
+
+    fireEvent.click(screen.getByTestId('branch-border-toggle'));
+    await waitFor(async () => {
+      expect((await db.settings.get('branchCommitteeBorder'))?.value).toBe(true);
+      expect(document.querySelector('[data-page-border]')).toBeTruthy();
+    });
+  }, 15000);
+
   it('opens DocumentSignDialog with បោះពុម្ព confirm and prints A4 landscape via PrintPortal', async () => {
     const printMock = vi.spyOn(window, 'print').mockImplementation(() => {});
     render(<BranchCommitteeView profile={profile} />);

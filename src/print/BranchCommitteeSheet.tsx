@@ -35,7 +35,17 @@ export interface BranchCommitteeSheetProps {
   students: Student[];
   teacherPhoto?: SealImage;
   signOptions?: DocumentSignOptions;
+  /** Draw the page double border (default true). Margins stay the same when false. */
+  showBorder?: boolean;
 }
+
+/** Printer-safe page padding (mm). Most printers cannot print the outer ~4-6 mm. */
+export const PAD_TOP = 10.5;
+export const PAD_X = 11;
+export const PAD_BOTTOM = 10.5;
+/** Outer border offset from paper edge (mm); inner line sits 1.5 mm further in. */
+export const BORDER_OUTER_MM = 6.5;
+export const BORDER_INNER_MM = BORDER_OUTER_MM + 1.5;
 
 export function formatBranchProvinceLine(province?: string): string {
   const trimmed = (province ?? '').trim();
@@ -99,24 +109,27 @@ const PersonPhotoBox: React.FC<{
 
 const PageDoubleBorderSvg: React.FC = () => (
   <svg
+    data-page-border
     className="absolute inset-0 w-full h-full pointer-events-none"
     viewBox="0 0 297 210"
     preserveAspectRatio="none"
   >
     <rect
-      x="3.8"
-      y="3.8"
-      width="289.4"
-      height="202.4"
+      data-border-outer
+      x={BORDER_OUTER_MM}
+      y={BORDER_OUTER_MM}
+      width={297 - 2 * BORDER_OUTER_MM}
+      height={210 - 2 * BORDER_OUTER_MM}
       fill="none"
       stroke={BORDER_COLOR}
       strokeWidth="0.9"
     />
     <rect
-      x="5.3"
-      y="5.3"
-      width="286.4"
-      height="199.4"
+      data-border-inner
+      x={BORDER_INNER_MM}
+      y={BORDER_INNER_MM}
+      width={297 - 2 * BORDER_INNER_MM}
+      height={210 - 2 * BORDER_INNER_MM}
       fill="none"
       stroke={BORDER_COLOR}
       strokeWidth="0.35"
@@ -147,6 +160,7 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
   students,
   teacherPhoto,
   signOptions,
+  showBorder = true,
 }) => {
   const studentMap = useMemo(() => {
     const map = new Map<number, Student>();
@@ -176,8 +190,8 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
   const N = Math.max(2, groups.length);
   const leftCount = Math.ceil(N / 2);
 
-  // Page inner geometry (297mm width minus 8mm left & 8mm right padding = 281mm).
-  const INNER_W = 281;
+  // Page inner geometry (297mm width minus PAD_X on both sides; 275mm with PAD_X = 11).
+  const INNER_W = 297 - 2 * PAD_X;
   const COL_GAP = 2.2;
   const colW = (INNER_W - (N - 1) * COL_GAP) / N;
   const colCenterX = (idx: number) => idx * (colW + COL_GAP) + colW / 2;
@@ -298,13 +312,13 @@ export const BranchCommitteeSheet: React.FC<BranchCommitteeSheetProps> = ({
         style={{
           width: '297mm',
           height: '210mm',
-          padding: '7mm 8mm 5.5mm 8mm',
+          padding: `${PAD_TOP}mm ${PAD_X}mm ${PAD_BOTTOM}mm ${PAD_X}mm`,
           boxSizing: 'border-box',
           color: TEXT_COLOR,
           fontFamily: BATTAMBANG,
         }}
       >
-        <PageDoubleBorderSvg />
+        {showBorder && <PageDoubleBorderSvg />}
 
         <div
           ref={contentRef}

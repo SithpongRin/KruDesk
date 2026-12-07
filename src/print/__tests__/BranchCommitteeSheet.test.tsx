@@ -3,7 +3,13 @@ import 'fake-indexeddb/auto';
 import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { BranchCommitteeSheet } from '../BranchCommitteeSheet';
+import {
+  BranchCommitteeSheet,
+  PAD_TOP,
+  PAD_X,
+  PAD_BOTTOM,
+  BORDER_INNER_MM,
+} from '../BranchCommitteeSheet';
 import type { BranchCommittee, Profile, SchoolClass, Student } from '../../types/domain';
 
 afterEach(() => {
@@ -111,6 +117,56 @@ describe('BranchCommitteeSheet', () => {
     expect(text).toContain('(ទីប្រឹក្សា) គ្រូទទួលបន្ទុកថ្នាក់');
     expect(container.querySelector('[data-director-seal-anchor]')).toBeTruthy();
     expect(container.querySelector('[data-teacher-sign-anchor]')).toBeTruthy();
+  });
+
+  // Printer-safe margins: outer border >= 6 mm from the paper edge, content >= 9 mm padding.
+  it('keeps printer-safe margins and supports an optional page border', () => {
+    const committee: BranchCommittee = {
+      presidentId: 1,
+      vicePresident1Id: 2,
+      vicePresident2Id: 3,
+      subBranches: [
+        { leaderId: 4, deputyId: 5, memberIds: [] },
+        { leaderId: 6, deputyId: 7, memberIds: [8] },
+      ],
+    };
+    const props = {
+      cls,
+      profile,
+      committee,
+      students: makeStudents(8),
+      signOptions: {
+        month: '2026-11',
+        lunarDate: '',
+        place: 'កុយតិប',
+        gregorianDate: '2026-11-30',
+      },
+    };
+
+    const withBorder = render(<BranchCommitteeSheet {...props} />);
+    const page = withBorder.container.querySelector('[data-print-page]') as HTMLElement;
+    expect(withBorder.container.querySelector('[data-page-border]')).toBeTruthy();
+    const outer = withBorder.container.querySelector('[data-border-outer]')!;
+    expect(parseFloat(outer.getAttribute('x')!)).toBeGreaterThanOrEqual(6);
+    expect(parseFloat(outer.getAttribute('y')!)).toBeGreaterThanOrEqual(6);
+    expect(PAD_TOP).toBeGreaterThanOrEqual(9);
+    expect(PAD_BOTTOM).toBeGreaterThanOrEqual(9);
+    expect(PAD_X).toBeGreaterThanOrEqual(9);
+    expect(page.style.paddingTop).toBe(`${PAD_TOP}mm`);
+    expect(page.style.paddingRight).toBe(`${PAD_X}mm`);
+    expect(page.style.paddingBottom).toBe(`${PAD_BOTTOM}mm`);
+    expect(page.style.paddingLeft).toBe(`${PAD_X}mm`);
+    // content stays >= 2.5 mm inside the inner border line
+    expect(PAD_TOP - BORDER_INNER_MM).toBeGreaterThanOrEqual(2.5);
+    expect(PAD_X - BORDER_INNER_MM).toBeGreaterThanOrEqual(2.5);
+    expect(PAD_BOTTOM - BORDER_INNER_MM).toBeGreaterThanOrEqual(2.5);
+    withBorder.unmount();
+
+    const noBorder = render(<BranchCommitteeSheet {...props} showBorder={false} />);
+    expect(noBorder.container.querySelector('[data-page-border]')).toBeNull();
+    const page2 = noBorder.container.querySelector('[data-print-page]') as HTMLElement;
+    expect(page2.style.paddingTop).toBe(`${PAD_TOP}mm`);
+    expect(page2.style.paddingLeft).toBe(`${PAD_X}mm`);
   });
 
   it('uses card-size photos (27 x 35 mm) and draws the director stamp behind the text', () => {

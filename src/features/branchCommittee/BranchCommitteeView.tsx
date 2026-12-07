@@ -169,6 +169,9 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
     : undefined;
   const teacherPhotoInputRef = useRef<HTMLInputElement>(null);
 
+  const borderRow = useLiveQuery(() => db.settings.get('branchCommitteeBorder'), []);
+  const showBorder = borderRow?.value !== false;
+
   const savedPlaceRow = useLiveQuery(() => db.settings.get('documentPlace'), []);
   const savedLunarRow = useLiveQuery(() => db.settings.get('documentLunarDate'), []);
 
@@ -531,6 +534,17 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
                 ]}
               />
 
+              <label className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-medium font-kantumruy text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  data-testid="branch-border-toggle"
+                  checked={showBorder}
+                  onChange={(e) => void setSetting('branchCommitteeBorder', e.target.checked)}
+                  className="accent-[#0071e3]"
+                />
+                ដាក់ស៊ុម
+              </label>
+
               <AppleButton
                 variant="secondary"
                 size="sm"
@@ -585,6 +599,7 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
                     students={activeStudents}
                     teacherPhoto={teacherPhoto}
                     signOptions={previewSignOptions}
+                    showBorder={showBorder}
                   />
                 </div>
               </div>
@@ -914,6 +929,7 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
             students={activeStudents}
             teacherPhoto={teacherPhoto}
             signOptions={directPrintSignOptions}
+            showBorder={showBorder}
           />
         </PrintPortal>
       )}
@@ -931,6 +947,7 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
             students={activeStudents}
             teacherPhoto={teacherPhoto}
             signOptions={printSignOptions}
+            showBorder={showBorder}
           />
         </div>
       )}
