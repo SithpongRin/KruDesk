@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Bot, Send, Settings, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -9,6 +9,7 @@ import { AppleButton } from '../../components/common/AppleButton';
 import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../services/sync/syncCodec';
 import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
 import { generateAiReply, type AiChatMessage } from './aiProvider';
+import { buildAttendanceContext } from './attendanceContext';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -49,7 +50,7 @@ function buildHandoffNote(messages: ChatMessage[]): string {
 
 /** Floating AI chat dock: a FAB that opens a chat panel backed by the provider set in Settings. */
 export const AiAssistant: React.FC = () => {
-  const { addToast, setActiveView } = useAppStore();
+  const { addToast, setActiveView, selectedClassId, selectedMonth } = useAppStore();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -64,6 +65,25 @@ export const AiAssistant: React.FC = () => {
   const handoffRow = useLiveQuery(() => db.settings.get(AI_HANDOFF_SETTING_KEY), []);
   const handoffNote: string | undefined =
     typeof handoffRow?.value === 'string' ? handoffRow.value : undefined;
+
+  const classes = useLiveQuery(() => db.classes.toArray(), []);
+  const students = useLiveQuery(() => db.students.toArray(), []);
+  const attendance = useLiveQuery(() => db.attendance.toArray(), []);
+  const attendanceSessions = useLiveQuery(() => db.attendanceSessions.toArray(), []);
+
+  const dataContext = useMemo(
+    () =>
+      buildAttendanceContext(
+        {
+          classes: classes ?? [],
+          students: students ?? [],
+          attendance: attendance ?? [],
+          attendanceSessions: attendanceSessions ?? [],
+        },
+        { selectedClassId, selectedMonth }
+      ),
+    [classes, students, attendance, attendanceSessions, selectedClassId, selectedMonth]
+  );
 
   const providerLabel = config
     ? config.provider === 'gemini'
@@ -89,7 +109,12 @@ export const AiAssistant: React.FC = () => {
     setInput('');
     setSending(true);
     try {
-      const reply = await generateAiReply(config, toApiHistory(withUser), handoffNote);
+      const reply = await generateAiReply(
+        config,
+        toApiHistory(withUser),
+        handoffNote,
+        dataContext || undefined
+      );
       const withReply: ChatMessage[] = [...withUser, { role: 'assistant', text: reply }];
       setMessages(withReply);
       await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withReply));

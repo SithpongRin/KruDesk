@@ -60,6 +60,21 @@ describe('generateAiReply (provider calls)', () => {
     expect(body.systemInstruction.parts[0].text).toContain('គ្រូបានសួរអំពីអវត្តមានសិស្ស');
   });
 
+  it('includes both handoff note and local data summary as system context', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateAiReply(geminiConfig, history, 'សង្ខេបចាស់', 'ទិន្នន័យវត្តមាន៖ …');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
+    const body = JSON.parse(init.body as string);
+    const systemText: string = body.systemInstruction.parts[0].text;
+    expect(systemText).toContain('សង្ខេបចាស់');
+    expect(systemText).toContain('ទិន្នន័យវត្តមាន៖');
+  });
+
   it('calls DeepSeek with system context + history and a Bearer key', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({ choices: [{ message: { content: 'មកដល់ហើយ' } }] })
