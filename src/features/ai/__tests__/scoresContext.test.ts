@@ -91,4 +91,28 @@ describe('buildScoresContext', () => {
     expect(text).toContain('ថ្នាក់ដែលជ្រើសរើស = មិនបានជ្រើសរើស');
     expect(text).toContain('មិនទាន់មានទិន្នន័យពិន្ទុ');
   });
+
+  it('lists the full roster (including dropped/transferred) apart from the score rows', () => {
+    const students: Student[] = [
+      makeStudent({ id: 10, order: 1, studentId: 'S1', nameKm: 'កែវ ម៉ាលី' }),
+      makeStudent({ id: 11, order: 2, studentId: 'S2', nameKm: 'ចាន់ ដារ៉ា', gender: 'ប្រុស' }),
+      makeStudent({ id: 12, order: 3, studentId: 'S3', nameKm: 'ស្រី ដេប៉ូ', status: 'dropped' }),
+    ];
+    const monthlyScores: MonthlyScore[] = [
+      { classId: 1, studentRef: 10, month: '2026-11', scores: { math: 20 } },
+    ];
+
+    const text = buildScoresContext(
+      { classes: [class8A], students, monthlyScores, semesterExams: [] },
+      { selectedClassId: 1, selectedMonth: '2026-11' }
+    );
+
+    expect(text).toContain('សិស្សសរុប 3 នាក់');
+    expect(text).toContain('សកម្ម 2');
+    expect(text).toContain('បោះបង់ 1');
+    // The dropped student appears in the roster with their status…
+    expect(text).toContain('ស្រី ដេប៉ូ (S3) — បោះបង់');
+    // …and the score block is explicitly limited to students who have a score.
+    expect(text).toContain('មានតែសិស្សដែលមានពិន្ទុប៉ុណ្ណោះ');
+  });
 });

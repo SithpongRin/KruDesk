@@ -7,6 +7,7 @@ import type {
 } from '../../types/domain';
 import { isSubjectActive, sortSubjects } from '../../lib/grading';
 import { khmerMonthName } from './khmerMonth';
+import { rosterHeader, rosterListLines, splitRoster } from './rosterContext';
 
 export interface ScoresContextInput {
   classes: SchoolClass[];
@@ -58,14 +59,6 @@ export function buildScoresContext(
   const { classes, students, monthlyScores, semesterExams } = input;
   if (classes.length === 0) return '';
 
-  const activeByClass = new Map<number, Student[]>();
-  for (const s of students) {
-    if (s.status !== 'active') continue;
-    const list = activeByClass.get(s.classId) ?? [];
-    list.push(s);
-    activeByClass.set(s.classId, list);
-  }
-
   const monthlyByKey = new Map<string, MonthlyScore>();
   const monthsByClass = new Map<number, Set<string>>();
   for (const rec of monthlyScores) {
@@ -95,6 +88,7 @@ export function buildScoresContext(
       selectedClass ? `ថ្នាក់ទី ${selectedClass.name}` : 'មិនបានជ្រើសរើស'
     }; ខែ = ${khmerMonthName(options.selectedMonth)} (${options.selectedMonth})`,
     'ចំណាំ៖ សិស្សជាប់មុខវិជ្ជាមួយ បើពិន្ទុ >= ពាក់កណ្ដាលនៃពិន្ទុពេញរបស់មុខវិជ្ជានោះ។',
+    'ចំណាំ៖ «បញ្ជីសិស្សក្នុងថ្នាក់» គឺជាឈ្មោះទាំងអស់ក្នុងថ្នាក់ (រួមទាំងអ្នកបោះបង់/ផ្ទេរ)។ ផ្នែកពិន្ទុ រាយតែសិស្សដែលមានពិន្ទុប៉ុណ្ណោះ — កុំច្រឡំចំនួនទាំងពីរនេះ។',
     '',
   ];
 
@@ -103,13 +97,15 @@ export function buildScoresContext(
     const cls = sortedClasses[i];
     const classId = cls.id ?? -1;
     const subjects = sortSubjects(cls.subjects).filter(isSubjectActive);
-    const roster = (activeByClass.get(classId) ?? []).sort(
-      (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.nameKm.localeCompare(b.nameKm)
-    );
+    const roster = splitRoster(students, classId);
 
     lines.push(
-      `ថ្នាក់ទី ${cls.name} (កម្រិត ${cls.gradeLevel}, ឆ្នាំ ${cls.academicYear}) — សិស្សសកម្ម ${roster.length} នាក់`
+      `ថ្នាក់ទី ${cls.name} (កម្រិត ${cls.gradeLevel}, ឆ្នាំ ${cls.academicYear}) — ${rosterHeader(roster)}`
     );
+    lines.push(
+      `  បញ្ជីសិស្សក្នុងថ្នាក់ (${roster.active.length + roster.dropped.length + roster.transferred.length} នាក់)៖`
+    );
+    lines.push(...rosterListLines(roster, MAX_STUDENTS_PER_CLASS));
 
     if (subjects.length > 0) {
       lines.push(
@@ -117,7 +113,7 @@ export function buildScoresContext(
       );
     }
 
-    const shown = roster.slice(0, MAX_STUDENTS_PER_CLASS);
+    const shown = roster.active.slice(0, MAX_STUDENTS_PER_CLASS);
 
     const months = [...(monthsByClass.get(classId) ?? new Set<string>())].sort();
     const monthsToShow = months.slice(-MAX_MONTHS);
@@ -129,14 +125,14 @@ export function buildScoresContext(
           monthLines.push(formatStudentScores(st, rec!.scores, subjects));
         }
       }
-      lines.push(`  ពិន្ទុប្រចាំខែ ${khmerMonthName(month)} (${month}):`);
+      lines.push(`  ពិន្ទុប្រចាំខែ ${khmerMonthName(month)} (${month}) (មានតែសិស្សដែលមានពិន្ទុប៉ុណ្ណោះ):`);
       if (monthLines.length === 0) {
         lines.push('    គ្មានពិន្ទុក្នុងខែនេះ');
       } else {
         lines.push(...monthLines);
       }
-      if (shown.length < roster.length) {
-        lines.push(`    (បានបង្ហាញតែ ${shown.length}/${roster.length} សិស្ស)`);
+      if (shown.length < roster.active.length) {
+        lines.push(`    (បានបង្ហាញតែ ${shown.length}/${roster.active.length} សិស្សសកម្ម)`);
       }
     }
 
@@ -149,7 +145,7 @@ export function buildScoresContext(
           examLines.push(formatStudentScores(st, ex!.scores, subjects));
         }
       }
-      lines.push(`  ពិន្ទុប្រឡងឆមាសទី ${sem}:`);
+      lines.push(`  ពិន្ទុប្រឡងឆមាសទី ${sem} (មានតែសិស្សដែលមានពិន្ទុប៉ុណ្ណោះ):`);
       if (examLines.length === 0) {
         lines.push('    គ្មានពិន្ទុប្រឡង');
       } else {
