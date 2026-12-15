@@ -8,7 +8,7 @@ import {
   deriveSessionsFromAbsenceRows,
   markMigratedSessionsInBatch,
 } from '../database';
-import { deleteAttendanceSession, saveAttendanceSession } from '../attendanceRepo';
+import { deleteAttendanceSession, saveAttendanceSession, setStudentAttendance } from '../attendanceRepo';
 import type { AttendanceSession } from '../../types/domain';
 
 describe('Attendance sessions, Dexie v2 migration & repo operations', () => {
@@ -188,5 +188,36 @@ describe('Attendance sessions, Dexie v2 migration & repo operations', () => {
 
     expect(await db.attendanceSessions.toArray()).toHaveLength(0);
     expect(await db.attendance.toArray()).toHaveLength(0);
+  });
+
+  it('sets one student absent, then present, without touching other rows', async () => {
+    await setStudentAttendance({
+      classId: 7,
+      studentRef: 1,
+      date: '2026-11-10',
+      status: 'អច្ប',
+      savedAt: 1731900000000,
+    });
+    await setStudentAttendance({
+      classId: 7,
+      studentRef: 2,
+      date: '2026-11-10',
+      status: 'ឈ',
+      savedAt: 1731900000000,
+    });
+
+    let rows = await db.attendance.toArray();
+    expect(rows).toHaveLength(2);
+    expect(await db.attendanceSessions.get([7, '2026-11-10'])).toMatchObject({
+      savedAt: 1731900000000,
+    });
+
+    // Marking student 1 present removes only their row and keeps the session.
+    await setStudentAttendance({ classId: 7, studentRef: 1, date: '2026-11-10', status: null });
+
+    rows = await db.attendance.toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ studentRef: 2, status: 'ឈ' });
+    expect(await db.attendanceSessions.get([7, '2026-11-10'])).toBeDefined();
   });
 });

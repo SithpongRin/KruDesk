@@ -51,3 +51,31 @@ export async function deleteAttendanceSession(classId: number, date: string): Pr
     await db.attendanceSessions.delete([classId, date]);
   });
 }
+
+/**
+ * Sets a single student's attendance for (classId, date): writes an absence row
+ * for a status code, or removes the row to mark the student present. Writing an
+ * absence also upserts an attendance session so the day counts as "taken".
+ * Used by the AI assistant's confirm-before-write flow (never auto-writes).
+ */
+export async function setStudentAttendance(input: {
+  classId: number;
+  studentRef: number;
+  date: string;
+  status: AbsenceCode | null;
+  savedAt?: number;
+}): Promise<void> {
+  const { classId, studentRef, date, status } = input;
+  await db.transaction('rw', [db.attendance, db.attendanceSessions], async () => {
+    if (status === null) {
+      await db.attendance.delete([classId, date, studentRef]);
+      return;
+    }
+    await db.attendance.put({ classId, studentRef, date, status });
+    await db.attendanceSessions.put({
+      classId,
+      date,
+      savedAt: input.savedAt ?? Date.now(),
+    });
+  });
+}
