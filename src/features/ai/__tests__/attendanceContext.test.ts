@@ -64,7 +64,11 @@ describe('buildAttendanceContext', () => {
     expect(text).toContain('ថ្ងៃបានកត់វត្តមាន 2');
     expect(text).toContain('កែវ ម៉ាលី (S1) — ឈប់ 2 ដង (អច្ប 1, ច្ប 0, ឈ 1)');
     expect(text).toContain('ចាន់ ដារ៉ា (S2) — ឈប់ 1 ដង (អច្ប 0, ច្ប 1, ឈ 0)');
-    // Dropped student must not be listed.
+    // Header counts every student by status; the rows list active students only.
+    expect(text).toContain('សិស្សសរុប 3 នាក់');
+    expect(text).toContain('សកម្ម 2');
+    expect(text).toContain('បោះបង់ 1');
+    // Dropped student must not be listed in the attendance rows.
     expect(text).not.toContain('ស្រី ដេប៉ូ');
   });
 

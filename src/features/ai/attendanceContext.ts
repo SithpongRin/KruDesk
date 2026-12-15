@@ -5,6 +5,7 @@ import type {
   Student,
 } from '../../types/domain';
 import { khmerMonthName } from './khmerMonth';
+import { rosterHeader, splitRoster } from './rosterContext';
 
 export interface AttendanceContextInput {
   classes: SchoolClass[];
@@ -42,14 +43,6 @@ export function buildAttendanceContext(
 ): string {
   const { classes, students, attendance, attendanceSessions } = input;
   if (classes.length === 0) return '';
-
-  const activeByClass = new Map<number, Student[]>();
-  for (const s of students) {
-    if (s.status !== 'active') continue;
-    const list = activeByClass.get(s.classId) ?? [];
-    list.push(s);
-    activeByClass.set(s.classId, list);
-  }
 
   const counts = new Map<string, StudentCounts>();
   const monthsByClass = new Map<number, Set<string>>();
@@ -96,14 +89,13 @@ export function buildAttendanceContext(
   for (let i = 0; i < classCount; i++) {
     const cls = sortedClasses[i];
     const classId = cls.id ?? -1;
-    const roster = (activeByClass.get(classId) ?? []).sort(
-      (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.nameKm.localeCompare(b.nameKm)
-    );
+    const split = splitRoster(students, classId);
+    const roster = split.active;
     const months = [...(monthsByClass.get(classId) ?? new Set<string>())].sort();
     const monthsToShow = months.slice(-MAX_MONTHS);
 
     lines.push(
-      `ថ្នាក់ទី ${cls.name} (កម្រិត ${cls.gradeLevel}, ឆ្នាំ ${cls.academicYear}) — សិស្សសកម្ម ${roster.length} នាក់`
+      `ថ្នាក់ទី ${cls.name} (កម្រិត ${cls.gradeLevel}, ឆ្នាំ ${cls.academicYear}) — ${rosterHeader(split)}`
     );
 
     if (monthsToShow.length === 0) {
