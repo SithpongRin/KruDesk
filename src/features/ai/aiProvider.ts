@@ -1,7 +1,17 @@
 import type { AiAssistantConfig } from '../settings/AiAssistantCard';
 
-export const GEMINI_MODEL = 'gemini-2.0-flash';
-export const DEEPSEEK_MODEL = 'deepseek-chat';
+/**
+ * Provider defaults and the model IDs currently accepted by each provider.
+ * Confirmed against provider docs (Dec 2026): Gemini's REST generateContent
+ * models are gemini-3.x/4.x (gemini-2.0-flash and gemini-2.5-* are shut down
+ * or deprecated); DeepSeek's chat completions now use deepseek-flash /
+ * deepseek-v4-pro (deepseek-chat / deepseek-reasoner are retired).
+ */
+export const GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEEPSEEK_MODEL = 'deepseek-flash';
+
+export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] as const;
+export const DEEPSEEK_MODELS = ['deepseek-flash', 'deepseek-v4-pro'] as const;
 
 /** One chat turn sent to the provider. */
 export interface AiChatMessage {
@@ -48,15 +58,24 @@ export async function generateAiReply(
   if (handoffNote) systemParts.push(handoffSystemText(handoffNote));
   if (dataContext) systemParts.push(dataSystemText(dataContext));
   const systemText = systemParts.join('\n\n') || undefined;
+  const model = resolveModel(config);
 
   if (config.provider === 'gemini') {
-    return callGemini(config.apiKey, messages, systemText);
+    return callGemini(config.apiKey, model, messages, systemText);
   }
-  return callDeepSeek(config.apiKey, messages, systemText);
+  return callDeepSeek(config.apiKey, model, messages, systemText);
+}
+
+/** The teacher's chosen model, or the provider default when none is saved. */
+function resolveModel(config: AiAssistantConfig): string {
+  const chosen = config.model?.trim();
+  if (chosen) return chosen;
+  return config.provider === 'gemini' ? GEMINI_MODEL : DEEPSEEK_MODEL;
 }
 
 async function callGemini(
   apiKey: string,
+  model: string,
   messages: AiChatMessage[],
   systemText?: string
 ): Promise<string> {
@@ -70,7 +89,7 @@ async function callGemini(
     body.systemInstruction = { parts: [{ text: systemText }] };
   }
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: 'POST',
       headers: {
@@ -94,6 +113,7 @@ async function callGemini(
 
 async function callDeepSeek(
   apiKey: string,
+  model: string,
   messages: AiChatMessage[],
   systemText?: string
 ): Promise<string> {
@@ -109,7 +129,7 @@ async function callDeepSeek(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: DEEPSEEK_MODEL,
+      model,
       messages: out,
     }),
   });
