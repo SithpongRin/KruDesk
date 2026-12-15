@@ -18,30 +18,47 @@ function handoffSystemText(note: string): string {
   );
 }
 
+/** System text that gives the provider the teacher's local data (read-only). */
+function dataSystemText(note: string): string {
+  return (
+    'Use the local data below to answer factually. Never invent numbers; if the ' +
+    'data does not cover the question, say so. If the question does not name a ' +
+    'class or month, use the default given in the first lines and state which ' +
+    'one you used.\n' +
+    note
+  );
+}
+
 /**
- * Sends the recent conversation (plus an optional handoff note from a previous
- * session) to the teacher's chosen AI provider. Throws on network/provider
- * errors; the caller maps the error to a friendly Khmer message. The API key is
- * only ever sent to the chosen provider.
+ * Sends the recent conversation (plus an optional handoff note and optional
+ * local data summary) to the teacher's chosen AI provider. Throws on
+ * network/provider errors; the caller maps the error to a friendly Khmer
+ * message. The API key is only ever sent to the chosen provider.
  */
 export async function generateAiReply(
   config: AiAssistantConfig,
   messages: AiChatMessage[],
-  handoffNote?: string
+  handoffNote?: string,
+  dataContext?: string
 ): Promise<string> {
   if (messages.length === 0) {
     throw new Error('no messages');
   }
+  const systemParts: string[] = [];
+  if (handoffNote) systemParts.push(handoffSystemText(handoffNote));
+  if (dataContext) systemParts.push(dataSystemText(dataContext));
+  const systemText = systemParts.join('\n\n') || undefined;
+
   if (config.provider === 'gemini') {
-    return callGemini(config.apiKey, messages, handoffNote);
+    return callGemini(config.apiKey, messages, systemText);
   }
-  return callDeepSeek(config.apiKey, messages, handoffNote);
+  return callDeepSeek(config.apiKey, messages, systemText);
 }
 
 async function callGemini(
   apiKey: string,
   messages: AiChatMessage[],
-  handoffNote?: string
+  systemText?: string
 ): Promise<string> {
   const body: Record<string, unknown> = {
     contents: messages.map((m) => ({
@@ -49,8 +66,8 @@ async function callGemini(
       parts: [{ text: m.text }],
     })),
   };
-  if (handoffNote) {
-    body.systemInstruction = { parts: [{ text: handoffSystemText(handoffNote) }] };
+  if (systemText) {
+    body.systemInstruction = { parts: [{ text: systemText }] };
   }
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
@@ -78,11 +95,11 @@ async function callGemini(
 async function callDeepSeek(
   apiKey: string,
   messages: AiChatMessage[],
-  handoffNote?: string
+  systemText?: string
 ): Promise<string> {
   const out: Array<{ role: string; content: string }> = [];
-  if (handoffNote) {
-    out.push({ role: 'system', content: handoffSystemText(handoffNote) });
+  if (systemText) {
+    out.push({ role: 'system', content: systemText });
   }
   out.push(...messages.map((m) => ({ role: m.role, content: m.text })));
   const res = await fetch('https://api.deepseek.com/chat/completions', {
