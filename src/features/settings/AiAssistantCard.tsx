@@ -7,20 +7,38 @@ import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AI_ASSISTANT_SETTING_KEY } from '../../services/sync/syncCodec';
+import {
+  DEEPSEEK_MODEL,
+  DEEPSEEK_MODELS,
+  GEMINI_MODEL,
+  GEMINI_MODELS,
+} from '../ai/aiProvider';
 
 export type AiProvider = 'gemini' | 'deepseek';
 
 export interface AiAssistantConfig {
   provider: AiProvider;
   apiKey: string;
+  /** Optional chosen model; when missing, aiProvider uses the provider default. */
+  model?: string;
 }
 
 export function isAiAssistantConfig(value: unknown): value is AiAssistantConfig {
   if (typeof value !== 'object' || value === null) return false;
   const o = value as Record<string, unknown>;
   return (
-    (o.provider === 'gemini' || o.provider === 'deepseek') && typeof o.apiKey === 'string'
+    (o.provider === 'gemini' || o.provider === 'deepseek') &&
+    typeof o.apiKey === 'string' &&
+    (o.model === undefined || typeof o.model === 'string')
   );
+}
+
+function modelsFor(provider: AiProvider): readonly string[] {
+  return provider === 'gemini' ? GEMINI_MODELS : DEEPSEEK_MODELS;
+}
+
+function defaultModelFor(provider: AiProvider): string {
+  return provider === 'gemini' ? GEMINI_MODEL : DEEPSEEK_MODEL;
 }
 
 function maskKey(key: string): string {
@@ -42,12 +60,17 @@ export const AiAssistantCard: React.FC = () => {
 
   const [editing, setEditing] = useState(false);
   const [provider, setProvider] = useState<AiProvider>(saved?.provider ?? 'gemini');
+  const [model, setModel] = useState<string>(
+    saved?.model ?? defaultModelFor(saved?.provider ?? 'gemini')
+  );
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const handleEdit = () => {
-    setProvider(saved?.provider ?? 'gemini');
+    const nextProvider = saved?.provider ?? 'gemini';
+    setProvider(nextProvider);
+    setModel(saved?.model ?? defaultModelFor(nextProvider));
     setApiKey('');
     setShowKey(false);
     setEditing(true);
@@ -65,6 +88,7 @@ export const AiAssistantCard: React.FC = () => {
       await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
         provider,
         apiKey: trimmed,
+        model,
       });
       setApiKey('');
       setShowKey(false);
@@ -84,6 +108,7 @@ export const AiAssistantCard: React.FC = () => {
   const handleRemove = async () => {
     await db.settings.delete(AI_ASSISTANT_SETTING_KEY);
     setProvider('gemini');
+    setModel(defaultModelFor('gemini'));
     setApiKey('');
     setShowKey(false);
     setEditing(false);
@@ -117,6 +142,9 @@ export const AiAssistantCard: React.FC = () => {
                 </div>
                 <div className="text-xs text-[#86868b] dark:text-[#98989d] font-mono">
                   {maskKey(saved.apiKey)}
+                </div>
+                <div className="text-xs text-[#86868b] dark:text-[#98989d]">
+                  ម៉ូដែល៖ {saved.model ?? defaultModelFor(saved.provider)}
                 </div>
               </div>
             </div>
@@ -158,7 +186,11 @@ export const AiAssistantCard: React.FC = () => {
             <select
               id="ai-provider"
               value={provider}
-              onChange={(e) => setProvider(e.target.value as AiProvider)}
+              onChange={(e) => {
+                const next = e.target.value as AiProvider;
+                setProvider(next);
+                setModel(defaultModelFor(next));
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
             >
               {PROVIDER_OPTIONS.map((p) => (
@@ -167,6 +199,30 @@ export const AiAssistantCard: React.FC = () => {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="ai-model"
+              className="block text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5"
+            >
+              ម៉ូដែល AI
+            </label>
+            <select
+              id="ai-model"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+            >
+              {modelsFor(provider).map((m) => (
+                <option key={m} value={m} className="dark:bg-[#1c1c1e]">
+                  {m}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-[#86868b] dark:text-[#98989d] mt-1">
+              បើមិនជ្រើសរើស នឹងប្រើម៉ូដែលលំនាំដើមរបស់អ្នកផ្ដល់សេវា។
+            </p>
           </div>
 
           <div>
