@@ -23,6 +23,13 @@ export const SYNC_PENDING_FULL_REPLACE_KEY = 'syncPendingFullReplace';
 export const SYNC_INITIAL_DONE_KEY = 'syncInitialDone';
 export const SYNC_LAST_DAILY_SNAPSHOT_DAY_KEY = 'syncLastDailySnapshotDay';
 
+/**
+ * Device-local secret for the AI assistant (provider + teacher's own API key).
+ * Stored only in local IndexedDB — never synced to Firestore and never exported
+ * into backup .json / cloud snapshots.
+ */
+export const AI_ASSISTANT_SETTING_KEY = 'aiAssistant';
+
 /** Tombstones older than 90 days may be purged from docs written by a device (Step 6d). */
 export const TOMBSTONE_RETENTION_DAYS = 90;
 export const TOMBSTONE_RETENTION_MS = TOMBSTONE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -35,6 +42,7 @@ export const INTERNAL_SYNC_SETTING_KEYS = new Set<string>([
   SYNC_PENDING_FULL_REPLACE_KEY,
   SYNC_INITIAL_DONE_KEY,
   SYNC_LAST_DAILY_SNAPSHOT_DAY_KEY,
+  AI_ASSISTANT_SETTING_KEY,
 ]);
 
 export function isInternalSyncSettingKey(key: string): boolean {

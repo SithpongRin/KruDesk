@@ -45,6 +45,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { CloudBackupCard } from './CloudBackupCard';
 import { DirectorSealCard } from './DirectorSealCard';
 import { InstallAppCard } from './InstallAppCard';
+import { AiAssistantCard } from './AiAssistantCard';
 import {
   downloadBackupJson,
   parseAndValidateBackup,
@@ -575,6 +576,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
       </AppleCard>
 
       <DirectorSealCard />
+
+      {/* Section 1c: ជំនួយការ AI (provider + API key, local only) */}
+      <AiAssistantCard />
 
       {/* Section 2: បង្ហាញ (Theme & Khmer Numerals) */}
       <AppleCard title="បង្ហាញ" subtitle="កំណត់រូបរាងអេក្រង់ និងទម្រង់លេខ">
