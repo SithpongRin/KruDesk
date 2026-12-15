@@ -526,7 +526,9 @@ const AppInner: React.FC<{
               <div className="p-8 text-center text-xs text-[#86868b]">កំពុងផ្ទុក...</div>
             }
           >
-            {renderActiveView()}
+            <div key={guardedView} className="motion-page">
+              {renderActiveView()}
+            </div>
           </Suspense>
         </main>
       </div>
