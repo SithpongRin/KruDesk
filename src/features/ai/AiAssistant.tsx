@@ -10,6 +10,7 @@ import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../services
 import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
 import { generateAiReply, type AiChatMessage } from './aiProvider';
 import { buildAttendanceContext } from './attendanceContext';
+import { buildScoresContext } from './scoresContext';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -70,20 +71,41 @@ export const AiAssistant: React.FC = () => {
   const students = useLiveQuery(() => db.students.toArray(), []);
   const attendance = useLiveQuery(() => db.attendance.toArray(), []);
   const attendanceSessions = useLiveQuery(() => db.attendanceSessions.toArray(), []);
+  const monthlyScores = useLiveQuery(() => db.monthlyScores.toArray(), []);
+  const semesterExams = useLiveQuery(() => db.semesterExams.toArray(), []);
 
-  const dataContext = useMemo(
-    () =>
-      buildAttendanceContext(
-        {
-          classes: classes ?? [],
-          students: students ?? [],
-          attendance: attendance ?? [],
-          attendanceSessions: attendanceSessions ?? [],
-        },
-        { selectedClassId, selectedMonth }
-      ),
-    [classes, students, attendance, attendanceSessions, selectedClassId, selectedMonth]
-  );
+  const dataContext = useMemo(() => {
+    const shared = {
+      classes: classes ?? [],
+      students: students ?? [],
+    };
+    const attendanceText = buildAttendanceContext(
+      {
+        ...shared,
+        attendance: attendance ?? [],
+        attendanceSessions: attendanceSessions ?? [],
+      },
+      { selectedClassId, selectedMonth }
+    );
+    const scoresText = buildScoresContext(
+      {
+        ...shared,
+        monthlyScores: monthlyScores ?? [],
+        semesterExams: semesterExams ?? [],
+      },
+      { selectedClassId, selectedMonth }
+    );
+    return [attendanceText, scoresText].filter(Boolean).join('\n\n');
+  }, [
+    classes,
+    students,
+    attendance,
+    attendanceSessions,
+    monthlyScores,
+    semesterExams,
+    selectedClassId,
+    selectedMonth,
+  ]);
 
   const providerLabel = config
     ? config.provider === 'gemini'

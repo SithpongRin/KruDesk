@@ -149,6 +149,69 @@ describe('AiAssistant (AI chat dock)', () => {
     expect(systemText).toContain('កែវ ម៉ាលី');
   });
 
+  it('sends local score data as context when the teacher asks about scores', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const classId = await db.classes.add({
+      name: '៨A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [{ id: 'math', name: 'គណិតវិទ្យា', maxScore: 50, order: 1 }],
+      createdAt: 1,
+    });
+    const studentId = await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'S1',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '2014-01-01',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await db.monthlyScores.add({
+      classId,
+      studentRef: studentId,
+      month: '2026-11',
+      scores: { math: 20 },
+    });
+    useAppStore.setState({ selectedClassId: classId, selectedMonth: '2026-11' });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'កែវ ម៉ាលី ធ្លាក់គណិត' }] } }],
+      }),
+    } as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'អ្នកណាធ្លាក់គណិត?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('កែវ ម៉ាលី ធ្លាក់គណិត')).toBeInTheDocument();
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
+    const body = JSON.parse(init.body as string);
+    const systemText: string = body.systemInstruction.parts[0].text;
+    expect(systemText).toContain('គណិតវិទ្យា');
+    expect(systemText).toContain('ពិន្ទុប្រចាំខែ 2026-11');
+  });
+
   it('shows a friendly Khmer error when the provider call fails', async () => {
     await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
       provider: 'deepseek',
