@@ -1,0 +1,195 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Bot, Send, Settings, X } from 'lucide-react';
+import clsx from 'clsx';
+import { db } from '../../db/database';
+import { useAppStore } from '../../store/useAppStore';
+import { TypingDots } from '../../components/common/TypingDots';
+import { AppleButton } from '../../components/common/AppleButton';
+import { AI_ASSISTANT_SETTING_KEY } from '../../services/sync/syncCodec';
+import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
+import { generateAiReply } from './aiProvider';
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  text: string;
+  error?: boolean;
+}
+
+const NO_KEY_TEXT =
+  'មិនទាន់មាន API key ទេ។ សូមបញ្ចូល API key ក្នុង «ការកំណត់ → ជំនួយការ AI» ជាមុនសិន។';
+const PROVIDER_ERROR_TEXT =
+  'មានបញ្ហាក្នុងការទាក់ទងសេវាកម្ម AI។ សូមពិនិត្យ API key របស់អ្នក ឬព្យាយាមម្ដងទៀតនៅពេលក្រោយ។';
+
+/** Floating AI chat dock: a FAB that opens a chat panel backed by the provider set in Settings. */
+export const AiAssistant: React.FC = () => {
+  const { addToast, setActiveView } = useAppStore();
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const row = useLiveQuery(() => db.settings.get(AI_ASSISTANT_SETTING_KEY), []);
+  const config: AiAssistantConfig | undefined = isAiAssistantConfig(row?.value)
+    ? row.value
+    : undefined;
+
+  const providerLabel = config
+    ? config.provider === 'gemini'
+      ? 'Google Gemini'
+      : 'DeepSeek'
+    : 'មិនបានកំណត់';
+
+  useEffect(() => {
+    if (open && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [open, messages, sending]);
+
+  const handleSend = async () => {
+    const text = input.trim();
+    if (!text || sending) return;
+    if (!config) {
+      addToast({ type: 'error', title: NO_KEY_TEXT });
+      return;
+    }
+    setMessages((m) => [...m, { role: 'user', text }]);
+    setInput('');
+    setSending(true);
+    try {
+      const reply = await generateAiReply(config, text);
+      setMessages((m) => [...m, { role: 'assistant', text: reply }]);
+    } catch {
+      setMessages((m) => [...m, { role: 'assistant', text: PROVIDER_ERROR_TEXT, error: true }]);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={open ? 'បិទជំនួយការ AI' : 'បើកជំនួយការ AI'}
+        className="fixed z-40 right-4 md:right-8 bottom-24 md:bottom-8 w-14 h-14 rounded-full bg-[#0071e3] text-white shadow-[0_10px_30px_rgba(0,113,227,0.35)] hover:bg-[#0077ed] active:scale-95 transition-all duration-150 flex items-center justify-center"
+      >
+        {open ? <X size={22} /> : <Bot size={22} />}
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="ជំនួយការ AI"
+          className="fixed z-40 right-4 md:right-8 bottom-40 md:bottom-24 w-[min(92vw,400px)] motion-pop-in"
+        >
+          <div className="rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.18)] border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1c1c1e] overflow-hidden flex flex-col max-h-[70vh]">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#1c1c1e]/90 backdrop-blur-md shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-full bg-[#0071e3]/10 text-[#0071e3] flex items-center justify-center shrink-0">
+                  <Bot size={16} />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    ជំនួយការ AI
+                  </div>
+                  <div className="text-[11px] text-[#86868b] dark:text-[#98989d] truncate">
+                    {providerLabel}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="បិទ"
+                className="w-8 h-8 rounded-full bg-[#f5f5f7] hover:bg-[#e8e8ed] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] flex items-center justify-center text-[#6e6e73] hover:text-[#1d1d1f] dark:text-[#98989d] dark:hover:text-white transition-colors shrink-0"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+              {messages.length === 0 && !sending && (
+                <div className="text-center text-xs text-[#86868b] dark:text-[#98989d] py-8 px-4">
+                  សួរសំណួរអំពីការបង្រៀន សិស្ស ឬការគ្រប់គ្រងថ្នាក់រៀន។
+                </div>
+              )}
+              {messages.map((m, i) => (
+                <div
+                  key={i}
+                  className={clsx('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}
+                >
+                  <div
+                    className={clsx(
+                      'motion-message-in max-w-[85%] px-3.5 py-2.5 rounded-2xl text-sm whitespace-pre-wrap break-words',
+                      m.role === 'user'
+                        ? 'bg-[#0071e3] text-white rounded-br-md'
+                        : m.error
+                          ? 'bg-[#fdecec] dark:bg-red-500/10 text-[#d70015] dark:text-red-300 rounded-bl-md'
+                          : 'bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] rounded-bl-md'
+                    )}
+                  >
+                    {m.text}
+                  </div>
+                </div>
+              ))}
+              {sending && (
+                <div className="flex justify-start">
+                  <div className="motion-message-in bg-[#f5f5f7] dark:bg-white/[0.08] rounded-2xl rounded-bl-md px-4 py-3">
+                    <TypingDots className="text-[#86868b]" />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#fafafc] dark:bg-[#161618] shrink-0">
+              {config ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleSend();
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder="សួរអ្វីមួយ…"
+                    aria-label="សំណួរទៅកាន់ AI"
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-full text-sm bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+                  />
+                  <AppleButton
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    icon={<Send size={14} />}
+                    disabled={sending || !input.trim()}
+                  >
+                    ផ្ញើ
+                  </AppleButton>
+                </form>
+              ) : (
+                <div className="space-y-2.5">
+                  <p className="text-xs text-[#86868b] dark:text-[#98989d]">{NO_KEY_TEXT}</p>
+                  <AppleButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<Settings size={14} />}
+                    onClick={() => {
+                      setOpen(false);
+                      setActiveView('settings');
+                    }}
+                  >
+                    បើកការកំណត់
+                  </AppleButton>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

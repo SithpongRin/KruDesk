@@ -22,6 +22,7 @@ import { triggerPageReload, useAuthStore } from '../features/auth/useAuthStore';
 import { FirstSignInConflictModal } from '../features/sync/FirstSignInConflictModal';
 import { LegacyImportModal } from '../features/sync/LegacyImportModal';
 import { useSyncStore } from '../services/sync/useSyncStore';
+import { AiAssistant } from '../features/ai/AiAssistant';
 
 const DashboardView = lazy(() =>
   import('../features/dashboard/DashboardView').then((m) => ({ default: m.DashboardView }))
@@ -534,6 +535,7 @@ const AppInner: React.FC<{
       </div>
 
       <MobileBottomNav />
+      <AiAssistant />
       {toastPortal}
       <PdfPreviewModal />
 
