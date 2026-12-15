@@ -30,6 +30,14 @@ export const SYNC_LAST_DAILY_SNAPSHOT_DAY_KEY = 'syncLastDailySnapshotDay';
  */
 export const AI_ASSISTANT_SETTING_KEY = 'aiAssistant';
 
+/**
+ * Device-local handoff note for the AI assistant: a short summary of recent
+ * conversations so the chat can continue from last time. Stored only in local
+ * IndexedDB — never synced to Firestore and never exported into backup .json /
+ * cloud snapshots (same rules as `aiAssistant`).
+ */
+export const AI_HANDOFF_SETTING_KEY = 'aiHandoff';
+
 /** Tombstones older than 90 days may be purged from docs written by a device (Step 6d). */
 export const TOMBSTONE_RETENTION_DAYS = 90;
 export const TOMBSTONE_RETENTION_MS = TOMBSTONE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -43,6 +51,7 @@ export const INTERNAL_SYNC_SETTING_KEYS = new Set<string>([
   SYNC_INITIAL_DONE_KEY,
   SYNC_LAST_DAILY_SNAPSHOT_DAY_KEY,
   AI_ASSISTANT_SETTING_KEY,
+  AI_HANDOFF_SETTING_KEY,
 ]);
 
 export function isInternalSyncSettingKey(key: string): boolean {

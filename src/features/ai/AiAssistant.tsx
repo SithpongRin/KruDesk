@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Bot, Send, Settings, X } from 'lucide-react';
 import clsx from 'clsx';
-import { db } from '../../db/database';
+import { db, setSetting } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
 import { TypingDots } from '../../components/common/TypingDots';
 import { AppleButton } from '../../components/common/AppleButton';
-import { AI_ASSISTANT_SETTING_KEY } from '../../services/sync/syncCodec';
+import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../services/sync/syncCodec';
 import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
-import { generateAiReply } from './aiProvider';
+import { generateAiReply, type AiChatMessage } from './aiProvider';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -20,6 +20,32 @@ const NO_KEY_TEXT =
   'មិនទាន់មាន API key ទេ។ សូមបញ្ចូល API key ក្នុង «ការកំណត់ → ជំនួយការ AI» ជាមុនសិន។';
 const PROVIDER_ERROR_TEXT =
   'មានបញ្ហាក្នុងការទាក់ទងសេវាកម្ម AI។ សូមពិនិត្យ API key របស់អ្នក ឬព្យាយាមម្ដងទៀតនៅពេលក្រោយ។';
+
+/** How many recent messages travel with each request as conversation history. */
+const MAX_CONTEXT_MESSAGES = 8;
+/** How many recent messages are kept in the device-local handoff note. */
+const MAX_HANDOFF_MESSAGES = 6;
+
+/** Maps the on-screen messages to provider messages, dropping failed turns. */
+function toApiHistory(messages: ChatMessage[]): AiChatMessage[] {
+  return messages
+    .filter((m) => !m.error)
+    .slice(-MAX_CONTEXT_MESSAGES)
+    .map((m) => ({ role: m.role, text: m.text }));
+}
+
+/**
+ * First-pass handoff: stores the last few messages as a compact note so the
+ * chat continues from last time. A future task can replace this with an
+ * AI-written summary.
+ */
+function buildHandoffNote(messages: ChatMessage[]): string {
+  return messages
+    .filter((m) => !m.error)
+    .slice(-MAX_HANDOFF_MESSAGES)
+    .map((m) => (m.role === 'user' ? 'គ្រូ: ' : 'AI: ') + m.text)
+    .join('\n');
+}
 
 /** Floating AI chat dock: a FAB that opens a chat panel backed by the provider set in Settings. */
 export const AiAssistant: React.FC = () => {
@@ -34,6 +60,10 @@ export const AiAssistant: React.FC = () => {
   const config: AiAssistantConfig | undefined = isAiAssistantConfig(row?.value)
     ? row.value
     : undefined;
+
+  const handoffRow = useLiveQuery(() => db.settings.get(AI_HANDOFF_SETTING_KEY), []);
+  const handoffNote: string | undefined =
+    typeof handoffRow?.value === 'string' ? handoffRow.value : undefined;
 
   const providerLabel = config
     ? config.provider === 'gemini'
@@ -54,12 +84,15 @@ export const AiAssistant: React.FC = () => {
       addToast({ type: 'error', title: NO_KEY_TEXT });
       return;
     }
-    setMessages((m) => [...m, { role: 'user', text }]);
+    const withUser: ChatMessage[] = [...messages, { role: 'user', text }];
+    setMessages(withUser);
     setInput('');
     setSending(true);
     try {
-      const reply = await generateAiReply(config, text);
-      setMessages((m) => [...m, { role: 'assistant', text: reply }]);
+      const reply = await generateAiReply(config, toApiHistory(withUser), handoffNote);
+      const withReply: ChatMessage[] = [...withUser, { role: 'assistant', text: reply }];
+      setMessages(withReply);
+      await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withReply));
     } catch {
       setMessages((m) => [...m, { role: 'assistant', text: PROVIDER_ERROR_TEXT, error: true }]);
     } finally {
@@ -112,7 +145,9 @@ export const AiAssistant: React.FC = () => {
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
               {messages.length === 0 && !sending && (
                 <div className="text-center text-xs text-[#86868b] dark:text-[#98989d] py-8 px-4">
-                  សួរសំណួរអំពីការបង្រៀន សិស្ស ឬការគ្រប់គ្រងថ្នាក់រៀន។
+                  {handoffNote
+                    ? 'បន្តពីការសន្ទនាមុន។ សួរបន្តបាន។'
+                    : 'សួរសំណួរអំពីការបង្រៀន សិស្ស ឬការគ្រប់គ្រងថ្នាក់រៀន។'}
                 </div>
               )}
               {messages.map((m, i) => (

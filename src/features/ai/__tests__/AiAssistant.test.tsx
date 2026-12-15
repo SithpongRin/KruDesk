@@ -4,9 +4,9 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { clearAllAppData, db, setSetting } from '../../../db/database';
+import { clearAllAppData, db, getSetting, setSetting } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
-import { AI_ASSISTANT_SETTING_KEY } from '../../../services/sync/syncCodec';
+import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../../services/sync/syncCodec';
 import { AiAssistant } from '../AiAssistant';
 import type { AiAssistantConfig } from '../../settings/AiAssistantCard';
 
@@ -67,6 +67,23 @@ describe('AiAssistant (AI chat dock)', () => {
       expect(screen.getByText('ចម្លើយសាកល្បង')).toBeInTheDocument();
     });
     expect(screen.getByText('ជំរាបសួរ')).toBeInTheDocument();
+
+    await waitFor(async () => {
+      const note = await getSetting<string>(AI_HANDOFF_SETTING_KEY);
+      expect(note).toContain('ជំរាបសួរ');
+      expect(note).toContain('ចម្លើយសាកល្បង');
+    });
+  });
+
+  it('shows the previous-conversation note when a handoff is saved', async () => {
+    await setSetting<string>(AI_HANDOFF_SETTING_KEY, 'គ្រូ: សួរអំពីអវត្តមានសិស្ស');
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/បន្តពីការសន្ទនាមុន/)).toBeInTheDocument();
+    });
   });
 
   it('shows a friendly Khmer error when the provider call fails', async () => {

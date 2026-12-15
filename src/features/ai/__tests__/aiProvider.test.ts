@@ -1,9 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { generateAiReply, GEMINI_MODEL, DEEPSEEK_MODEL } from '../aiProvider';
+import {
+  generateAiReply,
+  GEMINI_MODEL,
+  DEEPSEEK_MODEL,
+  type AiChatMessage,
+} from '../aiProvider';
 import type { AiAssistantConfig } from '../../settings/AiAssistantCard';
 
 const geminiConfig: AiAssistantConfig = { provider: 'gemini', apiKey: 'sk-gemini' };
 const deepseekConfig: AiAssistantConfig = { provider: 'deepseek', apiKey: 'sk-deepseek' };
+
+const history: AiChatMessage[] = [
+  { role: 'user', text: 'តើថ្ងៃនេះមានមេរៀនអ្វី?' },
+  { role: 'assistant', text: 'ថ្ងៃនេះមានមេរៀនគណិតវិទ្យា។' },
+  { role: 'user', text: 'ហើយសិស្សណាខ្លះអវត្តមាន?' },
+];
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return { ok, status, json: async () => body } as Response;
@@ -14,42 +25,68 @@ describe('generateAiReply (provider calls)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('calls Gemini with the stored key and returns the joined answer text', async () => {
+  it('calls Gemini with the full conversation and returns the joined answer text', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
-        candidates: [{ content: { parts: [{ text: 'សួស្តី ' }, { text: 'លោកគ្រូ' }] } }],
+        candidates: [{ content: { parts: [{ text: 'សិស្ស 3 នាក់ ' }, { text: 'អវត្តមាន' }] } }],
       })
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const reply = await generateAiReply(geminiConfig, 'ជំរាបសួរ');
+    const reply = await generateAiReply(geminiConfig, history);
 
-    expect(reply).toBe('សួស្តី លោកគ្រូ');
+    expect(reply).toBe('សិស្ស 3 នាក់ អវត្តមាន');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
     expect(url).toContain(`models/${GEMINI_MODEL}:generateContent`);
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('sk-gemini');
-    expect(JSON.parse(init.body as string).contents[0].parts[0].text).toBe('ជំរាបសួរ');
+    const body = JSON.parse(init.body as string);
+    expect(body.contents).toHaveLength(3);
+    expect(body.contents[0]).toEqual({ role: 'user', parts: [{ text: history[0].text }] });
+    expect(body.contents[1].role).toBe('model');
+    expect(body.systemInstruction).toBeUndefined();
   });
 
-  it('calls DeepSeek with a Bearer key and returns the message content', async () => {
+  it('includes the handoff note as Gemini system context', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateAiReply(geminiConfig, history, 'គ្រូបានសួរអំពីអវត្តមានសិស្ស');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
+    const body = JSON.parse(init.body as string);
+    expect(body.systemInstruction.parts[0].text).toContain('គ្រូបានសួរអំពីអវត្តមានសិស្ស');
+  });
+
+  it('calls DeepSeek with system context + history and a Bearer key', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({ choices: [{ message: { content: 'មកដល់ហើយ' } }] })
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const reply = await generateAiReply(deepseekConfig, 'hello');
+    const reply = await generateAiReply(deepseekConfig, history, 'សង្ខេបមុន');
 
     expect(reply).toBe('មកដល់ហើយ');
     const [url, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
     expect(url).toBe('https://api.deepseek.com/chat/completions');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer sk-deepseek');
-    expect(JSON.parse(init.body as string).model).toBe(DEEPSEEK_MODEL);
+    const body = JSON.parse(init.body as string);
+    expect(body.model).toBe(DEEPSEEK_MODEL);
+    expect(body.messages).toHaveLength(4);
+    expect(body.messages[0].role).toBe('system');
+    expect(body.messages[0].content).toContain('សង្ខេបមុន');
+    expect(body.messages[1]).toEqual({ role: 'user', content: history[0].text });
   });
 
   it('throws when the provider responds with an error status', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, false, 401)));
 
-    await expect(generateAiReply(geminiConfig, 'hi')).rejects.toThrow('gemini 401');
+    await expect(generateAiReply(geminiConfig, history)).rejects.toThrow('gemini 401');
+  });
+
+  it('throws when no messages are provided', async () => {
+    await expect(generateAiReply(geminiConfig, [])).rejects.toThrow('no messages');
   });
 });
