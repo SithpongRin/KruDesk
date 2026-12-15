@@ -56,6 +56,16 @@ describe('parseScoreIntent', () => {
     expect(parseScoreIntent('អ្នកណាពិន្ទុគណិតខ្ពស់ជាងគេ?', input, options)).toBeNull();
   });
 
+  it('treats score questions as read-only and never shows the write card', () => {
+    expect(
+      parseScoreIntent('កែវ ម៉ាលី បានគណិតលើស 50 ទេ?', input, options)
+    ).toBeNull();
+    expect(parseScoreIntent('តើ កែវ ម៉ាលី បានពិន្ទុគណិតអត់?', input, options)).toBeNull();
+
+    // The imperative form still produces an action intent.
+    expect(parseScoreIntent('ឲ្យ កែវ ម៉ាលី បាន 85 គណិត', input, options)).not.toBeNull();
+  });
+
   it('parses a monthly score edit with the full subject name', () => {
     const intent = parseScoreIntent('ឲ្យ កែវ ម៉ាលី បាន 85 គណិតវិទ្យា', input, options);
     expect(intent).toMatchObject({
