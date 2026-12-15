@@ -95,6 +95,44 @@ describe('generateAiReply (provider calls)', () => {
     expect(body.messages[1]).toEqual({ role: 'user', content: history[0].text });
   });
 
+  it('uses the configured Gemini model instead of the default', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateAiReply({ ...geminiConfig, model: 'gemini-3.6-flash' }, history);
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toContain('models/gemini-3.6-flash:generateContent');
+    expect(url).not.toContain(GEMINI_MODEL);
+  });
+
+  it('uses the configured DeepSeek model instead of the default', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ choices: [{ message: { content: 'ok' } }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateAiReply({ ...deepseekConfig, model: 'deepseek-v4-pro' }, history);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
+    const body = JSON.parse(init.body as string);
+    expect(body.model).toBe('deepseek-v4-pro');
+  });
+
+  it('falls back to the provider default when no model is saved', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateAiReply({ provider: 'gemini', apiKey: 'sk-gemini' }, history);
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toContain(`models/${GEMINI_MODEL}:generateContent`);
+  });
+
   it('throws when the provider responds with an error status', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, false, 401)));
 

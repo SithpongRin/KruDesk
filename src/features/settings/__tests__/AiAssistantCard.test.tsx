@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { clearAllAppData, db, setSetting } from '../../../db/database';
+import { clearAllAppData, db, getSetting, setSetting } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import { buildBackupPayload } from '../../../services/backup';
 import {
@@ -12,7 +12,11 @@ import {
   isInternalSyncSettingKey,
   isSyncedSettingKey,
 } from '../../../services/sync/syncCodec';
-import { AiAssistantCard, type AiAssistantConfig } from '../AiAssistantCard';
+import {
+  AiAssistantCard,
+  isAiAssistantConfig,
+  type AiAssistantConfig,
+} from '../AiAssistantCard';
 
 describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   beforeEach(async () => {
@@ -42,7 +46,11 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
     });
 
     const stored = await db.settings.get(AI_ASSISTANT_SETTING_KEY);
-    expect(stored?.value).toEqual({ provider: 'deepseek', apiKey: 'sk-test-1234567890' });
+    expect(stored?.value).toEqual({
+      provider: 'deepseek',
+      apiKey: 'sk-test-1234567890',
+      model: 'deepseek-flash',
+    });
 
     // The full key must never appear in the UI again after saving.
     expect(screen.queryByText('sk-test-1234567890')).not.toBeInTheDocument();
@@ -92,5 +100,54 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
 
     const payload = await buildBackupPayload(1732176000000, db);
     expect(payload.data.settings.some((s) => s.key === AI_ASSISTANT_SETTING_KEY)).toBe(false);
+  });
+
+  it('shows the provider default model in the picker', () => {
+    render(<AiAssistantCard />);
+
+    expect(screen.getByLabelText('អ្នកផ្ដល់សេវា AI')).toHaveValue('gemini');
+    expect(screen.getByLabelText('ម៉ូដែល AI')).toHaveValue('gemini-3.8-flash');
+  });
+
+  it('switches model options when the provider changes', () => {
+    render(<AiAssistantCard />);
+
+    fireEvent.change(screen.getByLabelText('អ្នកផ្ដល់សេវា AI'), {
+      target: { value: 'deepseek' },
+    });
+
+    const modelSelect = screen.getByLabelText('ម៉ូដែល AI') as HTMLSelectElement;
+    expect(modelSelect.value).toBe('deepseek-flash');
+    expect(Array.from(modelSelect.options).map((o) => o.value)).toEqual([
+      'deepseek-flash',
+      'deepseek-v4-pro',
+    ]);
+  });
+
+  it('saves the chosen model with the config and shows it in the saved view', async () => {
+    render(<AiAssistantCard />);
+
+    fireEvent.change(screen.getByLabelText('ម៉ូដែល AI'), {
+      target: { value: 'gemini-3.6-flash' },
+    });
+    fireEvent.change(screen.getByLabelText('API Key'), { target: { value: 'sk-test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'រក្សាទុក' }));
+
+    await waitFor(async () => {
+      const saved = await getSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY);
+      expect(saved).toEqual({ provider: 'gemini', apiKey: 'sk-test', model: 'gemini-3.6-flash' });
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/ម៉ូដែល៖ gemini-3.6-flash/)).toBeInTheDocument();
+    });
+  });
+
+  it('keeps old configs without a model valid (backward compatible)', () => {
+    expect(isAiAssistantConfig({ provider: 'gemini', apiKey: 'x' })).toBe(true);
+    expect(isAiAssistantConfig({ provider: 'deepseek', apiKey: 'x', model: 'deepseek-v4-pro' })).toBe(
+      true
+    );
+    expect(isAiAssistantConfig({ provider: 'gemini', apiKey: 'x', model: 5 })).toBe(false);
+    expect(isAiAssistantConfig({ provider: 'gemini' })).toBe(false);
   });
 });
