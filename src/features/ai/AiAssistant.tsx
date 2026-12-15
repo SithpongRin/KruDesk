@@ -4,6 +4,7 @@ import { Bot, Send, Settings, X } from 'lucide-react';
 import clsx from 'clsx';
 import { db, setSetting } from '../../db/database';
 import { setStudentAttendance } from '../../db/attendanceRepo';
+import { setStudentScore } from '../../db/scoresRepo';
 import { useAppStore } from '../../store/useAppStore';
 import { TypingDots } from '../../components/common/TypingDots';
 import { AppleButton } from '../../components/common/AppleButton';
@@ -19,6 +20,11 @@ import {
   parseAttendanceIntent,
   type AttendanceIntent,
 } from './attendanceIntent';
+import {
+  parseScoreIntent,
+  scoreTargetLabel,
+  type ScoreIntent,
+} from './scoreIntent';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -76,6 +82,7 @@ export const AiAssistant: React.FC = () => {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [pendingAttendance, setPendingAttendance] = useState<AttendanceIntent | null>(null);
+  const [pendingScore, setPendingScore] = useState<ScoreIntent | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayKey = toLocalDateKey(new Date());
 
@@ -148,6 +155,7 @@ export const AiAssistant: React.FC = () => {
       return;
     }
     if (pendingAttendance) setPendingAttendance(null);
+    if (pendingScore) setPendingScore(null);
 
     // Attendance-action requests are handled locally with a confirm-before-write card.
     const intent = parseAttendanceIntent(
@@ -159,6 +167,19 @@ export const AiAssistant: React.FC = () => {
       setMessages([...messages, { role: 'user', text }]);
       setInput('');
       setPendingAttendance(intent);
+      return;
+    }
+
+    // Score-edit requests are handled the same way: confirm before any write.
+    const scoreIntent = parseScoreIntent(
+      text,
+      { classes: classes ?? [], students: students ?? [] },
+      { selectedClassId, selectedMonth }
+    );
+    if (scoreIntent) {
+      setMessages([...messages, { role: 'user', text }]);
+      setInput('');
+      setPendingScore(scoreIntent);
       return;
     }
 
@@ -231,6 +252,43 @@ export const AiAssistant: React.FC = () => {
     const withCancel: ChatMessage[] = [
       ...messages,
       { role: 'assistant', text: 'បានបោះបង់ការកត់ត្រាវត្តមាន។' },
+    ];
+    setMessages(withCancel);
+    void setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withCancel));
+  };
+
+  /** Writes the confirmed score change (only ever called from the score confirm card). */
+  const confirmScore = async () => {
+    const intent = pendingScore;
+    if (!intent) return;
+    setPendingScore(null);
+    try {
+      await setStudentScore({
+        classId: intent.classId,
+        studentRef: intent.studentRef,
+        subjectId: intent.subjectId,
+        value: intent.value,
+        target: intent.target,
+        month: intent.month,
+        semester: intent.semester,
+      });
+      const text = `បានកត់ត្រាពិន្ទុ៖ ${intent.studentName} (ថ្នាក់ទី ${
+        intent.className
+      }) — ${intent.subjectName} = ${intent.value} (${scoreTargetLabel(intent)})។`;
+      const withConfirm: ChatMessage[] = [...messages, { role: 'assistant', text }];
+      setMessages(withConfirm);
+      await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withConfirm));
+      addToast({ type: 'success', title: 'បានរក្សាទុកពិន្ទុ' });
+    } catch {
+      addToast({ type: 'error', title: 'មិនអាចរក្សាទុកពិន្ទុបានទេ' });
+    }
+  };
+
+  const cancelScore = () => {
+    setPendingScore(null);
+    const withCancel: ChatMessage[] = [
+      ...messages,
+      { role: 'assistant', text: 'បានបោះបង់ការកត់ត្រាពិន្ទុ។' },
     ];
     setMessages(withCancel);
     void setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withCancel));
@@ -362,6 +420,38 @@ export const AiAssistant: React.FC = () => {
                       <button
                         type="button"
                         onClick={cancelAttendance}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.1] dark:border-white/[0.12] hover:bg-[#f5f5f7] dark:hover:bg-white/[0.14] active:scale-95 transition-all"
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {pendingScore && (
+                <div className="flex justify-start">
+                  <div className="motion-message-in max-w-[90%] rounded-2xl rounded-bl-md border border-[#34c759]/30 bg-[#edf9f0] dark:bg-emerald-500/10 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      បញ្ជាក់ការកត់ត្រាពិន្ទុ
+                    </p>
+                    <p className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      {pendingScore.studentName} · ថ្នាក់ទី {pendingScore.className}
+                    </p>
+                    <p className="text-xs text-[#6e6e73] dark:text-[#d1d1d6]">
+                      {pendingScore.subjectName} = {pendingScore.value} —{' '}
+                      {scoreTargetLabel(pendingScore)}
+                    </p>
+                    <div className="flex gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => void confirmScore()}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#34c759] text-white hover:bg-[#28a745] active:scale-95 transition-all"
+                      >
+                        យល់ព្រម
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelScore}
                         className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.1] dark:border-white/[0.12] hover:bg-[#f5f5f7] dark:hover:bg-white/[0.14] active:scale-95 transition-all"
                       >
                         បោះបង់
