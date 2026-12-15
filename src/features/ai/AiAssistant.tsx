@@ -11,7 +11,13 @@ import { AppleButton } from '../../components/common/AppleButton';
 import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../services/sync/syncCodec';
 import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
 import { formatKhmerDate, toLocalDateKey } from '../../lib/khmerDate';
-import { defaultModelFor, generateAiReply, modelsFor, type AiChatMessage } from './aiProvider';
+import {
+  AiProviderError,
+  defaultModelFor,
+  generateAiReply,
+  modelsFor,
+  type AiChatMessage,
+} from './aiProvider';
 import { buildAttendanceContext } from './attendanceContext';
 import { buildScoresContext } from './scoresContext';
 import { formatAiReply } from './formatAiReply';
@@ -36,6 +42,26 @@ const NO_KEY_TEXT =
   'មិនទាន់មាន API key ទេ។ សូមបញ្ចូល API key ក្នុង «ការកំណត់ → ជំនួយការ AI» ជាមុនសិន។';
 const PROVIDER_ERROR_TEXT =
   'មានបញ្ហាក្នុងការទាក់ទងសេវាកម្ម AI។ សូមពិនិត្យ API key របស់អ្នក ឬព្យាយាមម្ដងទៀតនៅពេលក្រោយ។';
+
+/** Maps a provider failure to a short Khmer line (generic text as fallback). Never logs the key. */
+export function providerErrorMessage(err: unknown): string {
+  if (err instanceof AiProviderError) {
+    if (err.status === 400 || err.status === 401 || err.status === 403) {
+      return 'key មិនត្រឹមត្រូវ ឬគ្មានសិទ្ធិប្រើ';
+    }
+    if (err.status === 404) {
+      return 'ម៉ូដែលនេះរកមិនឃើញ (សាកប្ដូរម៉ូដែល)';
+    }
+    if (err.status === 429) {
+      return 'អស់កូតា/លើសកំណត់ សាកពេលក្រោយ';
+    }
+    return PROVIDER_ERROR_TEXT;
+  }
+  if (err instanceof TypeError) {
+    return 'មិនអាចភ្ជាប់ទៅសេវាកម្ម AI បានទេ';
+  }
+  return PROVIDER_ERROR_TEXT;
+}
 
 /** How many recent messages travel with each request as conversation history. */
 const MAX_CONTEXT_MESSAGES = 8;
@@ -204,8 +230,11 @@ export const AiAssistant: React.FC = () => {
         setMessages(withReply);
         await setSetting<string>(AI_HANDOFF_SETTING_KEY, handoff);
       }
-    } catch {
-      setMessages((m) => [...m, { role: 'assistant', text: PROVIDER_ERROR_TEXT, error: true }]);
+    } catch (err) {
+      setMessages((m) => [
+        ...m,
+        { role: 'assistant', text: providerErrorMessage(err), error: true },
+      ]);
     } finally {
       setSending(false);
     }

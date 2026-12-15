@@ -23,6 +23,34 @@ export function defaultModelFor(provider: AiProvider): string {
   return provider === 'gemini' ? GEMINI_MODEL : DEEPSEEK_MODEL;
 }
 
+/** A provider call failed with an HTTP status and (usually) the provider's own message. */
+export class AiProviderError extends Error {
+  readonly status?: number;
+  readonly provider?: 'gemini' | 'deepseek';
+
+  constructor(
+    message: string,
+    opts: { status?: number; provider?: 'gemini' | 'deepseek' } = {}
+  ) {
+    super(message);
+    this.name = 'AiProviderError';
+    this.status = opts.status;
+    this.provider = opts.provider;
+  }
+}
+
+/** Reads the provider's error message from an error response body (error.message / error.status). */
+async function providerErrorDetail(res: Response): Promise<string | undefined> {
+  try {
+    const data = (await res.json()) as { error?: { message?: string; status?: string | number } };
+    if (data?.error?.message) return data.error.message;
+    if (data?.error?.status != null) return String(data.error.status);
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** One chat turn sent to the provider. */
 export interface AiChatMessage {
   role: 'user' | 'assistant';
@@ -110,7 +138,11 @@ async function callGemini(
     }
   );
   if (!res.ok) {
-    throw new Error(`gemini ${res.status}`);
+    const detail = await providerErrorDetail(res);
+    throw new AiProviderError(
+      detail ? `gemini ${res.status}: ${detail}` : `gemini ${res.status}`,
+      { status: res.status, provider: 'gemini' }
+    );
   }
   const data = (await res.json()) as GeminiResponse;
   const text = data.candidates?.[0]?.content?.parts
@@ -144,7 +176,11 @@ async function callDeepSeek(
     }),
   });
   if (!res.ok) {
-    throw new Error(`deepseek ${res.status}`);
+    const detail = await providerErrorDetail(res);
+    throw new AiProviderError(
+      detail ? `deepseek ${res.status}: ${detail}` : `deepseek ${res.status}`,
+      { status: res.status, provider: 'deepseek' }
+    );
   }
   const data = (await res.json()) as DeepSeekResponse;
   const text = data.choices?.[0]?.message?.content?.trim();

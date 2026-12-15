@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  AiProviderError,
   generateAiReply,
   GEMINI_MODEL,
   DEEPSEEK_MODEL,
@@ -137,6 +138,35 @@ describe('generateAiReply (provider calls)', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, false, 401)));
 
     await expect(generateAiReply(geminiConfig, history)).rejects.toThrow('gemini 401');
+  });
+
+  it('throws an AiProviderError carrying the status and the provider message (Gemini)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ error: { message: 'API key not valid' } }, false, 400))
+    );
+
+    await expect(generateAiReply(geminiConfig, history)).rejects.toBeInstanceOf(AiProviderError);
+    await expect(generateAiReply(geminiConfig, history)).rejects.toMatchObject({
+      status: 400,
+      provider: 'gemini',
+    });
+    await expect(generateAiReply(geminiConfig, history)).rejects.toThrow('API key not valid');
+  });
+
+  it('throws an AiProviderError carrying the status for DeepSeek errors too', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({ error: { message: 'Insufficient Balance' } }, false, 429)
+      )
+    );
+
+    await expect(generateAiReply(deepseekConfig, history)).rejects.toMatchObject({
+      status: 429,
+      provider: 'deepseek',
+    });
+    await expect(generateAiReply(deepseekConfig, history)).rejects.toThrow('Insufficient Balance');
   });
 
   it('throws when no messages are provided', async () => {

@@ -7,7 +7,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { clearAllAppData, db, getSetting, setSetting } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../../services/sync/syncCodec';
-import { AiAssistant } from '../AiAssistant';
+import { AiAssistant, providerErrorMessage } from '../AiAssistant';
+import { AiProviderError } from '../aiProvider';
 import type { AiAssistantConfig } from '../../settings/AiAssistantCard';
 
 describe('AiAssistant (AI chat dock)', () => {
@@ -707,7 +708,7 @@ describe('AiAssistant (AI chat dock)', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: false,
-        status: 401,
+        status: 500,
         json: async () => ({}),
       } as Response)
     );
@@ -726,5 +727,88 @@ describe('AiAssistant (AI chat dock)', () => {
     await waitFor(() => {
       expect(screen.getByText(/មានបញ្ហាក្នុងការទាក់ទងសេវាកម្ម AI/)).toBeInTheDocument();
     });
+  });
+
+  it('shows the key error for a 401 provider response', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: { message: 'API key not valid' } }),
+      } as Response)
+    );
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'hi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/key មិនត្រឹមត្រូវ ឬគ្មានសិទ្ធិប្រើ/)).toBeInTheDocument();
+    });
+  });
+
+  it('shows the model-not-found error for a 404 provider response', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: async () => ({ error: { message: 'models/foo is not found' } }),
+      } as Response)
+    );
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'hi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/ម៉ូដែលនេះរកមិនឃើញ \(សាកប្ដូរម៉ូដែល\)/)
+      ).toBeInTheDocument();
+    });
+  });
+});
+
+describe('providerErrorMessage', () => {
+  it('maps provider statuses to short Khmer lines', () => {
+    expect(providerErrorMessage(new AiProviderError('x', { status: 400, provider: 'gemini' }))).toBe(
+      'key មិនត្រឹមត្រូវ ឬគ្មានសិទ្ធិប្រើ'
+    );
+    expect(providerErrorMessage(new AiProviderError('x', { status: 403 }))).toBe(
+      'key មិនត្រឹមត្រូវ ឬគ្មានសិទ្ធិប្រើ'
+    );
+    expect(providerErrorMessage(new AiProviderError('x', { status: 404 }))).toBe(
+      'ម៉ូដែលនេះរកមិនឃើញ (សាកប្ដូរម៉ូដែល)'
+    );
+    expect(providerErrorMessage(new AiProviderError('x', { status: 429 }))).toBe(
+      'អស់កូតា/លើសកំណត់ សាកពេលក្រោយ'
+    );
+    expect(providerErrorMessage(new AiProviderError('x', { status: 500 }))).toContain(
+      'មានបញ្ហាក្នុងការទាក់ទងសេវាកម្ម AI'
+    );
+    expect(providerErrorMessage(new TypeError('Failed to fetch'))).toBe(
+      'មិនអាចភ្ជាប់ទៅសេវាកម្ម AI បានទេ'
+    );
   });
 });
