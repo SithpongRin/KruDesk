@@ -1,5 +1,6 @@
 import type { SchoolClass, Student, Subject } from '../../types/domain';
 import { toArabicNumerals } from '../../utils/khmerNumerals';
+import { khmerMonthName } from './khmerMonth';
 
 export type ScoreTarget = 'monthly' | 'exam';
 
@@ -28,11 +29,11 @@ export interface ScoreIntentOptions {
   selectedMonth: string; // YYYY-MM
 }
 
-/** Khmer label for the confirm card, e.g. «ពិន្ទុប្រចាំខែ 2026-11». */
+/** Khmer label for the confirm card, e.g. «ពិន្ទុប្រចាំខែ វិច្ឆិកា 2026». */
 export function scoreTargetLabel(intent: ScoreIntent): string {
   return intent.target === 'exam'
     ? `ពិន្ទុប្រឡងឆមាសទី ${intent.semester ?? 1}`
-    : `ពិន្ទុប្រចាំខែ ${intent.month ?? ''}`;
+    : `ពិន្ទុប្រចាំខែ ${intent.month ? khmerMonthName(intent.month) : ''}`;
 }
 
 function normalize(value: string): string {

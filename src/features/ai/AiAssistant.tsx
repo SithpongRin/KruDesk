@@ -10,7 +10,7 @@ import { TypingDots } from '../../components/common/TypingDots';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../services/sync/syncCodec';
 import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
-import { formatDateKhmer, toLocalDateKey } from '../../lib/khmerDate';
+import { formatKhmerDate, toLocalDateKey } from '../../lib/khmerDate';
 import { generateAiReply, type AiChatMessage } from './aiProvider';
 import { buildAttendanceContext } from './attendanceContext';
 import { buildScoresContext } from './scoresContext';
@@ -237,7 +237,7 @@ export const AiAssistant: React.FC = () => {
       });
       const text = `បានកត់ត្រាវត្តមាន៖ ${intent.studentName} (ថ្នាក់ទី ${
         intent.className
-      }) ថ្ងៃ ${formatDateKhmer(intent.date, false)} — ${attendanceStatusLabel(intent.status)}។`;
+      }) ថ្ងៃ ${formatKhmerDate(intent.date)} — ${attendanceStatusLabel(intent.status)}។`;
       const withConfirm: ChatMessage[] = [...messages, { role: 'assistant', text }];
       setMessages(withConfirm);
       await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withConfirm));
@@ -406,7 +406,7 @@ export const AiAssistant: React.FC = () => {
                       {pendingAttendance.studentName} · ថ្នាក់ទី {pendingAttendance.className}
                     </p>
                     <p className="text-xs text-[#6e6e73] dark:text-[#d1d1d6]">
-                      ថ្ងៃ {formatDateKhmer(pendingAttendance.date, false)} —{' '}
+                      ថ្ងៃ {formatKhmerDate(pendingAttendance.date)} —{' '}
                       {attendanceStatusLabel(pendingAttendance.status)}
                     </p>
                     <div className="flex gap-2 pt-0.5">
