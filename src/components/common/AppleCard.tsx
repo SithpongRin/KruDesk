@@ -22,7 +22,7 @@ export const AppleCard: React.FC<AppleCardProps> = ({
 }) => {
   const variantClasses = {
     elevated:
-      'bg-white border border-black/[0.06] shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-shadow duration-200 dark:bg-[#1c1c1e] dark:border-white/[0.08]',
+      'bg-white border border-black/[0.06] shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_6px_24px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 transition-[transform,box-shadow] duration-200 dark:bg-[#1c1c1e] dark:border-white/[0.08]',
     glass:
       'bg-white/70 backdrop-blur-xl border border-white/60 shadow-[0_4px_24px_rgba(0,0,0,0.03)] dark:bg-[#1c1c1e]/80 dark:border-white/[0.08]',
     flat:

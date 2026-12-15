@@ -105,3 +105,125 @@ select optgroup {
     print-color-adjust: exact;
   }
 }
+
+/* ---------- Motion (GPU-friendly: transform + opacity only) ---------- */
+@keyframes krudesk-fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes krudesk-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes krudesk-fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes krudesk-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes krudesk-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes krudesk-typing-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* Page/section transition: short fade + slide, replayed when the active view changes */
+.motion-page {
+  animation: krudesk-fade-slide-in 200ms ease-out both;
+}
+
+/* Chat message appear (AI assistant) */
+.motion-message-in {
+  animation: krudesk-message-in 200ms ease-out both;
+}
+
+/* Reusable enter reveals for sections and panels */
+.motion-fade-in {
+  animation: krudesk-fade-in 150ms ease-out both;
+}
+
+.motion-fade-slide-in {
+  animation: krudesk-fade-slide-in 200ms ease-out both;
+}
+
+.motion-fade-slide-up {
+  animation: krudesk-fade-slide-up 220ms ease-out both;
+}
+
+.motion-pop-in {
+  animation: krudesk-pop-in 200ms ease-out both;
+}
+
+/* Typing / loading indicator dots (AI assistant) */
+.motion-typing-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  animation: krudesk-typing-bounce 1s infinite ease-in-out;
+}
+
+.motion-typing-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.motion-typing-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* Respect users who prefer less motion: collapse all animation and transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
