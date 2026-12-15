@@ -4,6 +4,7 @@ import type {
   SchoolClass,
   Student,
 } from '../../types/domain';
+import { khmerMonthName } from './khmerMonth';
 
 export interface AttendanceContextInput {
   classes: SchoolClass[];
@@ -86,7 +87,7 @@ export function buildAttendanceContext(
     'ទិន្នន័យវត្តមានក្នុងឧបករណ៍ (អានតែប៉ុណ្ណោះ កុំកែប្រែ កុំប្រឌិតលេខ)៖',
     `លំនាំដើម៖ ថ្នាក់ដែលជ្រើសរើស = ${
       selectedClass ? `ថ្នាក់ទី ${selectedClass.name}` : 'មិនបានជ្រើសរើស'
-    }; ខែ = ${options.selectedMonth}`,
+    }; ខែ = ${khmerMonthName(options.selectedMonth)} (${options.selectedMonth})`,
     'កូដវត្តមាន៖ អច្ប=អវត្តមានអត់ច្បាប់, ច្ប=អវត្តមានមានច្បាប់, ឈ=ឈឺ។',
     '',
   ];
@@ -115,7 +116,7 @@ export function buildAttendanceContext(
     for (const month of monthsToShow) {
       const days = sessionDays.get(`${classId}|${month}`) ?? 0;
       lines.push(
-        `  ខែ ${month}${days > 0 ? ` (ថ្ងៃបានកត់វត្តមាន ${days})` : ''}:`
+        `  ខែ ${khmerMonthName(month)} (${month})${days > 0 ? ` (ថ្ងៃបានកត់វត្តមាន ${days})` : ''}:`
       );
       for (const st of shown) {
         const c = counts.get(`${classId}|${month}|${st.id ?? -1}`) ?? EMPTY_COUNTS;

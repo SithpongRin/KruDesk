@@ -11,6 +11,7 @@ import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssis
 import { generateAiReply, type AiChatMessage } from './aiProvider';
 import { buildAttendanceContext } from './attendanceContext';
 import { buildScoresContext } from './scoresContext';
+import { formatAiReply } from './formatAiReply';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -27,6 +28,14 @@ const PROVIDER_ERROR_TEXT =
 const MAX_CONTEXT_MESSAGES = 8;
 /** How many recent messages are kept in the device-local handoff note. */
 const MAX_HANDOFF_MESSAGES = 6;
+
+/** One-tap questions shown when the chat opens empty (Quick start). */
+const QUICK_START_QUESTIONS = [
+  'សិស្សណាឈប់ច្រើនជាងគេ?',
+  'សិស្សណាពិន្ទុខ្ពស់ជាងគេ?',
+  'សិស្សណាខ្លះធ្លាក់?',
+  'សង្ខេបការសិក្សាសិស្សប្រចាំខែ',
+];
 
 /** Maps the on-screen messages to provider messages, dropping failed turns. */
 function toApiHistory(messages: ChatMessage[]): AiChatMessage[] {
@@ -119,8 +128,8 @@ export const AiAssistant: React.FC = () => {
     }
   }, [open, messages, sending]);
 
-  const handleSend = async () => {
-    const text = input.trim();
+  const send = async (raw: string) => {
+    const text = raw.trim();
     if (!text || sending) return;
     if (!config) {
       addToast({ type: 'error', title: NO_KEY_TEXT });
@@ -146,6 +155,8 @@ export const AiAssistant: React.FC = () => {
       setSending(false);
     }
   };
+
+  const handleSend = () => void send(input);
 
   return (
     <>
@@ -191,10 +202,27 @@ export const AiAssistant: React.FC = () => {
 
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
               {messages.length === 0 && !sending && (
-                <div className="text-center text-xs text-[#86868b] dark:text-[#98989d] py-8 px-4">
-                  {handoffNote
-                    ? 'បន្តពីការសន្ទនាមុន។ សួរបន្តបាន។'
-                    : 'សួរសំណួរអំពីការបង្រៀន សិស្ស ឬការគ្រប់គ្រងថ្នាក់រៀន។'}
+                <div className="px-1 py-2 space-y-3">
+                  <p className="text-center text-xs text-[#86868b] dark:text-[#98989d]">
+                    {handoffNote
+                      ? 'បន្តពីការសន្ទនាមុន។ សួរបន្តបាន។'
+                      : 'សួរសំណួរអំពីការបង្រៀន សិស្ស ឬការគ្រប់គ្រងថ្នាក់រៀន។'}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+                    ចាប់ផ្ដើមរហ័ស
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_START_QUESTIONS.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => void send(q)}
+                        className="text-xs text-left px-3 py-2 rounded-full border border-black/[0.08] dark:border-white/[0.12] bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#0071e3] hover:text-white hover:border-transparent active:scale-95 transition-all"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               {messages.map((m, i) => (
@@ -202,18 +230,23 @@ export const AiAssistant: React.FC = () => {
                   key={i}
                   className={clsx('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}
                 >
-                  <div
-                    className={clsx(
-                      'motion-message-in max-w-[85%] px-3.5 py-2.5 rounded-2xl text-sm whitespace-pre-wrap break-words',
-                      m.role === 'user'
-                        ? 'bg-[#0071e3] text-white rounded-br-md'
-                        : m.error
-                          ? 'bg-[#fdecec] dark:bg-red-500/10 text-[#d70015] dark:text-red-300 rounded-bl-md'
-                          : 'bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] rounded-bl-md'
-                    )}
-                  >
-                    {m.text}
-                  </div>
+                  {m.role === 'user' || m.error ? (
+                    <div
+                      className={clsx(
+                        'motion-message-in max-w-[85%] px-3.5 py-2.5 rounded-2xl text-sm whitespace-pre-wrap break-words',
+                        m.role === 'user'
+                          ? 'bg-[#0071e3] text-white rounded-br-md'
+                          : 'bg-[#fdecec] dark:bg-red-500/10 text-[#d70015] dark:text-red-300 rounded-bl-md'
+                      )}
+                    >
+                      {m.text}
+                    </div>
+                  ) : (
+                    <div
+                      className="motion-message-in max-w-[85%] px-3.5 py-2.5 rounded-2xl text-sm break-words bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] rounded-bl-md ai-reply"
+                      dangerouslySetInnerHTML={{ __html: formatAiReply(m.text) }}
+                    />
+                  )}
                 </div>
               ))}
               {sending && (

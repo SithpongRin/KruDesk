@@ -66,9 +66,9 @@ describe('buildScoresContext', () => {
 
     expect(text).toContain('ថ្នាក់ទី ៨A');
     expect(text).toContain('កម្រិត 8');
-    expect(text).toContain('ខែ = 2026-11');
+    expect(text).toContain('ខែ = វិច្ឆិកា 2026');
     expect(text).toContain('គណិតវិទ្យា (ពេញ 50)');
-    expect(text).toContain('ពិន្ទុប្រចាំខែ 2026-11');
+    expect(text).toContain('ពិន្ទុប្រចាំខែ វិច្ឆិកា 2026');
     expect(text).toContain('កែវ ម៉ាលី (S1): គណិតវិទ្យា=20/50, ភាសាខ្មែរ=40/50');
     expect(text).toContain('ចាន់ ដារ៉ា (S2): គណិតវិទ្យា=45/50');
     expect(text).toContain('ពិន្ទុប្រឡងឆមាសទី 1');

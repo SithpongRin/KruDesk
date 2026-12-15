@@ -209,7 +209,84 @@ describe('AiAssistant (AI chat dock)', () => {
     const body = JSON.parse(init.body as string);
     const systemText: string = body.systemInstruction.parts[0].text;
     expect(systemText).toContain('គណិតវិទ្យា');
-    expect(systemText).toContain('ពិន្ទុប្រចាំខែ 2026-11');
+    expect(systemText).toContain('ពិន្ទុប្រចាំខែ វិច្ឆិកា 2026');
+  });
+
+  it('renders the assistant reply Markdown cleanly (bold + list)', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '**ឈប់ ៧ ដង**\n- **ឃុត ភារម្យ** — ៧\n- **ធឿន ភារម្យ** — ៧',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      } as Response)
+    );
+
+    const { container } = render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'hi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    await waitFor(() => {
+      expect(container.querySelector('.ai-reply strong')).not.toBeNull();
+      expect(container.querySelectorAll('.ai-reply ul li').length).toBe(2);
+    });
+  });
+
+  it('shows quick-start suggestions and sends one on click', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'ចម្លើយ' }] } }],
+      }),
+    } as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+
+    // Wait for the saved config to load (the input area appears), then click a chip.
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    const chip = screen.getByRole('button', {
+      name: 'សិស្សណាឈប់ច្រើនជាងគេ?',
+    });
+    fireEvent.click(chip);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    const [, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
+    const body = JSON.parse(init.body as string);
+    expect(body.contents[0].parts[0].text).toBe('សិស្សណាឈប់ច្រើនជាងគេ?');
   });
 
   it('shows a friendly Khmer error when the provider call fails', async () => {
