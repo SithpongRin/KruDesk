@@ -644,6 +644,60 @@ describe('AiAssistant (AI chat dock)', () => {
     expect(await db.monthlyScores.count()).toBe(0);
   });
 
+  it('shows the provider default model in the chat header and saves a change', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+
+    const select = (await screen.findByLabelText('ម៉ូដែល')) as HTMLSelectElement;
+    expect(select.value).toBe('gemini-3.8-flash');
+
+    fireEvent.change(select, { target: { value: 'gemini-3.6-flash' } });
+
+    await waitFor(async () => {
+      const saved = await getSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY);
+      expect(saved).toEqual({ provider: 'gemini', apiKey: 'sk-test', model: 'gemini-3.6-flash' });
+    });
+  });
+
+  it('uses the model saved in the chat header for the next send', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+      model: 'gemini-3.6-flash',
+    });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'ចម្លើយ' }] } }],
+      }),
+    } as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+
+    await waitFor(() => {
+      expect((screen.getByLabelText('ម៉ូដែល') as HTMLSelectElement).value).toBe('gemini-3.6-flash');
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'hi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toContain('models/gemini-3.6-flash:generateContent');
+  });
+
   it('shows a friendly Khmer error when the provider call fails', async () => {
     await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
       provider: 'deepseek',

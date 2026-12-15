@@ -1,4 +1,4 @@
-import type { AiAssistantConfig } from '../settings/AiAssistantCard';
+import type { AiAssistantConfig, AiProvider } from '../settings/AiAssistantCard';
 
 /**
  * Provider defaults and the model IDs currently accepted by each provider.
@@ -12,6 +12,16 @@ export const DEEPSEEK_MODEL = 'deepseek-flash';
 
 export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] as const;
 export const DEEPSEEK_MODELS = ['deepseek-flash', 'deepseek-v4-pro'] as const;
+
+/** Model options for a provider (shared by Settings and the chat header). */
+export function modelsFor(provider: AiProvider): readonly string[] {
+  return provider === 'gemini' ? GEMINI_MODELS : DEEPSEEK_MODELS;
+}
+
+/** Provider default model when none is saved. */
+export function defaultModelFor(provider: AiProvider): string {
+  return provider === 'gemini' ? GEMINI_MODEL : DEEPSEEK_MODEL;
+}
 
 /** One chat turn sent to the provider. */
 export interface AiChatMessage {
