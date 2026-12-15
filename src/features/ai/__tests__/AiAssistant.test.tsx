@@ -289,6 +289,113 @@ describe('AiAssistant (AI chat dock)', () => {
     expect(body.contents[0].parts[0].text).toBe('សិស្សណាឈប់ច្រើនជាងគេ?');
   });
 
+  it('start fresh writes a handoff and clears the conversation', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'ចម្លើយ' }] } }],
+        }),
+      } as Response)
+    );
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'ជំរាបសួរ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => {
+      expect(screen.getByText('ចម្លើយ')).toBeInTheDocument();
+    });
+
+    // The start-fresh button only appears once the send has fully finished.
+    const startFresh = await screen.findByRole('button', { name: 'ចាប់ផ្តើមថ្មី' });
+    fireEvent.click(startFresh);
+
+    await waitFor(() => {
+      expect(screen.getByText(/បន្តពីការសន្ទនាមុន/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('ជំរាបសួរ')).not.toBeInTheDocument();
+    expect(screen.queryByText('ចម្លើយ')).not.toBeInTheDocument();
+
+    await waitFor(async () => {
+      const note = await getSetting<string>(AI_HANDOFF_SETTING_KEY);
+      expect(note).toContain('ជំរាបសួរ');
+      expect(note).toContain('ចម្លើយ');
+    });
+  });
+
+  it('auto-handoffs when the conversation grows long, keeping the thread in the handoff note', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string);
+      const contents = body.contents as Array<{ parts: Array<{ text: string }> }>;
+      const question = contents[contents.length - 1].parts[0].text;
+      const n = question.replace('សំណួរ ', '');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: `ចម្លើយ ${n}` }] } }],
+        }),
+      } as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+
+    // 11 exchanges keep the list on screen (22 messages); the 12th triggers auto-handoff.
+    for (let i = 1; i <= 11; i++) {
+      fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+        target: { value: `សំណួរ ${i}` },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+      await waitFor(() => {
+        expect(screen.getByText(`ចម្លើយ ${i}`)).toBeInTheDocument();
+      });
+      // Wait for the send to fully finish (typing indicator gone) before the next turn.
+      await waitFor(() => {
+        expect(screen.queryByLabelText('កំពុងវាយ...')).not.toBeInTheDocument();
+      });
+    }
+
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'សំណួរ 12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    // The list is cleared and the empty state shows the continuation note.
+    await waitFor(() => {
+      expect(screen.getByText(/បន្តពីការសន្ទនាមុន/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('សំណួរ 12')).not.toBeInTheDocument();
+    expect(screen.queryByText('ចម្លើយ 12')).not.toBeInTheDocument();
+
+    // The latest exchange survives in the handoff note.
+    await waitFor(async () => {
+      const note = await getSetting<string>(AI_HANDOFF_SETTING_KEY);
+      expect(note).toContain('សំណួរ 12');
+      expect(note).toContain('ចម្លើយ 12');
+    });
+  });
+
   it('shows a friendly Khmer error when the provider call fails', async () => {
     await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
       provider: 'deepseek',

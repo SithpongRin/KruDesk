@@ -29,6 +29,9 @@ const MAX_CONTEXT_MESSAGES = 8;
 /** How many recent messages are kept in the device-local handoff note. */
 const MAX_HANDOFF_MESSAGES = 6;
 
+/** When the visible conversation reaches this many messages (~12 turns), auto-handoff and start fresh. */
+const AUTO_HANDOFF_MESSAGE_LIMIT = 24;
+
 /** One-tap questions shown when the chat opens empty (Quick start). */
 const QUICK_START_QUESTIONS = [
   'សិស្សណាឈប់ច្រើនជាងគេ?',
@@ -147,8 +150,15 @@ export const AiAssistant: React.FC = () => {
         dataContext || undefined
       );
       const withReply: ChatMessage[] = [...withUser, { role: 'assistant', text: reply }];
-      setMessages(withReply);
-      await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withReply));
+      const handoff = buildHandoffNote(withReply);
+      if (withReply.length >= AUTO_HANDOFF_MESSAGE_LIMIT) {
+        // The thread lives on in the handoff note; clear the screen so context stays small.
+        await setSetting<string>(AI_HANDOFF_SETTING_KEY, handoff);
+        setMessages([]);
+      } else {
+        setMessages(withReply);
+        await setSetting<string>(AI_HANDOFF_SETTING_KEY, handoff);
+      }
     } catch {
       setMessages((m) => [...m, { role: 'assistant', text: PROVIDER_ERROR_TEXT, error: true }]);
     } finally {
@@ -157,6 +167,16 @@ export const AiAssistant: React.FC = () => {
   };
 
   const handleSend = () => void send(input);
+
+  /** Save a handoff from the recent messages, then clear the visible conversation. */
+  const handleStartFresh = async () => {
+    if (sending) return;
+    if (messages.length > 0) {
+      await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(messages));
+    }
+    setMessages([]);
+    setInput('');
+  };
 
   return (
     <>
@@ -190,14 +210,25 @@ export const AiAssistant: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="បិទ"
-                className="w-8 h-8 rounded-full bg-[#f5f5f7] hover:bg-[#e8e8ed] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] flex items-center justify-center text-[#6e6e73] hover:text-[#1d1d1f] dark:text-[#98989d] dark:hover:text-white transition-colors shrink-0"
-              >
-                <X size={16} />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {messages.length > 0 && !sending && (
+                  <button
+                    type="button"
+                    onClick={() => void handleStartFresh()}
+                    className="text-xs font-medium text-[#0071e3] hover:text-[#0077ed] px-2 py-1 rounded-full bg-[#0071e3]/10 hover:bg-[#0071e3]/15 transition-colors"
+                  >
+                    ចាប់ផ្តើមថ្មី
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="បិទ"
+                  className="w-8 h-8 rounded-full bg-[#f5f5f7] hover:bg-[#e8e8ed] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] flex items-center justify-center text-[#6e6e73] hover:text-[#1d1d1f] dark:text-[#98989d] dark:hover:text-white transition-colors shrink-0"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
 
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
