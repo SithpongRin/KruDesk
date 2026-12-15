@@ -3,15 +3,22 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Bot, Send, Settings, X } from 'lucide-react';
 import clsx from 'clsx';
 import { db, setSetting } from '../../db/database';
+import { setStudentAttendance } from '../../db/attendanceRepo';
 import { useAppStore } from '../../store/useAppStore';
 import { TypingDots } from '../../components/common/TypingDots';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../services/sync/syncCodec';
 import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
+import { formatDateKhmer, toLocalDateKey } from '../../lib/khmerDate';
 import { generateAiReply, type AiChatMessage } from './aiProvider';
 import { buildAttendanceContext } from './attendanceContext';
 import { buildScoresContext } from './scoresContext';
 import { formatAiReply } from './formatAiReply';
+import {
+  attendanceStatusLabel,
+  parseAttendanceIntent,
+  type AttendanceIntent,
+} from './attendanceIntent';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -68,7 +75,9 @@ export const AiAssistant: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [pendingAttendance, setPendingAttendance] = useState<AttendanceIntent | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const todayKey = toLocalDateKey(new Date());
 
   const row = useLiveQuery(() => db.settings.get(AI_ASSISTANT_SETTING_KEY), []);
   const config: AiAssistantConfig | undefined = isAiAssistantConfig(row?.value)
@@ -138,6 +147,21 @@ export const AiAssistant: React.FC = () => {
       addToast({ type: 'error', title: NO_KEY_TEXT });
       return;
     }
+    if (pendingAttendance) setPendingAttendance(null);
+
+    // Attendance-action requests are handled locally with a confirm-before-write card.
+    const intent = parseAttendanceIntent(
+      text,
+      { classes: classes ?? [], students: students ?? [] },
+      { selectedClassId, today: todayKey }
+    );
+    if (intent) {
+      setMessages([...messages, { role: 'user', text }]);
+      setInput('');
+      setPendingAttendance(intent);
+      return;
+    }
+
     const withUser: ChatMessage[] = [...messages, { role: 'user', text }];
     setMessages(withUser);
     setInput('');
@@ -176,6 +200,40 @@ export const AiAssistant: React.FC = () => {
     }
     setMessages([]);
     setInput('');
+  };
+
+  /** Writes the confirmed attendance change (only ever called from the confirm card). */
+  const confirmAttendance = async () => {
+    const intent = pendingAttendance;
+    if (!intent) return;
+    setPendingAttendance(null);
+    try {
+      await setStudentAttendance({
+        classId: intent.classId,
+        studentRef: intent.studentRef,
+        date: intent.date,
+        status: intent.status,
+      });
+      const text = `បានកត់ត្រាវត្តមាន៖ ${intent.studentName} (ថ្នាក់ទី ${
+        intent.className
+      }) ថ្ងៃ ${formatDateKhmer(intent.date, false)} — ${attendanceStatusLabel(intent.status)}។`;
+      const withConfirm: ChatMessage[] = [...messages, { role: 'assistant', text }];
+      setMessages(withConfirm);
+      await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withConfirm));
+      addToast({ type: 'success', title: 'បានរក្សាទុកវត្តមាន' });
+    } catch {
+      addToast({ type: 'error', title: 'មិនអាចរក្សាទុកវត្តមានបានទេ' });
+    }
+  };
+
+  const cancelAttendance = () => {
+    setPendingAttendance(null);
+    const withCancel: ChatMessage[] = [
+      ...messages,
+      { role: 'assistant', text: 'បានបោះបង់ការកត់ត្រាវត្តមាន។' },
+    ];
+    setMessages(withCancel);
+    void setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withCancel));
   };
 
   return (
@@ -280,6 +338,38 @@ export const AiAssistant: React.FC = () => {
                   )}
                 </div>
               ))}
+              {pendingAttendance && (
+                <div className="flex justify-start">
+                  <div className="motion-message-in max-w-[90%] rounded-2xl rounded-bl-md border border-[#0071e3]/30 bg-[#eef5ff] dark:bg-blue-500/10 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      បញ្ជាក់ការកត់ត្រាវត្តមាន
+                    </p>
+                    <p className="text-xs text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      {pendingAttendance.studentName} · ថ្នាក់ទី {pendingAttendance.className}
+                    </p>
+                    <p className="text-xs text-[#6e6e73] dark:text-[#d1d1d6]">
+                      ថ្ងៃ {formatDateKhmer(pendingAttendance.date, false)} —{' '}
+                      {attendanceStatusLabel(pendingAttendance.status)}
+                    </p>
+                    <div className="flex gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => void confirmAttendance()}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-95 transition-all"
+                      >
+                        យល់ព្រម
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelAttendance}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.1] dark:border-white/[0.12] hover:bg-[#f5f5f7] dark:hover:bg-white/[0.14] active:scale-95 transition-all"
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
               {sending && (
                 <div className="flex justify-start">
                   <div className="motion-message-in bg-[#f5f5f7] dark:bg-white/[0.08] rounded-2xl rounded-bl-md px-4 py-3">

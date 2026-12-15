@@ -396,6 +396,130 @@ describe('AiAssistant (AI chat dock)', () => {
     });
   });
 
+  it('shows a confirm card for an attendance request and writes only after confirm', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'ចម្លើយ' }] } }],
+      }),
+    } as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const classId = await db.classes.add({
+      name: '៨A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+    const studentId = await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'S1',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '2014-01-01',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    useAppStore.setState({ selectedClassId: classId, selectedMonth: '2026-12' });
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'ឲ្យ កែវ ម៉ាលី ឈប់ថ្ងៃនេះ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    // Confirm card appears; the provider is not called and nothing is written yet.
+    await waitFor(() => {
+      expect(screen.getByText('បញ្ជាក់ការកត់ត្រាវត្តមាន')).toBeInTheDocument();
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await db.attendance.count()).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'យល់ព្រម' }));
+
+    await waitFor(async () => {
+      const rows = await db.attendance.toArray();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ classId, studentRef: studentId, status: 'អច្ប' });
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/បានកត់ត្រាវត្តមាន/)).toBeInTheDocument();
+    });
+  });
+
+  it('does not write when the teacher cancels the attendance confirm card', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'ចម្លើយ' }] } }],
+        }),
+      } as Response)
+    );
+
+    const classId = await db.classes.add({
+      name: '៨A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+    const studentId = await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'S1',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '2014-01-01',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    useAppStore.setState({ selectedClassId: classId, selectedMonth: '2026-12' });
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'ឲ្យ កែវ ម៉ាលី ឈប់ថ្ងៃនេះ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => {
+      expect(screen.getByText('បញ្ជាក់ការកត់ត្រាវត្តមាន')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'បោះបង់' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/បោះបង់ការកត់ត្រា/)).toBeInTheDocument();
+    });
+    expect(await db.attendance.count()).toBe(0);
+  });
+
   it('shows a friendly Khmer error when the provider call fails', async () => {
     await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
       provider: 'deepseek',
