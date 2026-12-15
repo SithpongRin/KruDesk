@@ -60,7 +60,7 @@ describe('buildAttendanceContext', () => {
 
     expect(text).toContain('ថ្នាក់ទី ៨A');
     expect(text).toContain('កម្រិត 8');
-    expect(text).toContain('ខែ = 2026-11');
+    expect(text).toContain('ខែ = វិច្ឆិកា 2026');
     expect(text).toContain('ថ្ងៃបានកត់វត្តមាន 2');
     expect(text).toContain('កែវ ម៉ាលី (S1) — ឈប់ 2 ដង (អច្ប 1, ច្ប 0, ឈ 1)');
     expect(text).toContain('ចាន់ ដារ៉ា (S2) — ឈប់ 1 ដង (អច្ប 0, ច្ប 1, ឈ 0)');

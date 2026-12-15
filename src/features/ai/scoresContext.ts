@@ -6,6 +6,7 @@ import type {
   Subject,
 } from '../../types/domain';
 import { isSubjectActive, sortSubjects } from '../../lib/grading';
+import { khmerMonthName } from './khmerMonth';
 
 export interface ScoresContextInput {
   classes: SchoolClass[];
@@ -92,7 +93,7 @@ export function buildScoresContext(
     'ទិន្នន័យពិន្ទុក្នុងឧបករណ៍ (អានតែប៉ុណ្ណោះ កុំកែប្រែ កុំប្រឌិតលេខ)៖',
     `លំនាំដើម៖ ថ្នាក់ដែលជ្រើសរើស = ${
       selectedClass ? `ថ្នាក់ទី ${selectedClass.name}` : 'មិនបានជ្រើសរើស'
-    }; ខែ = ${options.selectedMonth}`,
+    }; ខែ = ${khmerMonthName(options.selectedMonth)} (${options.selectedMonth})`,
     'ចំណាំ៖ សិស្សជាប់មុខវិជ្ជាមួយ បើពិន្ទុ >= ពាក់កណ្ដាលនៃពិន្ទុពេញរបស់មុខវិជ្ជានោះ។',
     '',
   ];
@@ -128,7 +129,7 @@ export function buildScoresContext(
           monthLines.push(formatStudentScores(st, rec!.scores, subjects));
         }
       }
-      lines.push(`  ពិន្ទុប្រចាំខែ ${month}:`);
+      lines.push(`  ពិន្ទុប្រចាំខែ ${khmerMonthName(month)} (${month}):`);
       if (monthLines.length === 0) {
         lines.push('    គ្មានពិន្ទុក្នុងខែនេះ');
       } else {

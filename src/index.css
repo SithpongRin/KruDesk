@@ -217,6 +217,49 @@ select optgroup {
   animation-delay: 0.3s;
 }
 
+/* Rendered AI replies (safe Markdown→HTML from formatAiReply) */
+.ai-reply p {
+  margin: 0;
+}
+.ai-reply p + p,
+.ai-reply p + ul,
+.ai-reply p + ol,
+.ai-reply ul + p,
+.ai-reply ol + p,
+.ai-reply ul + ul,
+.ai-reply ol + ol,
+.ai-reply ul + ol,
+.ai-reply ol + ul {
+  margin-top: 0.4rem;
+}
+.ai-reply ul,
+.ai-reply ol {
+  margin: 0.25rem 0 0 1.1rem;
+  padding: 0;
+}
+.ai-reply ul {
+  list-style: disc;
+}
+.ai-reply ol {
+  list-style: decimal;
+}
+.ai-reply li {
+  margin: 0.15rem 0;
+}
+.ai-reply strong {
+  font-weight: 600;
+}
+.ai-reply code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+}
+.dark .ai-reply code {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 /* Respect users who prefer less motion: collapse all animation and transitions */
 @media (prefers-reduced-motion: reduce) {
   *,
