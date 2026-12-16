@@ -7,12 +7,7 @@ import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AI_ASSISTANT_SETTING_KEY } from '../../services/sync/syncCodec';
-import {
-  DEEPSEEK_MODEL,
-  DEEPSEEK_MODELS,
-  GEMINI_MODEL,
-  GEMINI_MODELS,
-} from '../ai/aiProvider';
+import { defaultModelFor, modelsFor } from '../ai/aiProvider';
 
 export type AiProvider = 'gemini' | 'deepseek';
 
@@ -31,14 +26,6 @@ export function isAiAssistantConfig(value: unknown): value is AiAssistantConfig 
     typeof o.apiKey === 'string' &&
     (o.model === undefined || typeof o.model === 'string')
   );
-}
-
-function modelsFor(provider: AiProvider): readonly string[] {
-  return provider === 'gemini' ? GEMINI_MODELS : DEEPSEEK_MODELS;
-}
-
-function defaultModelFor(provider: AiProvider): string {
-  return provider === 'gemini' ? GEMINI_MODEL : DEEPSEEK_MODEL;
 }
 
 function maskKey(key: string): string {

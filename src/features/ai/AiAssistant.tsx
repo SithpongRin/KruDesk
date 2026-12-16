@@ -11,7 +11,7 @@ import { AppleButton } from '../../components/common/AppleButton';
 import { AI_ASSISTANT_SETTING_KEY, AI_HANDOFF_SETTING_KEY } from '../../services/sync/syncCodec';
 import { isAiAssistantConfig, type AiAssistantConfig } from '../settings/AiAssistantCard';
 import { formatKhmerDate, toLocalDateKey } from '../../lib/khmerDate';
-import { generateAiReply, type AiChatMessage } from './aiProvider';
+import { defaultModelFor, generateAiReply, modelsFor, type AiChatMessage } from './aiProvider';
 import { buildAttendanceContext } from './attendanceContext';
 import { buildScoresContext } from './scoresContext';
 import { formatAiReply } from './formatAiReply';
@@ -223,6 +223,12 @@ export const AiAssistant: React.FC = () => {
     setInput('');
   };
 
+  /** Saves the chosen model to the same device-local aiAssistant setting. */
+  const handleModelChange = async (model: string) => {
+    if (!config) return;
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, { ...config, model });
+  };
+
   /** Writes the confirmed attendance change (only ever called from the confirm card). */
   const confirmAttendance = async () => {
     const intent = pendingAttendance;
@@ -324,6 +330,28 @@ export const AiAssistant: React.FC = () => {
                   <div className="text-[11px] text-[#86868b] dark:text-[#98989d] truncate">
                     {providerLabel}
                   </div>
+                  {config && (
+                    <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                      <label
+                        htmlFor="ai-chat-model"
+                        className="text-[11px] text-[#86868b] dark:text-[#98989d] shrink-0"
+                      >
+                        ម៉ូដែល
+                      </label>
+                      <select
+                        id="ai-chat-model"
+                        value={config.model ?? defaultModelFor(config.provider)}
+                        onChange={(e) => void handleModelChange(e.target.value)}
+                        className="text-[11px] max-w-[150px] rounded-md bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] px-1 py-0.5 text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+                      >
+                        {modelsFor(config.provider).map((m) => (
+                          <option key={m} value={m} className="dark:bg-[#1c1c1e]">
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
