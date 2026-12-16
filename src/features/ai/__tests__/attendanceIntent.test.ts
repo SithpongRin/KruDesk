@@ -127,4 +127,33 @@ describe('parseAttendanceIntent', () => {
       })
     ).toBeNull();
   });
+
+  it('treats questions as read-only and never shows the write card', () => {
+    expect(
+      parseAttendanceIntent('កែវ ម៉ាលី ឈប់ប៉ុន្មានថ្ងៃ?', input, {
+        selectedClassId: 1,
+        today,
+      })
+    ).toBeNull();
+    expect(
+      parseAttendanceIntent('តើ កែវ ម៉ាលី ឈប់ទេ?', input, {
+        selectedClassId: 1,
+        today,
+      })
+    ).toBeNull();
+    expect(
+      parseAttendanceIntent('កែវ ម៉ាលី មកអត់?', input, {
+        selectedClassId: 1,
+        today,
+      })
+    ).toBeNull();
+
+    // The imperative form still produces an action intent.
+    expect(
+      parseAttendanceIntent('ឲ្យ កែវ ម៉ាលី ឈប់ថ្ងៃនេះ', input, {
+        selectedClassId: 1,
+        today,
+      })
+    ).not.toBeNull();
+  });
 });

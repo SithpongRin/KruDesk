@@ -99,6 +99,15 @@ function findSubject(message: string, subjects: Subject[]): Subject | null {
   return null;
 }
 
+const QUESTION_MARKERS = ['តើ', 'ប៉ុន្មាន', 'ណា', 'អ្វី', 'ឬ', 'មែនទេ', 'អត់'] as const;
+
+/** True when the message is a question rather than an imperative score-edit request. */
+function looksLikeQuestion(message: string): boolean {
+  const trimmed = message.trim();
+  if (trimmed.endsWith('?') || trimmed.endsWith('？')) return true;
+  return QUESTION_MARKERS.some((m) => message.includes(m));
+}
+
 function extractValue(message: string): number | null {
   const normalized = toArabicNumerals(message);
   const afterVerb = normalized.match(/(?:បាន|ដាក់|កែ|set|=)\s*(\d+(?:\.\d+)?)/i);
@@ -134,6 +143,9 @@ export function parseScoreIntent(
   input: ScoreIntentInput,
   options: ScoreIntentOptions
 ): ScoreIntent | null {
+  // Questions are answered read-only by the chat, never treated as a write.
+  if (looksLikeQuestion(message)) return null;
+
   const value = extractValue(message);
   if (value === null) return null;
 

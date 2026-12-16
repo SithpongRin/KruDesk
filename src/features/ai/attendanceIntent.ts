@@ -52,6 +52,19 @@ function detectStatus(message: string): AttendanceActionStatus | undefined {
   return undefined;
 }
 
+const QUESTION_MARKERS = ['តើ', 'ប៉ុន្មាន', 'ណា', 'អ្វី', 'ឬ', 'មែនទេ', 'អត់'] as const;
+
+/**
+ * True when the message is a question rather than an imperative action request
+ * («កែវ ម៉ាលី ឈប់ប៉ុន្មានថ្ងៃ?»). Such messages should fall through to the
+ * normal read-only chat instead of showing the confirm-write card.
+ */
+function looksLikeQuestion(message: string): boolean {
+  const trimmed = message.trim();
+  if (trimmed.endsWith('?') || trimmed.endsWith('？')) return true;
+  return QUESTION_MARKERS.some((m) => message.includes(m));
+}
+
 function normalize(value: string): string {
   return toArabicNumerals(value).replace(/\s+/g, '').toLowerCase();
 }
@@ -122,6 +135,9 @@ export function parseAttendanceIntent(
   input: AttendanceIntentInput,
   options: AttendanceIntentOptions
 ): AttendanceIntent | null {
+  // Questions are answered read-only by the chat, never treated as a write.
+  if (looksLikeQuestion(message)) return null;
+
   const status = detectStatus(message);
   if (status === undefined) return null;
 
