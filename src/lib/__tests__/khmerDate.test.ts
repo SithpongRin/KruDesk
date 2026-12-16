@@ -3,6 +3,7 @@ import {
   KHMER_MONTHS,
   daysAgo,
   formatDateTimeKm,
+  formatKhmerDate,
   formatKhmerMonthYear,
   getKhmerMonthName,
   parseYearMonth,
@@ -32,5 +33,12 @@ describe('khmerDate helpers', () => {
     const dt = new Date(2026, 10, 19, 7, 40).getTime();
     expect(formatDateTimeKm(dt, false)).toBe('ថ្ងៃទី 19 វិច្ឆិកា 2026 ម៉ោង 07:40');
     expect(formatDateTimeKm(dt, true)).toBe('ថ្ងៃទី ១៩ វិច្ឆិកា ២០២៦ ម៉ោង ០៧:៤០');
+  });
+
+  it('formats a full ISO date as Khmer day + month name + year', () => {
+    expect(formatKhmerDate('2026-11-02')).toBe('២ វិច្ឆិកា ២០២៦');
+    expect(formatKhmerDate('2026-01-15')).toBe('១៥ មករា ២០២៦');
+    expect(formatKhmerDate('2026-12-31')).toBe('៣១ ធ្នូ ២០២៦');
+    expect(formatKhmerDate('2025-03-07')).toBe('៧ មីនា ២០២៥');
   });
 });

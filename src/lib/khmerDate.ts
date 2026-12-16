@@ -61,6 +61,18 @@ export function formatDateKhmer(dateKey: string, useKhmerDigits = false): string
   return useKhmerDigits ? toKhmerNumerals(raw) : raw;
 }
 
+/**
+ * Compact Khmer date for the teacher: day + month name + year, all in Khmer
+ * numerals, e.g. "2026-11-02" → "២ វិច្ឆិកា ២០២៦". Never touches stored data.
+ */
+export function formatKhmerDate(dateKey: string): string {
+  const [yStr, mStr, dStr] = dateKey.split('-');
+  const year = Number(yStr) || new Date().getFullYear();
+  const month = Math.min(12, Math.max(1, Number(mStr) || 1));
+  const day = Number(dStr) || 1;
+  return `${toKhmerNumerals(day)} ${getKhmerMonthName(month)} ${toKhmerNumerals(year)}`;
+}
+
 export function formatDateTimeKm(timestamp: number, useKhmerDigits = false): string {
   const d = new Date(timestamp);
   const day = d.getDate();
