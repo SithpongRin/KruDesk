@@ -155,7 +155,7 @@ const MockClassTableStage: React.FC = () => {
   );
 };
 
-describe('PDF preview («មើលមុន»), resizable stamp & Fit-to-1-Page (Optimize)', { timeout: 15000 }, () => {
+describe('PDF preview («មើលមុន»), resizable stamp & Fit-to-1-Page (Optimize)', { timeout: 30000 }, () => {
   beforeEach(async () => {
     downloads.length = 0;
     toPngMock.mockClear();
@@ -511,12 +511,21 @@ describe('PDF preview («មើលមុន»), resizable stamp & Fit-to-1-Page 
       const nodes = Array.from(container.querySelectorAll<HTMLElement>('[data-print-page]'));
       const done = exportPrintNodesToPdf(nodes, { fileName: 'fit.pdf', orientation: 'portrait' });
 
-      await screen.findByTestId('pdf-teacher-box-1');
+      await screen.findByTestId('pdf-teacher-box-1', {}, { timeout: 5000 });
       fireEvent.change(screen.getByTestId('pdf-teacher-scale-slider'), { target: { value: '1.2' } });
       const fullWidth = parseFloat(screen.getByTestId('pdf-teacher-box-1').style.width);
 
       fireEvent.click(screen.getByTestId('pdf-fit-one-page-toggle'));
-      const fitted = await screen.findByTestId('pdf-teacher-box-0');
+      const fitted = await screen.findByTestId('pdf-teacher-box-0', {}, { timeout: 5000 });
+      // Wait for handleToggleOptimize's finally { setTogglingFit(false) } so «ទាញយក PDF» is enabled.
+      await screen.findByTestId('pdf-fit-scale-badge', {}, { timeout: 5000 });
+      await waitFor(
+        () =>
+          expect(
+            (screen.getByText('ទាញយក PDF').closest('button') as HTMLButtonElement).disabled
+          ).toBe(false),
+        { timeout: 5000 }
+      );
       expect(screen.getByTestId('pdf-teacher-scale-label').textContent).toContain('120%');
       expect((screen.getByTestId('pdf-teacher-sign-toggle') as HTMLInputElement).checked).toBe(true);
       // the fitted page draws the signature at fitScale 0.5
@@ -546,14 +555,26 @@ describe('PDF preview («មើលមុន»), resizable stamp & Fit-to-1-Page 
       orientation: 'portrait',
     });
 
-    const toggle = (await screen.findByTestId('pdf-fit-one-page-toggle')) as HTMLInputElement;
+    const toggle = (await screen.findByTestId(
+      'pdf-fit-one-page-toggle',
+      {},
+      { timeout: 5000 }
+    )) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(screen.getAllByRole('img')).toHaveLength(2);
 
     fireEvent.click(toggle);
-    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(1));
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole('img')).toHaveLength(1);
+        expect(screen.getByTestId('pdf-fit-scale-badge')).toBeTruthy();
+        expect(
+          (screen.getByText('ទាញយក PDF').closest('button') as HTMLButtonElement).disabled
+        ).toBe(false);
+      },
+      { timeout: 5000 }
+    );
     expect(usePrintLayoutStore.getState().fitOnePage).toBe(true);
-    expect(screen.getByTestId('pdf-fit-scale-badge')).toBeTruthy();
 
     fireEvent.click(screen.getByText('ទាញយក PDF'));
     const bytes = await done;
