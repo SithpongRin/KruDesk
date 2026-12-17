@@ -107,7 +107,7 @@ const CertificatePage: React.FC<{
             : undefined
         }
       >
-        <DocumentHeader profile={profile} color="#1d4ed8" />
+        <DocumentHeader profile={profile} color="#1d4ed8" showEmblem />
 
         <div className="text-center mt-1">
           <h2

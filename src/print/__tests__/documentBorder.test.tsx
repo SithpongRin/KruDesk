@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getMoeysEmblemUrl } from '../../utils/assets';
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
@@ -226,6 +227,16 @@ describe('document border images', () => {
     ]);
     expect(pages[3]?.querySelector('img[src$="images/frames/frame-blue.jpg"]')).not.toBeNull();
     expect(pages[4]?.querySelector('img[src$="images/frames/frame-orange.jpg"]')).not.toBeNull();
+  });
+
+  it('certificate shows the MOEYS emblem above the ministry/school block', () => {
+    const { container } = render(
+      <CertificateSheet cls={cls} profile={profile} month="2026-11" items={[row]} signOptions={signOptions} />
+    );
+    const img = container.querySelector('img[data-moeys-emblem]') as HTMLImageElement;
+    expect(img).not.toBeNull();
+    expect(img.getAttribute('src')).toBe(getMoeysEmblemUrl());
+    expect(img.parentElement?.textContent).toContain(profile.schoolName);
   });
 
   it('honor roll keeps the built-in frame without an image and shows the month only', () => {
