@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Profile } from '../types/domain';
-import { getAssetUrl } from '../utils/assets';
+import { getAssetUrl, getMoeysEmblemUrl } from '../utils/assets';
 import { toKhmerNumerals } from '../utils/khmerNumerals';
 
 export function formatMinistryProvince(province?: string): string {
@@ -36,6 +36,8 @@ interface DocumentHeaderProps {
   color?: string;
   /** More space between the lines (honor roll, which has room to spare). */
   spacious?: boolean;
+  /** Show the MOEYS emblem centred above the ministry/school block (certificates). */
+  showEmblem?: boolean;
 }
 
 export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
@@ -43,6 +45,7 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
   compact = false,
   color = '#000000',
   spacious = false,
+  showEmblem = false,
 }) => {
   return (
     <div className={compact ? 'mb-1.5' : spacious ? 'mb-3' : 'mb-2.5'} style={{ color }}>
@@ -77,8 +80,25 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
         }`}
         style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
       >
-        <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
-        <div>{profile.schoolName}</div>
+        {showEmblem && (
+          <div className="inline-block text-center">
+            <img
+              data-moeys-emblem
+              src={getMoeysEmblemUrl()}
+              alt=""
+              style={{ height: '14mm', width: 'auto' }}
+              className="mx-auto mb-0.5 object-contain"
+            />
+            <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
+            <div>{profile.schoolName}</div>
+          </div>
+        )}
+        {!showEmblem && (
+          <>
+            <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
+            <div>{profile.schoolName}</div>
+          </>
+        )}
       </div>
     </div>
   );
