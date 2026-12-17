@@ -74,7 +74,7 @@ const tileBase =
  * «ប្ដូរស៊ុម»: a dialog with the frames shipped with the app (the teacher's templates),
  * the drawn frame where there is one, and «បញ្ចូលរូបខ្លួនឯង» for the teacher's own image.
  * When `enablePerRank` is set on certificates, also lets the teacher pick a separate frame
- * per rank (លេខ ១, លេខ ២, លេខ ៣) or keep all ranks using the same shared frame.
+ * per rank (លេខ ១ ដល់ លេខ ៥) or keep all ranks using the same shared frame.
  */
 export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
   borderKey,
@@ -268,7 +268,7 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
         title={label}
         subtitle={
           allowPerRank
-            ? 'ជ្រើសស៊ុមរួម ឬជ្រើសស៊ុមផ្សេងគ្នាសម្រាប់លេខ ១, លេខ ២ និងលេខ ៣'
+            ? 'ជ្រើសស៊ុមរួម ឬជ្រើសស៊ុមផ្សេងគ្នាសម្រាប់លេខ ១ ដល់ លេខ ៥'
             : 'ជ្រើសស៊ុមដែលមានស្រាប់ ឬបញ្ចូលរូបរបស់អ្នក'
         }
         maxWidth="2xl"

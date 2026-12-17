@@ -132,6 +132,8 @@ export const SYNCED_SETTING_KEYS = new Set<string>([
   'certificateBorder_1',
   'certificateBorder_2',
   'certificateBorder_3',
+  'certificateBorder_4',
+  'certificateBorder_5',
   'honorRollBorder',
   'honorRollNameBanner',
   'activeTemplateId',
