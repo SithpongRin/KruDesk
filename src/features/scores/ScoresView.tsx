@@ -6,6 +6,7 @@ import {
   BookOpen,
   Check,
   Download,
+  FileText,
   GraduationCap,
   Layers,
   Plus,
@@ -1393,6 +1394,27 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
               </AppleButton>
             )}
 
+            {(activeTab === 'monthly' || activeTab === 'exam') && (
+              <AppleButton
+                variant="secondary"
+                size="sm"
+                icon={<FileText size={14} />}
+                disabled={currentClass?.id == null || (allStudents?.length ?? 0) === 0}
+                onClick={() =>
+                  currentClass?.id != null &&
+                  setPendingExport({
+                    format: 'pdf',
+                    classId: currentClass.id,
+                    months: [selectedMonth],
+                    paperSize: 'A4',
+                    orientation: 'portrait',
+                  })
+                }
+              >
+                ទាញយក PDF
+              </AppleButton>
+            )}
+
             {activeTab !== 'subjects' && (
               <AppleButton
                 variant="primary"
@@ -2363,6 +2385,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
         showMonthPicker={activeTab === 'monthly'}
         showPaperSizePicker={activeTab === 'semester'}
         showOrientationPicker={activeTab !== 'semester'}
+        defaultOrientation={activeTab === 'semester' ? 'landscape' : 'portrait'}
         defaultMonth={selectedMonth}
         onExport={async (req) => {
           if (req.format === 'excel') {
