@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { Profile, SchoolClass } from '../types/domain';
 import type { ScoreGrade } from '../lib/grading';
 import { getKhmerMonthName, parseYearMonth } from '../lib/khmerDate';
-import { getGradeWord, type MonthlyResultRow } from '../lib/monthlyResults';
+import { getCertificateGradeWord, type MonthlyResultRow } from '../lib/monthlyResults';
 import { toKhmerNumerals } from '../utils/khmerNumerals';
 import { getAssetUrl } from '../utils/assets';
 import { DocumentHeader, formatAcademicYearKm } from './DocumentHeader';
@@ -182,7 +182,7 @@ export const CertificateSheet: React.FC<CertificateSheetProps> = ({
     <div className="bg-white text-black font-battambang">
       {items.map((item, idx) => {
         const isLast = idx === items.length - 1;
-        const gradeWord = getGradeWord(item.grade, gradeWords);
+        const gradeWord = getCertificateGradeWord(item.grade, gradeWords);
         const rankKey: CertificateRank | undefined =
           item.rank !== null && item.rank >= 1 && item.rank <= 5
             ? (item.rank as CertificateRank)

@@ -15,8 +15,9 @@ import { formatKhmerMonthYear, resolveAcademicMonthKey } from '../../lib/khmerDa
 import { buildExportFileName } from '../../lib/exportFilename';
 import {
   computeMonthlyResults,
-  DEFAULT_GRADE_WORDS,
-  getGradeWord,
+  CERTIFICATE_GRADE_WORDS,
+  getCertificateGradeWord,
+  normalizeCertificateGradeWords,
   GRADE_ORDER,
   selectTopRankStudents,
   type MonthlyResultRow,
@@ -92,13 +93,13 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
 
   const gradeWordsRow = useLiveQuery(() => db.settings.get('certificateGradeWords'), []);
   const [gradeWords, setGradeWords] = useState<Record<ScoreGrade, string>>({
-    ...DEFAULT_GRADE_WORDS,
+    ...CERTIFICATE_GRADE_WORDS,
   });
 
   useEffect(() => {
     const saved = gradeWordsRow?.value as Partial<Record<ScoreGrade, string>> | undefined;
     if (saved) {
-      setGradeWords({ ...DEFAULT_GRADE_WORDS, ...saved });
+      setGradeWords(normalizeCertificateGradeWords(saved));
     }
   }, [gradeWordsRow]);
 
@@ -341,7 +342,10 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
                       <span className="text-xs font-semibold truncate">{row.student.nameKm}</span>
                     </div>
                     <div className="text-[11px] text-[#86868b] mt-0.5">
-                      និទ្ទេស {row.grade ?? '—'} ({getGradeWord(row.grade, gradeWords)})
+                      {(() => {
+                        const word = getCertificateGradeWord(row.grade, gradeWords);
+                        return `និទ្ទេស ${row.grade ?? '—'}${word && word !== row.grade ? ` (${word})` : ''}`;
+                      })()}
                       {row.rank !== null && row.rank >= 1 && row.rank <= 5 &&
                         certificateRankBorders[row.rank as CertificateRank]?.fileName && (
                           <span className="ml-1.5 text-[#0071e3] dark:text-[#64d2ff]">
