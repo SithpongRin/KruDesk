@@ -8,8 +8,8 @@ import { getAssetUrl } from './assets';
  */
 export type DocumentBorderKey = 'certificateBorder' | 'honorRollBorder' | 'honorRollNameBanner';
 
-export type CertificateRank = 1 | 2 | 3;
-export const CERTIFICATE_RANKS: readonly CertificateRank[] = [1, 2, 3] as const;
+export type CertificateRank = 1 | 2 | 3 | 4 | 5;
+export const CERTIFICATE_RANKS: readonly CertificateRank[] = [1, 2, 3, 4, 5] as const;
 
 export type CertificateRankBorderKey = `certificateBorder_${CertificateRank}`;
 

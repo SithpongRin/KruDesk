@@ -58,7 +58,7 @@ interface DocumentBorderButtonProps {
   borderKey: DocumentBorderKey;
   /** Button text (default «ប្ដូរស៊ុម»). */
   label?: string;
-  /** When true (certificates), lets the teacher pick different frames for ranks 1, 2, 3. */
+  /** When true (certificates), lets the teacher pick different frames for ranks 1–5. */
   enablePerRank?: boolean;
 }
 
@@ -140,7 +140,7 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
     addToast({
       type: 'success',
       title: 'ប្រើស៊ុមដូចគ្នាទាំងអស់',
-      message: 'ប័ណ្ណសរសើរលេខ ១–៣ ប្រើស៊ុមទូទៅដូចគ្នាវិញហើយ។',
+      message: 'ប័ណ្ណសរសើរលេខ ១–៥ ប្រើស៊ុមទូទៅដូចគ្នាវិញហើយ។',
     });
   };
 
@@ -300,6 +300,8 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
                     { id: 1 as const, text: 'លេខ ១' },
                     { id: 2 as const, text: 'លេខ ២' },
                     { id: 3 as const, text: 'លេខ ៣' },
+                    { id: 4 as const, text: 'លេខ ៤' },
+                    { id: 5 as const, text: 'លេខ ៥' },
                   ]
                 ).map((tab) => {
                   const isActive = target === tab.id;

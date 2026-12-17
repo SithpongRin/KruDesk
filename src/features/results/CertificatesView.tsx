@@ -1,3 +1,4 @@
+import type { CertificateRank } from '../../utils/documentBorder';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Award, Download, Printer } from 'lucide-react';
@@ -114,7 +115,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
       takenDates: new Set(),
       scoreConfig,
     });
-    return selectTopRankStudents(summary.rows, 3);
+    return selectTopRankStudents(summary.rows, 5);
   }, [currentClass, monthData, selectedMonth, scoreConfig]);
 
   const [previewIdx, setPreviewIdx] = useState(0);
@@ -202,7 +203,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
               ext: 'pdf',
               useKhmerDigits: useKhmerNumerals,
             })
-          : `ប័ណ្ណសរសើរ_${target.student.nameKm}_${selectedMonth}.pdf`;
+          : `${target.rank === 1 ? 'បណ្ណសរសើរ' : 'លិខិតសរសើរ'}_${target.student.nameKm}_${selectedMonth}.pdf`;
 
       const exported = await exportPrintNodesToPdf(pageNodes, {
         fileName,
@@ -241,7 +242,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-5">
       <PageHeader
         title={`ប័ណ្ណសរសើរ — ថ្នាក់ទី ${currentClass.name}`}
-        subtitle={`${formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សចំណាត់ថ្នាក់លេខ ១ ដល់ ៣ (${fmt(top3.length)} នាក់)`}
+        subtitle={`${formatKhmerMonthYear(selectedMonth, useKhmerNumerals)} · សិស្សចំណាត់ថ្នាក់លេខ ១ ដល់ ៥ (${fmt(top3.length)} នាក់)`}
         actions={
           <>
             {classes.length > 1 && (
@@ -303,14 +304,14 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
       {top3.length === 0 ? (
         <EmptyState
           icon={<Award size={28} />}
-          title="មិនទាន់មានសិស្សលេខ ១–៣ សម្រាប់ខែនេះទេ"
+          title="មិនទាន់មានសិស្សលេខ ១–៥ សម្រាប់ខែនេះទេ"
           hint="សូមបញ្ចូលពិន្ទុប្រចាំខែជាមុនសិន ដើម្បីបង្កើតប័ណ្ណសរសើរ។"
           actionLabel="ទៅកាន់ បញ្ជីពិន្ទុ"
           onAction={() => setActiveView('scores')}
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <AppleCard title="បញ្ជីសិស្សលេខ ១–៣" noPadding>
+          <AppleCard title="បញ្ជីសិស្សលេខ ១–៥" noPadding>
             <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {top3.map((row, idx) => (
                 <div
@@ -331,10 +332,10 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
                     </div>
                     <div className="text-[11px] text-[#86868b] mt-0.5">
                       និទ្ទេស {row.grade ?? '—'} ({getGradeWord(row.grade, gradeWords)})
-                      {(row.rank === 1 || row.rank === 2 || row.rank === 3) &&
-                        certificateRankBorders[row.rank]?.fileName && (
+                      {row.rank !== null && row.rank >= 1 && row.rank <= 5 &&
+                        certificateRankBorders[row.rank as CertificateRank]?.fileName && (
                           <span className="ml-1.5 text-[#0071e3] dark:text-[#64d2ff]">
-                            · ស៊ុម៖ {certificateRankBorders[row.rank]!.fileName}
+                            · ស៊ុម៖ {certificateRankBorders[row.rank as CertificateRank]!.fileName}
                           </span>
                         )}
                     </div>

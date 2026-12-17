@@ -159,6 +159,7 @@ describe('monthlyResults & formatAverage', () => {
 
     const top3 = selectTopRankStudents(summary.rows, 3);
     expect(top3.map((r) => r.rank)).toEqual([1, 1, 3, 3]);
+    expect(selectTopRankStudents(summary.rows, 5).every((r) => r.rank !== null && r.rank <= 5)).toBe(true);
 
     expect(resolveSemesterForMonth('2026-01', DEFAULT_SCORE_CONFIG)).toBe(1);
     expect(resolveSemesterForMonth('2026-06', DEFAULT_SCORE_CONFIG)).toBe(2);

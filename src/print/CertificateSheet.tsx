@@ -113,7 +113,7 @@ const CertificatePage: React.FC<{
             style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
             className="text-[24pt] font-normal text-[#dc2626] leading-snug"
           >
-            បណ្ណសរសើរ
+            {item.rank === 1 ? 'បណ្ណសរសើរ' : 'លិខិតសរសើរ'}
           </h2>
           <div className="flex justify-center mt-0.5">
             <img
@@ -183,7 +183,9 @@ export const CertificateSheet: React.FC<CertificateSheetProps> = ({
         const isLast = idx === items.length - 1;
         const gradeWord = getGradeWord(item.grade, gradeWords);
         const rankKey: CertificateRank | undefined =
-          item.rank === 1 || item.rank === 2 || item.rank === 3 ? item.rank : undefined;
+          item.rank !== null && item.rank >= 1 && item.rank <= 5
+            ? (item.rank as CertificateRank)
+            : undefined;
         const frame = (rankKey ? borderImagesByRank?.[rankKey] : undefined) ?? defaultFrame;
 
         return (
