@@ -348,7 +348,7 @@ export function computeSemesterResults(params: {
     config: scoreConfig,
   });
 
-  // Count how many months in this semester each student placed rank <= 3
+  // Count how many months in this semester each student placed rank <= 5
   const mode = scoreConfig.averageDecimalMode ?? 'truncate';
   const certCounts = new Map<number, number>();
   for (const mk of semMonthKeys) {
@@ -363,7 +363,7 @@ export function computeSemesterResults(params: {
     });
     const mRanks = computeCompetitionRanks(avgs);
     for (const [sid, r] of mRanks.entries()) {
-      if (r !== null && r <= 3) {
+      if (r !== null && r <= 5) {
         certCounts.set(sid, (certCounts.get(sid) ?? 0) + 1);
       }
     }

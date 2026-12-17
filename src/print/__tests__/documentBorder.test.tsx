@@ -195,6 +195,39 @@ describe('document border images', () => {
     expect(pages[2]?.querySelector('img[src$="images/frames/frame-orange.jpg"]')).not.toBeNull();
   });
 
+  it('certificate ranks 1–5: rank 1 is បណ្ណសរសើរ, ranks 2–5 are លិខិតសរសើរ, each rank has its own frame', () => {
+    const frames = {
+      1: resolveCertificateRankBorder({ presetId: 'frame-gold-crest' }),
+      4: resolveCertificateRankBorder({ presetId: 'frame-blue' }),
+      5: resolveCertificateRankBorder({ presetId: 'frame-orange' }),
+    };
+    const items = [1, 2, 3, 4, 5].map(
+      (rank): MonthlyResultRow => ({ ...row, student: { ...row.student, id: rank }, rank })
+    );
+    const { container } = render(
+      <CertificateSheet
+        cls={cls}
+        profile={profile}
+        month="2026-11"
+        items={items}
+        signOptions={signOptions}
+        borderImagesByRank={frames}
+      />
+    );
+    const pages = container.querySelectorAll('[data-print-page]');
+    expect(pages).toHaveLength(5);
+    const titles = Array.from(pages).map((p) => p.querySelector('h2')?.textContent?.trim());
+    expect(titles).toEqual([
+      'បណ្ណសរសើរ',
+      'លិខិតសរសើរ',
+      'លិខិតសរសើរ',
+      'លិខិតសរសើរ',
+      'លិខិតសរសើរ',
+    ]);
+    expect(pages[3]?.querySelector('img[src$="images/frames/frame-blue.jpg"]')).not.toBeNull();
+    expect(pages[4]?.querySelector('img[src$="images/frames/frame-orange.jpg"]')).not.toBeNull();
+  });
+
   it('honor roll keeps the built-in frame without an image and shows the month only', () => {
     const { container } = render(
       <HonorRollSheet
