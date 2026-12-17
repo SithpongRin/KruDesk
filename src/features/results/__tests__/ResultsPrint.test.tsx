@@ -145,3 +145,15 @@ describe('Results views direct print (MonthlyResults, HonorRoll, Certificates)',
     expect(printMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('nextPreviewScale (no shaking from scrollbar toggling)', () => {
+  it('ignores width changes of 12px or less and still follows real resizes', async () => {
+    const { nextPreviewScale } = await import('../CertificatesView');
+    const a = nextPreviewScale(0.62, 800);
+    // scrollbar toggles ±6px: scale never changes once settled
+    let s = a;
+    for (const w of [794, 800, 794, 800, 794]) s = nextPreviewScale(s, w);
+    expect(s).toBe(a);
+    expect(nextPreviewScale(a, 1400)).toBeGreaterThan(a);
+  });
+});

@@ -521,7 +521,7 @@ const AppInner: React.FC<{
         <AppleHeader />
         <SyncErrorBanner />
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden pb-20 md:pb-6 print:overflow-visible print:pb-0">
+        <main style={{ scrollbarGutter: 'stable' }} className="flex-1 overflow-y-auto overflow-x-hidden pb-20 md:pb-6 print:overflow-visible print:pb-0">
           <Suspense
             fallback={
               <div className="p-8 text-center text-xs text-[#86868b]">កំពុងផ្ទុក...</div>

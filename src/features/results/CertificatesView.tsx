@@ -46,6 +46,18 @@ interface CertificatesViewProps {
   profile: Profile;
 }
 
+const CERT_W_PX = 1122.52; // 297mm at 96dpi
+
+/**
+ * Preview scale for a wrapper width. Width changes of 12px or less (e.g. the page
+ * scrollbar appearing/disappearing) keep the previous scale, so the layout can't
+ * flip-flop between two sizes and shake.
+ */
+export function nextPreviewScale(prev: number, clientWidth: number): number {
+  const next = Math.min(0.85, Math.max(240, clientWidth - 24) / CERT_W_PX);
+  return Math.abs(next - prev) * CERT_W_PX <= 12 ? prev : next;
+}
+
 export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) => {
   const {
     selectedClassId,
@@ -149,10 +161,8 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
   useEffect(() => {
     const el = previewWrapRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const CERT_W_PX = 1122.52; // 297mm at 96dpi
     const updateScale = () => {
-      const avail = Math.max(240, el.clientWidth - 24);
-      setPreviewScale(Math.min(0.85, avail / CERT_W_PX));
+      setPreviewScale((prev) => nextPreviewScale(prev, el.clientWidth));
     };
     updateScale();
     const ro = new ResizeObserver(updateScale);
@@ -356,7 +366,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
             </div>
           </AppleCard>
 
-          <AppleCard className="lg:col-span-2 bg-[#f5f5f7] dark:bg-white/[0.02]">
+          <AppleCard variant="flat" className="lg:col-span-2 bg-[#f5f5f7] dark:bg-white/[0.02]">
             <div ref={previewWrapRef} className="w-full overflow-hidden flex justify-center">
               {safePreviewItem && (
                 <div

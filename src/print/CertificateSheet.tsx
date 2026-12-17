@@ -38,6 +38,7 @@ const CertificatePage: React.FC<{
   frame?: DocumentBorderImage;
   isLast: boolean;
 }> = ({ cls, profile, monthName, item, gradeWord, signOptions, frame, isLast }) => {
+  const frameKey = frame ? `${frame.dataUrl}|${JSON.stringify(frame.inner ?? null)}` : '';
   const pad = framePaddingMm(frame?.inner, 297, 210, {
     top: 22,
     right: 30,
@@ -74,7 +75,7 @@ const CertificatePage: React.FC<{
       cancelled = true;
       ro?.disconnect();
     };
-  }, [frame, item, profile, signOptions, cls]);
+  }, [frameKey, item, profile, signOptions, cls]);
 
   return (
     <div

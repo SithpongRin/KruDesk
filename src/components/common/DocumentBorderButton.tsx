@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Frame, RotateCcw, Upload } from 'lucide-react';
 import { db, setSetting } from '../../db/database';
@@ -28,7 +28,8 @@ import { AppleModal } from './AppleModal';
 /** The frame image to draw for a document, or undefined for the drawn indigo frame. */
 export function useDocumentBorder(key: DocumentBorderKey): DocumentBorderImage | undefined {
   const row = useLiveQuery(() => db.settings.get(key), [key]);
-  return resolveDocumentBorder(key, row?.value);
+  const value = row?.value;
+  return useMemo(() => resolveDocumentBorder(key, value), [key, value]);
 }
 
 /** Optional per-rank certificate frame overrides (`certificateBorder_1` / `_2` / `_3`). */
@@ -45,13 +46,15 @@ export function useCertificateRankBorders(): Partial<
       ),
     []
   );
-  const out: Partial<Record<CertificateRank, DocumentBorderImage | undefined>> = {};
-  if (!rows) return out;
-  for (const item of rows) {
-    const resolved = resolveCertificateRankBorder(item.row?.value);
-    if (resolved) out[item.rank] = resolved;
-  }
-  return out;
+  return useMemo(() => {
+    const out: Partial<Record<CertificateRank, DocumentBorderImage | undefined>> = {};
+    if (!rows) return out;
+    for (const item of rows) {
+      const resolved = resolveCertificateRankBorder(item.row?.value);
+      if (resolved) out[item.rank] = resolved;
+    }
+    return out;
+  }, [rows]);
 }
 
 interface DocumentBorderButtonProps {
