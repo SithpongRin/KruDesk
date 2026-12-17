@@ -1,4 +1,5 @@
 import React, { useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -49,7 +50,7 @@ export const AppleModal: React.FC<AppleModalProps> = ({
     '6xl': 'max-w-6xl',
   };
 
-  return (
+  const modal = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
       <div
         className="fixed inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-md motion-fade-in"
@@ -97,4 +98,6 @@ export const AppleModal: React.FC<AppleModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
