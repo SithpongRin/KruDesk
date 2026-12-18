@@ -106,6 +106,9 @@ function buildHandoffNote(messages: ChatMessage[]): string {
 }
 
 /** Floating AI chat dock: a FAB that opens a chat panel backed by the provider set in Settings. */
+const CONFIRM_WORDS = ['យល់ព្រម', 'បាទ', 'ចាស', 'ok', 'OK', 'Ok'];
+const CANCEL_WORDS = ['បោះបង់', 'ទេ', 'មិនយល់ព្រម'];
+
 export const AiAssistant: React.FC = () => {
   const { addToast, setActiveView, selectedClassId, selectedMonth } = useAppStore();
   const [open, setOpen] = useState(false);
@@ -186,6 +189,20 @@ export const AiAssistant: React.FC = () => {
       addToast({ type: 'error', title: NO_KEY_TEXT });
       return;
     }
+    // Typing «យល់ព្រម» / «បោះបង់» answers the open AI proposal just like the buttons do.
+    if (pendingBatch) {
+      const answer = text.replace(/[\s។!.]+$/g, '');
+      if (CONFIRM_WORDS.includes(answer)) {
+        setInput('');
+        await confirmBatch();
+        return;
+      }
+      if (CANCEL_WORDS.includes(answer)) {
+        setInput('');
+        cancelBatch();
+        return;
+      }
+    }
     if (pendingAttendance) setPendingAttendance(null);
     if (pendingScore) setPendingScore(null);
     if (pendingBatch) setPendingBatch(null);
@@ -237,7 +254,11 @@ export const AiAssistant: React.FC = () => {
       let shown = parsed.text;
       if (parsed.raw.length > 0 && !shown) shown = 'សូមពិនិត្យការកែប្រែខាងក្រោម។';
       if (resolved.skipped > 0) {
-        shown += `\n\n(មិនអាចផ្គូផ្គងការកែប្រែ ${resolved.skipped} ចំណុចបានទេ ដូច្នេះរំលង។)`;
+        const why = resolved.reasons.length > 0 ? ' មូលហេតុ៖ ' + resolved.reasons.slice(0, 3).join('; ') + '។' : '';
+        shown += `\n\n(មិនអាចផ្គូផ្គងការកែប្រែ ${resolved.skipped} ចំណុចបានទេ ដូច្នេះរំលង។${why})`;
+      }
+      if (parsed.raw.length > 0 && resolved.actions.length === 0) {
+        shown += '\n\nមិនមានអ្វីត្រូវរក្សាទុកទេ។ សូមសាកម្ដងទៀតដោយប្រើឈ្មោះថ្នាក់ និងសិស្សឲ្យត្រូវនឹងបញ្ជី។';
       }
       if (resolved.actions.length > 0) setPendingBatch(resolved.actions);
       const withReply: ChatMessage[] = [...withUser, { role: 'assistant', text: shown }];

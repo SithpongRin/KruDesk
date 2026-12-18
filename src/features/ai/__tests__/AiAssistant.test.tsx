@@ -917,6 +917,71 @@ describe('AiAssistant (AI chat dock)', () => {
     });
     expect(await db.attendance.count()).toBe(0);
   });
+
+  it('marks a whole class absent and saves all 29 when the teacher types យល់ព្រម', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const block =
+      '```kru-actions\n' +
+      JSON.stringify([
+        { type: 'attendance', class: '៨A', student: '*', date: '2026-12-18', status: 'unexcused' },
+      ]) +
+      '\n```';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'បាទ\n' + block }] } }] }),
+      } as Response)
+    );
+    const classId = await db.classes.add({
+      name: '៨A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+    for (let i = 1; i <= 29; i++) {
+      await db.students.add({
+        classId,
+        order: i,
+        studentId: `S${i}`,
+        nameKm: `សិស្ស ${i}`,
+        gender: 'ស្រី',
+        dateOfBirth: '2014-01-01',
+        status: 'active',
+        createdAt: 1,
+        updatedAt: 1,
+      });
+    }
+    useAppStore.setState({ selectedClassId: classId, selectedMonth: '2026-12' });
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'សូមឲ្យសិស្សទាំងថ្នាក់អវត្តមានថ្ងៃនេះ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => {
+      expect(screen.getByText('បញ្ជាក់ការកែប្រែ (29)')).toBeInTheDocument();
+    });
+    expect(await db.attendance.count()).toBe(0);
+
+    // Typing the confirm word works exactly like the button.
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), { target: { value: 'យល់ព្រម' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => {
+      expect(screen.getByText('បានរក្សាទុកការកែប្រែ 29 ចំណុច។')).toBeInTheDocument();
+    });
+    expect(await db.attendance.count()).toBe(29);
+  });
 });
 
 describe('providerErrorMessage', () => {

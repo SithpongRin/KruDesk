@@ -94,3 +94,36 @@ describe('resolveActions', () => {
     expect(r.skipped).toBe(5);
   });
 });
+
+describe('resolveActions bulk edits', () => {
+  const many = Array.from({ length: 29 }, (_, i) => stu(i + 1, `សិស្ស ${i + 1}`));
+  const big = { classes: [cls], students: many };
+
+  it('expands student "*" into every student of the class', () => {
+    const r = resolveActions(
+      [{ type: 'attendance', class: '៨A', student: '*', date: '2026-12-18', status: 'unexcused' }],
+      big,
+      opts
+    );
+    expect(r.actions).toHaveLength(29);
+    expect(r.skipped).toBe(0);
+  });
+
+  it('accepts 29 explicit items (above the old limit of 20 is fine)', () => {
+    const raw = many.map((s) => ({
+      type: 'attendance', class: '៨A', student: s.nameKm, date: '2026-12-18', status: 'unexcused',
+    }));
+    const r = resolveActions(raw, big, opts);
+    expect(r.actions).toHaveLength(29);
+  });
+
+  it('explains why items were skipped', () => {
+    const r = resolveActions(
+      [{ type: 'attendance', class: '៩Z', student: 'x', status: 'unexcused' }],
+      big,
+      opts
+    );
+    expect(r.actions).toHaveLength(0);
+    expect(r.reasons[0]).toContain('៩Z');
+  });
+});
