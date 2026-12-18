@@ -19,6 +19,7 @@ import {
   type AiChatMessage,
 } from './aiProvider';
 import { buildAttendanceContext } from './attendanceContext';
+import { buildHolidaysContext, khmerWeekday } from './holidaysContext';
 import { buildScoresContext } from './scoresContext';
 import { formatAiReply } from './formatAiReply';
 import {
@@ -136,6 +137,7 @@ export const AiAssistant: React.FC = () => {
   const attendanceSessions = useLiveQuery(() => db.attendanceSessions.toArray(), []);
   const monthlyScores = useLiveQuery(() => db.monthlyScores.toArray(), []);
   const semesterExams = useLiveQuery(() => db.semesterExams.toArray(), []);
+  const holidays = useLiveQuery(() => db.holidays.toArray(), []);
 
   const dataContext = useMemo(() => {
     const shared = {
@@ -158,7 +160,8 @@ export const AiAssistant: React.FC = () => {
       },
       { selectedClassId, selectedMonth }
     );
-    return [attendanceText, scoresText].filter(Boolean).join('\n\n');
+    const holidaysText = buildHolidaysContext(holidays ?? [], todayKey);
+    return [attendanceText, scoresText, holidaysText].filter(Boolean).join('\n\n');
   }, [
     classes,
     students,
@@ -166,6 +169,8 @@ export const AiAssistant: React.FC = () => {
     attendanceSessions,
     monthlyScores,
     semesterExams,
+    holidays,
+    todayKey,
     selectedClassId,
     selectedMonth,
   ]);
@@ -378,7 +383,14 @@ export const AiAssistant: React.FC = () => {
     let saved = 0;
     for (const action of batch) {
       try {
-        if (action.kind === 'attendance') {
+        if (action.kind === 'holiday') {
+          const existing = await db.holidays.where('date').equals(action.date).first();
+          if (existing?.id !== undefined) {
+            await db.holidays.update(existing.id, { label: action.label });
+          } else {
+            await db.holidays.add({ date: action.date, label: action.label });
+          }
+        } else if (action.kind === 'attendance') {
           await setStudentAttendance({
             classId: action.intent.classId,
             studentRef: action.intent.studentRef,
@@ -623,7 +635,9 @@ export const AiAssistant: React.FC = () => {
                     <ul className="space-y-1 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] max-h-48 overflow-y-auto">
                       {pendingBatch.map((a, i) => (
                         <li key={i}>
-                          {a.kind === 'attendance'
+                          {a.kind === 'holiday'
+                            ? `ថ្ងៃឈប់សម្រាក ${formatKhmerDate(a.date)} (ថ្ងៃ${khmerWeekday(a.date)})៖ ${a.label}`
+                            : a.kind === 'attendance'
                             ? `${a.intent.studentName} (ថ្នាក់ទី ${a.intent.className}) — វត្តមាន ${formatKhmerDate(
                                 a.intent.date
                               )}៖ ${attendanceStatusLabel(a.intent.status)}`

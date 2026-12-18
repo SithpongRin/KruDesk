@@ -982,6 +982,58 @@ describe('AiAssistant (AI chat dock)', () => {
     });
     expect(await db.attendance.count()).toBe(29);
   });
+
+  it('records a holiday after confirm and sends it as context on the next question', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const block =
+      '```kru-actions\n' +
+      JSON.stringify([{ type: 'holiday', date: '2026-12-21', label: 'ថ្ងៃឈប់សម្រាក' }]) +
+      '\n```';
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'បាទ\n' + block }] } }] }),
+      } as Response)
+      .mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: 'បាទ' }] } }] }),
+      } as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'ថ្ងៃចន្ទនេះជាថ្ងៃឈប់សម្រាក' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-batch-card')).toBeInTheDocument();
+    });
+    expect(await db.holidays.count()).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'យល់ព្រម' }));
+    await waitFor(async () => {
+      expect(await db.holidays.count()).toBe(1);
+    });
+    expect((await db.holidays.toArray())[0].date).toBe('2026-12-21');
+
+    // Reuse: the next question carries the recorded holiday as context.
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), { target: { value: 'សួស្ដី' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    expect(String(fetchMock.mock.calls[1][1].body)).toContain('2026-12-21');
+  });
 });
 
 describe('providerErrorMessage', () => {
