@@ -46,7 +46,7 @@ export const MobileBottomNav: React.FC = () => {
   return (
     <nav
       ref={navRef}
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 dark:bg-[#1c1c1e]/95 backdrop-blur-2xl border-t border-black/[0.08] dark:border-white/[0.08] px-1.5 pt-2 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around select-none shadow-[0_-4px_20px_rgba(0,0,0,0.04)] print:hidden"
+      className="ui-bottomnav md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 dark:bg-[#1c1c1e]/95 backdrop-blur-2xl border-t border-black/[0.08] dark:border-white/[0.08] px-1.5 pt-2 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around select-none shadow-[0_-4px_20px_rgba(0,0,0,0.04)] print:hidden"
       aria-label="Mobile Navigation"
     >
       {phoneItems.map((tab) => {

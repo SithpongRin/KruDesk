@@ -15,7 +15,10 @@ import { useAppStore } from './store/useAppStore';
 import { initPwaInstallListeners } from './store/usePwaInstallStore';
 import { APP_COMMIT, consumeAppUpdatedNotice } from './lib/appVersion';
 import { getProfile } from './db/database';
+import { applyUiStyle, getUiStyle } from './lib/uiStyle';
 import './index.css';
+
+applyUiStyle(getUiStyle());
 
 initPwaInstallListeners();
 

@@ -78,7 +78,7 @@ export const AppleHeader: React.FC = () => {
 
   return (
     <>
-    <header className="h-14 sm:h-16 px-3 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#1c1c1e]/80 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-10 shrink-0 print:hidden">
+    <header className="ui-header h-14 sm:h-16 px-3 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#1c1c1e]/80 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-10 shrink-0 print:hidden">
       <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
         {!isPhone && (
           <h2 className="text-sm sm:text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight font-kantumruy truncate">

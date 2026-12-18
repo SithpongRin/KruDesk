@@ -41,6 +41,7 @@ import { AppleSegmentedControl } from '../../components/common/AppleSegmentedCon
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { BackupRestoreModal } from '../../components/common/BackupRestoreModal';
 import { AboutAppCard } from './AboutAppCard';
+import { getUiStyle, setUiStyle, type UiStyle } from '../../lib/uiStyle';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DirectorSealCard } from './DirectorSealCard';
 import { InstallAppCard } from './InstallAppCard';
@@ -78,6 +79,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
   const { user, isAdmin, signOut } = useAuthStore();
   const syncEnabled = useSyncStore((s) => s.enabled);
 
+  const [uiStyle, setUiStyleState] = useState<UiStyle>(getUiStyle);
   const [teacherName, setTeacherName] = useState(profile.teacherName);
   const [schoolName, setSchoolName] = useState(profile.schoolName);
   const [directorName, setDirectorName] = useState(profile.directorName);
@@ -601,6 +603,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
                 { value: 'system', label: 'ប្រព័ន្ធ', icon: <Monitor size={13} /> },
               ]}
             />
+          </div>
+
+          <div className="pt-4 border-t border-black/[0.04] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                រចនាបថកញ្ចក់ (Liquid Glass)
+              </div>
+              <div className="text-xs text-[#86868b] dark:text-[#98989d]">
+                បើកដើម្បីប្រើផ្ទៃកញ្ចក់ស្រអាប់ព្រិលៗ បិទដើម្បីត្រឡប់ទៅរូបរាងដើម (ការបោះពុម្ពមិនប្តូរទេ)
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-label="រចនាបថកញ្ចក់"
+              aria-checked={uiStyle === 'glass'}
+              onClick={() => {
+                const next: UiStyle = uiStyle === 'glass' ? 'classic' : 'glass';
+                setUiStyle(next);
+                setUiStyleState(next);
+              }}
+              className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                uiStyle === 'glass' ? 'bg-[#34c759]' : 'bg-[#d1d1d6] dark:bg-white/20'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition duration-200 ${
+                  uiStyle === 'glass' ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
 
           <div className="pt-4 border-t border-black/[0.04] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">

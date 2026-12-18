@@ -414,7 +414,7 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
   );
 
   return (
-    <aside className="hidden md:flex w-64 h-screen bg-[#f5f5f7]/90 dark:bg-[#161618]/95 backdrop-blur-2xl border-r border-black/[0.06] dark:border-white/[0.08] flex-col justify-between shrink-0 select-none z-20 print:hidden">
+    <aside className="ui-sidebar hidden md:flex w-64 h-screen bg-[#f5f5f7]/90 dark:bg-[#161618]/95 backdrop-blur-2xl border-r border-black/[0.06] dark:border-white/[0.08] flex-col justify-between shrink-0 select-none z-20 print:hidden">
       {renderNavContent()}
     </aside>
   );

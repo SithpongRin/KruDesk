@@ -53,7 +53,7 @@ export const AppleModal: React.FC<AppleModalProps> = ({
   const modal = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
       <div
-        className="fixed inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-md motion-fade-in"
+        className="ui-backdrop fixed inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-md motion-fade-in"
         onClick={onClose}
       />
 
@@ -62,7 +62,7 @@ export const AppleModal: React.FC<AppleModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         className={clsx(
-          'relative w-full bg-white dark:bg-[#1c1c1e] rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] border border-black/[0.08] dark:border-white/[0.1] overflow-hidden flex flex-col z-10 max-h-[90vh] motion-pop-in',
+          'ui-modal relative w-full bg-white dark:bg-[#1c1c1e] rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] border border-black/[0.08] dark:border-white/[0.1] overflow-hidden flex flex-col z-10 max-h-[90vh] motion-pop-in',
           maxWidthClasses[maxWidth]
         )}
       >

@@ -30,7 +30,7 @@ export const AppleCard: React.FC<AppleCardProps> = ({
   };
 
   return (
-    <div className={clsx('rounded-2xl overflow-hidden', variantClasses[variant], className)}>
+    <div className={clsx('ui-card rounded-2xl overflow-hidden', variantClasses[variant], className)}>
       {(title || subtitle || headerAction) && (
         <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-black/[0.04] dark:border-white/[0.06]">
           <div className="min-w-0">
