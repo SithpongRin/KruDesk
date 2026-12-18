@@ -187,7 +187,7 @@ describe('ReportCardsView («សិក្សាបត្រ»)', () => {
 
     await waitFor(() => {
       const rankSpans = Array.from(container.querySelectorAll('span')).filter((s) =>
-        s.textContent?.includes('ចំណាត់ថ្នាក់')
+        s.textContent?.includes('ចំណាត់ថ្នាក់') && !s.closest('button')
       );
       expect(rankSpans.length).toBe(3);
       for (const span of rankSpans) {

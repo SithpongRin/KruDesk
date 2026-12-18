@@ -49,6 +49,7 @@ import {
 } from '../../services/pdfService';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
+import { AppleSelect } from '../../components/common/AppleSelect';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -428,18 +429,13 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                 >
                   ថ្នាក់៖
                 </label>
-                <select
-                  id="cards-class-select"
-                  value={currentClass?.id ?? ''}
-                  onChange={(e) => setSelectedClassId(Number(e.target.value))}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id} className="dark:bg-[#1c1c1e]">
-                      ថ្នាក់ទី {c.name} ({c.academicYear})
-                    </option>
-                  ))}
-                </select>
+                <AppleSelect
+                  aria-label="ថ្នាក់"
+                  value={currentClass?.id ?? null}
+                  options={classes.map((c) => ({ value: c.id as number, label: `ថ្នាក់ទី ${c.name} (${c.academicYear})` }))}
+                  onChange={(v) => setSelectedClassId(v)}
+                  className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+                />
               </div>
 
               {/* Template Variant */}
@@ -457,11 +453,20 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
               />
 
               {/* A4 Grid Size */}
-              <select
+              <AppleSelect
                 aria-label="ទំហំកាត និងប្លង់លើ A4"
                 value={`${currentTemplate.cardWidthMm}x${currentTemplate.cardHeightMm}`}
-                onChange={(e) => {
-                  const [w, h] = e.target.value.split('x').map(Number);
+                options={[
+                  { value: '81x116', label: '7.5 × 11 cm ស៊ុម (4 កាត/A4)' },
+                  { value: '60x90', label: '6 × 9 cm A2 Pouch (9 កាត/A4)' },
+                  { value: '64x92', label: '6.4 × 9.2 cm MoEYS (9 កាត/A4)' },
+                  { value: '70x100', label: '7 × 10 cm A3 Pouch (4 កាត/A4)' },
+                  { value: '95x135', label: '9.5 × 13.5 cm A6 (4 កាត/A4)' },
+                  { value: '86x54', label: '86 × 54 mm CR80 ផ្ដេក (10 កាត/A4)' },
+                  { value: '54x86', label: '54 × 86 mm CR80 បញ្ឈរ (9 កាត/A4)' },
+                ]}
+                onChange={(v) => {
+                  const [w, h] = v.split('x').map(Number);
                   const preset = CARD_SIZE_PRESETS.find(
                     (p) => p.widthMm === w && p.heightMm === h
                   );
@@ -475,16 +480,8 @@ export const CardsView: React.FC<CardsViewProps> = ({ profile }) => {
                   updatePrintSetting('gridColumns', isFour ? 2 : 3);
                   updatePrintSetting('gridRows', isFour ? 2 : 3);
                 }}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]"
-              >
-                <option value="81x116">7.5 × 11 cm ស៊ុម (4 កាត/A4)</option>
-                <option value="60x90">6 × 9 cm A2 Pouch (9 កាត/A4)</option>
-                <option value="64x92">6.4 × 9.2 cm MoEYS (9 កាត/A4)</option>
-                <option value="70x100">7 × 10 cm A3 Pouch (4 កាត/A4)</option>
-                <option value="95x135">9.5 × 13.5 cm A6 (4 កាត/A4)</option>
-                <option value="86x54">86 × 54 mm CR80 ផ្ដេក (10 កាត/A4)</option>
-                <option value="54x86">54 × 86 mm CR80 បញ្ឈរ (9 កាត/A4)</option>
-              </select>
+                className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+              />
 
               {/* Print Mode */}
               <AppleSegmentedControl
