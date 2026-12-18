@@ -385,6 +385,8 @@ select optgroup {
       --glass-panel: rgba(34, 34, 38, 0.95);
       --glass-panel-strong: rgba(28, 28, 30, 0.97);
     }
+  }
+}
 
 /* ---------- Press / hover micro-interactions (shared tokens; transform + opacity + shadow only) ---------- */
 :root {
