@@ -172,4 +172,20 @@ describe('generateAiReply (provider calls)', () => {
   it('throws when no messages are provided', async () => {
     await expect(generateAiReply(geminiConfig, [])).rejects.toThrow('no messages');
   });
+
+  it('tells the provider it may propose edits but the teacher must confirm', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateAiReply(geminiConfig, history, undefined, 'ថ្នាក់: ៨A');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, Record<string, unknown>];
+    const body = JSON.parse(init.body as string);
+    const system = body.systemInstruction.parts[0].text as string;
+    expect(system).toContain('kru-actions');
+    expect(system).toContain('confirm');
+    expect(system).toContain('ថ្នាក់: ៨A');
+  });
 });

@@ -22,6 +22,11 @@ import { buildAttendanceContext } from './attendanceContext';
 import { buildScoresContext } from './scoresContext';
 import { formatAiReply } from './formatAiReply';
 import {
+  extractActionBlock,
+  resolveActions,
+  type ProposedAction,
+} from './aiActions';
+import {
   attendanceStatusLabel,
   parseAttendanceIntent,
   type AttendanceIntent,
@@ -109,6 +114,7 @@ export const AiAssistant: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [pendingAttendance, setPendingAttendance] = useState<AttendanceIntent | null>(null);
   const [pendingScore, setPendingScore] = useState<ScoreIntent | null>(null);
+  const [pendingBatch, setPendingBatch] = useState<ProposedAction[] | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayKey = toLocalDateKey(new Date());
 
@@ -182,6 +188,7 @@ export const AiAssistant: React.FC = () => {
     }
     if (pendingAttendance) setPendingAttendance(null);
     if (pendingScore) setPendingScore(null);
+    if (pendingBatch) setPendingBatch(null);
 
     // Attendance-action requests are handled locally with a confirm-before-write card.
     const intent = parseAttendanceIntent(
@@ -220,7 +227,20 @@ export const AiAssistant: React.FC = () => {
         handoffNote,
         dataContext || undefined
       );
-      const withReply: ChatMessage[] = [...withUser, { role: 'assistant', text: reply }];
+      // The provider may propose edits; they only ever become a confirm card.
+      const parsed = extractActionBlock(reply);
+      const resolved = resolveActions(
+        parsed.raw,
+        { classes: classes ?? [], students: students ?? [] },
+        { selectedClassId, selectedMonth, today: todayKey }
+      );
+      let shown = parsed.text;
+      if (parsed.raw.length > 0 && !shown) shown = 'សូមពិនិត្យការកែប្រែខាងក្រោម។';
+      if (resolved.skipped > 0) {
+        shown += `\n\n(មិនអាចផ្គូផ្គងការកែប្រែ ${resolved.skipped} ចំណុចបានទេ ដូច្នេះរំលង។)`;
+      }
+      if (resolved.actions.length > 0) setPendingBatch(resolved.actions);
+      const withReply: ChatMessage[] = [...withUser, { role: 'assistant', text: shown }];
       const handoff = buildHandoffNote(withReply);
       if (withReply.length >= AUTO_HANDOFF_MESSAGE_LIMIT) {
         // The thread lives on in the handoff note; clear the screen so context stays small.
@@ -324,6 +344,62 @@ export const AiAssistant: React.FC = () => {
     const withCancel: ChatMessage[] = [
       ...messages,
       { role: 'assistant', text: 'បានបោះបង់ការកត់ត្រាពិន្ទុ។' },
+    ];
+    setMessages(withCancel);
+    void setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withCancel));
+  };
+
+  /** Writes every confirmed AI-proposed change (only ever called from the batch confirm card). */
+  const confirmBatch = async () => {
+    const batch = pendingBatch;
+    if (!batch) return;
+    setPendingBatch(null);
+    let saved = 0;
+    for (const action of batch) {
+      try {
+        if (action.kind === 'attendance') {
+          await setStudentAttendance({
+            classId: action.intent.classId,
+            studentRef: action.intent.studentRef,
+            date: action.intent.date,
+            status: action.intent.status,
+          });
+        } else {
+          await setStudentScore({
+            classId: action.intent.classId,
+            studentRef: action.intent.studentRef,
+            subjectId: action.intent.subjectId,
+            value: action.intent.value,
+            target: action.intent.target,
+            month: action.intent.month,
+            semester: action.intent.semester,
+          });
+        }
+        saved++;
+      } catch {
+        // counted below as not saved
+      }
+    }
+    const failed = batch.length - saved;
+    const text =
+      failed === 0
+        ? `បានរក្សាទុកការកែប្រែ ${saved} ចំណុច។`
+        : `បានរក្សាទុក ${saved} ចំណុច ហើយមិនអាចរក្សាទុក ${failed} ចំណុចបានទេ។`;
+    const withConfirm: ChatMessage[] = [...messages, { role: 'assistant', text }];
+    setMessages(withConfirm);
+    await setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withConfirm));
+    addToast(
+      failed === 0
+        ? { type: 'success', title: 'បានរក្សាទុកការកែប្រែ' }
+        : { type: 'error', title: 'មានចំណុចខ្លះមិនអាចរក្សាទុកបានទេ' }
+    );
+  };
+
+  const cancelBatch = () => {
+    setPendingBatch(null);
+    const withCancel: ChatMessage[] = [
+      ...messages,
+      { role: 'assistant', text: 'បានបោះបង់ការកែប្រែ។' },
     ];
     setMessages(withCancel);
     void setSetting<string>(AI_HANDOFF_SETTING_KEY, buildHandoffNote(withCancel));
@@ -509,6 +585,44 @@ export const AiAssistant: React.FC = () => {
                       <button
                         type="button"
                         onClick={cancelScore}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.1] dark:border-white/[0.12] hover:bg-[#f5f5f7] dark:hover:bg-white/[0.14] active:scale-95 transition-all"
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {pendingBatch && (
+                <div className="flex justify-start" data-testid="ai-batch-card">
+                  <div className="motion-message-in max-w-[90%] rounded-2xl rounded-bl-md border border-[#ff9500]/30 bg-[#fff6e9] dark:bg-orange-500/10 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      បញ្ជាក់ការកែប្រែ ({pendingBatch.length})
+                    </p>
+                    <ul className="space-y-1 text-xs text-[#1d1d1f] dark:text-[#f5f5f7] max-h-48 overflow-y-auto">
+                      {pendingBatch.map((a, i) => (
+                        <li key={i}>
+                          {a.kind === 'attendance'
+                            ? `${a.intent.studentName} (ថ្នាក់ទី ${a.intent.className}) — វត្តមាន ${formatKhmerDate(
+                                a.intent.date
+                              )}៖ ${attendanceStatusLabel(a.intent.status)}`
+                            : `${a.intent.studentName} (ថ្នាក់ទី ${a.intent.className}) — ${a.intent.subjectName} = ${
+                                a.intent.value
+                              } (${scoreTargetLabel(a.intent)})`}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => void confirmBatch()}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-95 transition-all"
+                      >
+                        យល់ព្រម
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelBatch}
                         className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.1] dark:border-white/[0.12] hover:bg-[#f5f5f7] dark:hover:bg-white/[0.14] active:scale-95 transition-all"
                       >
                         បោះបង់
