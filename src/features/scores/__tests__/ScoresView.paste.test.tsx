@@ -243,4 +243,76 @@ describe('ScoresView Excel paste, validation & persistence', () => {
 
     pdfSpy.mockRestore();
   });
+
+  it('shows rank columns in red (#ff3b30) on the monthly grid and the semester/annual table, matching the results page', async () => {
+    const classId = await db.classes.add({
+      name: '7A',
+      gradeLevel: 7,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: TEST_SUBJECTS,
+      createdAt: Date.now(),
+    });
+    const studentRef = await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'S001',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '01/01/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await db.monthlyScores.bulkPut([
+      { classId, studentRef, month: '2026-11', scores: { s1: 40, s2: 40, s3: 40 } },
+      { classId, studentRef, month: '2027-03', scores: { s1: 45, s2: 45, s3: 45 } },
+    ]);
+    await db.semesterExams.bulkPut([
+      { classId, studentRef, semester: 1, scores: { s1: 40, s2: 40, s3: 40 } },
+      { classId, studentRef, semester: 2, scores: { s1: 45, s2: 45, s3: 45 } },
+    ]);
+
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: '2026-11',
+      useKhmerNumerals: false,
+    });
+
+    const { container } = render(<ScoresView profile={TEST_PROFILE} />);
+
+    // Monthly tab: the rank cell (after total and average) is red with a soft red tint.
+    await waitFor(() => {
+      expect(container.querySelector('table.w-full tbody tr')).toBeTruthy();
+    });
+    const monthlyRow = container.querySelector('table.w-full tbody tr')!;
+    const monthlyRankCell = monthlyRow.querySelectorAll('td')[3 + TEST_SUBJECTS.length + 2];
+    expect(monthlyRankCell.textContent).toBe('1');
+    expect(monthlyRankCell.className).toContain('text-[#ff3b30]');
+    expect(monthlyRankCell.className).toContain('bg-[#fff5f5]');
+    expect(monthlyRankCell.className).not.toContain('text-[#0071e3]');
+
+    // Semester tab: Sem 1, Sem 2 and Annual rank cells are red too.
+    fireEvent.click(screen.getByRole('button', { name: 'ស្រង់ពិន្ទុឆមាស/ឆ្នាំ' }));
+    await waitFor(() => {
+      expect(container.querySelector('table')?.textContent).toContain('លទ្ធផលប្រចាំឆ្នាំ');
+    });
+    const semesterRow = Array.from(container.querySelectorAll('table tbody tr')).find((tr) =>
+      tr.textContent?.includes('កែវ ម៉ាលី')
+    )!;
+    expect(semesterRow).toBeTruthy();
+    await waitFor(() => {
+      const cells = Array.from(semesterRow.querySelectorAll('td')).filter((td) =>
+        td.className.includes('text-[#ff3b30]')
+      );
+      expect(cells.length).toBe(3);
+      for (const cell of cells) {
+        expect(cell.textContent).toBe('1');
+      }
+    });
+    const redRankCells = Array.from(semesterRow.querySelectorAll('td')).filter((td) =>
+      td.className.includes('text-[#ff3b30]')
+    );
+    expect(semesterRow.innerHTML).not.toContain('text-[#0071e3]');
+  });
 });

@@ -225,7 +225,7 @@ const ScoreGridRow = memo<ScoreGridRowProps>(
         >
           {average !== null ? fmt(formatAverage(average, averageDecimalMode)) : '—'}
         </td>
-        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1 text-center font-bold text-[#0071e3] bg-[#f7faff] dark:bg-blue-500/[0.04]">
+        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1 text-center font-bold text-[#ff3b30] bg-[#fff5f5] dark:bg-red-500/[0.06]">
           {rank !== null ? fmt(rank) : '—'}
         </td>
         <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1 text-center font-bold bg-[#f7faff] dark:bg-blue-500/[0.04]">
@@ -1909,7 +1909,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                             ? fmtNum(formatAverage(row.sem1Avg, scoreConfig.averageDecimalMode))
                             : '—'}
                         </td>
-                        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 text-center font-bold text-[#0071e3]">
+                        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 text-center font-bold text-[#ff3b30]">
                           {row.sem1Rank !== null ? fmtNum(row.sem1Rank) : '—'}
                         </td>
 
@@ -1956,7 +1956,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                             ? fmtNum(formatAverage(row.sem2Avg, scoreConfig.averageDecimalMode))
                             : '—'}
                         </td>
-                        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 text-center font-bold text-[#0071e3]">
+                        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 text-center font-bold text-[#ff3b30]">
                           {row.sem2Rank !== null ? fmtNum(row.sem2Rank) : '—'}
                         </td>
 
@@ -1974,7 +1974,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                             ? fmtNum(formatAverage(row.annualAvg, scoreConfig.averageDecimalMode))
                             : '—'}
                         </td>
-                        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 text-center font-bold text-[#0071e3]">
+                        <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 text-center font-bold text-[#ff3b30]">
                           {row.annualRank !== null ? fmtNum(row.annualRank) : '—'}
                         </td>
                         <td className="border-r border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 text-center font-bold">
