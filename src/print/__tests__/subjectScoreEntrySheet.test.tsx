@@ -4,7 +4,8 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { SubjectScoreEntrySheet } from '../SubjectScoreEntrySheet';
+import { SubjectScoreEntrySheet, SCORE_ENTRY_MONTHS, MAX_ONE_PAGE_STUDENTS } from '../SubjectScoreEntrySheet';
+import { usePrintLayoutStore } from '../../store/usePrintLayoutStore';
 import type { DocumentSignOptions } from '../DocumentSignature';
 import type { Profile, SchoolClass, Student } from '../../types/domain';
 
@@ -48,20 +49,28 @@ const BASE_SIGN: DocumentSignOptions = {
   gregorianDate: '2026-12-06',
 };
 
-describe('SubjectScoreEntrySheet (one-page side-by-side)', () => {
+const MONTHS = ['វិច្ឆិកា', 'ធ្នូ', 'មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា'];
+
+function bodyRowsOf(container: HTMLElement): HTMLTableRowElement[] {
+  return Array.from(container.querySelectorAll<HTMLTableRowElement>('table tbody tr')).filter(
+    (tr) => tr.querySelectorAll('td').length === 13
+  );
+}
+
+describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
   afterEach(() => {
     cleanup();
+    usePrintLayoutStore.setState({ fitOnePage: false });
   });
 
-  it.each([20, 40, 45, 60])('always renders exactly 1 A4 portrait [data-print-page] for %i students', (count) => {
+  it('uses the school-year month order November to August', () => {
+    expect([...SCORE_ENTRY_MONTHS]).toEqual(MONTHS);
+  });
+
+  it.each([20, 40, 45])('renders ONE A4 portrait page with every student once for %i students', (count) => {
     const students = makeStudents(count);
     const { container } = render(
-      <SubjectScoreEntrySheet
-        cls={TEST_CLASS}
-        students={students}
-        profile={TEST_PROFILE}
-        signOptions={BASE_SIGN}
-      />
+      <SubjectScoreEntrySheet cls={TEST_CLASS} students={students} profile={TEST_PROFILE} signOptions={BASE_SIGN} />
     );
 
     const pages = container.querySelectorAll<HTMLElement>('[data-print-page]');
@@ -70,16 +79,13 @@ describe('SubjectScoreEntrySheet (one-page side-by-side)', () => {
     expect(pages[0].style.height).toBe('297mm');
     expect(pages[0].dataset.canFitOnePage).toBeUndefined();
 
-    // Check each student name appears exactly once in the name columns (cols 1 and 6)
-    const bodyRows = Array.from(container.querySelectorAll('table tbody tr')).filter(
-      (tr) => tr.querySelectorAll('td').length === 10
+    const rows = bodyRowsOf(container);
+    expect(rows.map((tr) => tr.querySelectorAll('td')[1].textContent?.trim())).toEqual(
+      students.map((s) => s.nameKm)
     );
-    const leftNames = bodyRows.map((tr) => tr.querySelectorAll('td')[1].textContent?.trim()).filter(Boolean);
-    const rightNames = bodyRows.map((tr) => tr.querySelectorAll('td')[6].textContent?.trim()).filter(Boolean);
-    expect([...leftNames, ...rightNames]).toEqual(students.map((s) => s.nameKm));
   });
 
-  it('splits 40 students into left half 1..20 and right half 21..40 with empty score/remark cells and «គ្រូមុខវិជ្ជា» without profile teacher name', () => {
+  it('has the columns ល.រ | name | វិច្ឆិកា…សីហា | ផ្សេងៗ with empty month cells and a single list', () => {
     const students = makeStudents(40);
     const { container } = render(
       <SubjectScoreEntrySheet
@@ -93,67 +99,69 @@ describe('SubjectScoreEntrySheet (one-page side-by-side)', () => {
       />
     );
 
+    const headRow = container.querySelector('table:last-of-type thead tr, thead tr:last-child');
+    const ths = Array.from(container.querySelectorAll('table.table-fixed thead th'));
+    expect(ths).toHaveLength(13);
+    expect(ths[0].textContent).toBe('ល.រ');
+    expect(ths[1].textContent).toBe('គោត្តនាម និងនាម');
+    expect(ths.slice(2, 12).map((th) => th.textContent?.trim())).toEqual(MONTHS);
+    expect(ths[12].textContent).toBe('ផ្សេងៗ');
+    expect(headRow).not.toBeNull();
+
     const text = container.textContent ?? '';
     expect(text).toContain('ព្រះរាជាណាចក្រកម្ពុជា');
-    const heading = container.querySelector('h2');
-    expect(heading?.textContent).toBe(`បញ្ជីពិន្ទុសិស្សថ្នាក់ទី ${TEST_CLASS.name}`);
+    expect(container.querySelector('h2')?.textContent).toBe(`បញ្ជីពិន្ទុសិស្សថ្នាក់ទី ${TEST_CLASS.name}`);
     expect(text).toContain('ឆ្នាំសិក្សា ២០២៦ - ២០២៧');
     expect(text).toContain('មុខវិជ្ជា៖ ……………………………');
-    expect(text).not.toContain('ខែ/ឆមាស');
-    expect(text).not.toContain('ពិន្ទុពេញ');
     expect(text).toContain('គ្រូមុខវិជ្ជា');
-    expect(text).toContain('ឈ្មោះ…………………');
     expect(text).not.toContain(TEST_PROFILE.teacherName);
     expect(container.querySelector('[data-teacher-signature]')).toBeNull();
-    expect(container.querySelector('[data-teacher-sign-anchor]')).toBeNull();
 
-    const bodyRows = Array.from(container.querySelectorAll('table tbody tr')).filter(
-      (tr) => tr.querySelectorAll('td').length === 10
-    );
-    expect(bodyRows).toHaveLength(20);
-    // 40 students -> 20 rows -> ~8mm rows
-    expect(parseFloat((bodyRows[0] as HTMLElement).style.height)).toBeGreaterThanOrEqual(7.8);
-
-    for (let i = 0; i < 20; i++) {
-      const cells = bodyRows[i].querySelectorAll('td');
-      // Left half: 1..20
+    const rows = bodyRowsOf(container);
+    expect(rows).toHaveLength(40);
+    rows.forEach((tr, i) => {
+      const cells = tr.querySelectorAll('td');
       expect(cells[0].textContent).toBe(String(i + 1));
-      expect(cells[1].textContent).toBe(students[i].nameKm);
-      expect(cells[3].textContent?.trim()).toBe('');
-      expect(cells[4].textContent?.trim()).toBe('');
-      // Right half: 21..40
-      expect(cells[5].textContent).toBe(String(20 + i + 1));
-      expect(cells[6].textContent).toBe(students[20 + i].nameKm);
-      expect(cells[8].textContent?.trim()).toBe('');
-      expect(cells[9].textContent?.trim()).toBe('');
-    }
+      for (let c = 2; c < 13; c++) expect(cells[c].textContent?.trim()).toBe('');
+    });
+    // 40 students on one page: rows shrink (about 3.95 mm) but stay at least the minimum.
+    const h = parseFloat(rows[0].style.height);
+    expect(h).toBeGreaterThanOrEqual(3.5);
+    expect(h).toBeLessThan(4.5);
   });
 
-  it('pads the right half with 1 empty bordered row when student count is odd (45)', () => {
-    const students = makeStudents(45);
+  it('a class of 45 stays on one page; 46 or more goes onto a second page with the header repeated', () => {
+    expect(MAX_ONE_PAGE_STUDENTS).toBe(45);
+    const students = makeStudents(60);
     const { container } = render(
-      <SubjectScoreEntrySheet
-        cls={TEST_CLASS}
-        students={students}
-        profile={TEST_PROFILE}
-        signOptions={BASE_SIGN}
-      />
+      <SubjectScoreEntrySheet cls={TEST_CLASS} students={students} profile={TEST_PROFILE} signOptions={BASE_SIGN} />
     );
-
-    const bodyRows = Array.from(container.querySelectorAll('table tbody tr')).filter(
-      (tr) => tr.querySelectorAll('td').length === 10
+    const pages = container.querySelectorAll<HTMLElement>('[data-print-page]');
+    expect(pages.length).toBeGreaterThanOrEqual(2);
+    expect(pages[0].dataset.canFitOnePage).toBe('1');
+    // Every page repeats the header row; students are in one continuous numbered list.
+    expect(container.querySelectorAll('table.table-fixed thead')).toHaveLength(pages.length);
+    const rows = bodyRowsOf(container);
+    expect(rows.map((tr) => tr.querySelectorAll('td')[0].textContent)).toEqual(
+      students.map((_, i) => String(i + 1))
     );
-    expect(bodyRows).toHaveLength(23);
+    // Readable rows when it has to use page 2.
+    expect(parseFloat(rows[0].style.height)).toBeGreaterThanOrEqual(5);
+    // Signature only on the last page.
+    expect(pages[0].textContent).not.toContain('គ្រូមុខវិជ្ជា');
+    expect(pages[pages.length - 1].textContent).toContain('គ្រូមុខវិជ្ជា');
+  });
 
-    // Last row: left half has student #23, right half is completely empty padded cells
-    const lastCells = bodyRows[22].querySelectorAll('td');
-    expect(lastCells[0].textContent).toBe('23');
-    expect(lastCells[1].textContent).toBe(students[22].nameKm);
-    expect(lastCells[5].textContent?.trim()).toBe('');
-    expect(lastCells[6].textContent?.trim()).toBe('');
-    expect(lastCells[7].textContent?.trim()).toBe('');
-    expect(lastCells[8].textContent?.trim()).toBe('');
-    expect(lastCells[9].textContent?.trim()).toBe('');
+  it('«fit to 1 page» on puts even 60 students on one page (to be scaled by fitPageToOnePage)', () => {
+    usePrintLayoutStore.setState({ fitOnePage: true });
+    const students = makeStudents(60);
+    const { container } = render(
+      <SubjectScoreEntrySheet cls={TEST_CLASS} students={students} profile={TEST_PROFILE} signOptions={BASE_SIGN} />
+    );
+    const pages = container.querySelectorAll<HTMLElement>('[data-print-page]');
+    expect(pages).toHaveLength(1);
+    expect(pages[0].querySelector('[data-fit-body]')).not.toBeNull();
+    expect(bodyRowsOf(container)).toHaveLength(60);
   });
 
   it('prints prefilled subjectName instead of dots and excludes inactive students', () => {
@@ -187,8 +195,6 @@ describe('SubjectScoreEntrySheet (one-page side-by-side)', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('មុខវិជ្ជា៖ គណិតវិទ្យា');
     expect(text).not.toContain('មុខវិជ្ជា៖ ……………………………');
-    expect(text).not.toContain('ខែ/ឆមាស');
-    expect(text).not.toContain('ពិន្ទុពេញ');
     expect(text).not.toContain('សិស្សឈប់រៀន');
   });
 });
