@@ -25,6 +25,7 @@ import { formatAiReply } from './formatAiReply';
 import {
   extractActionBlock,
   resolveActions,
+  type Clarification,
   type ProposedAction,
 } from './aiActions';
 import {
@@ -119,6 +120,7 @@ export const AiAssistant: React.FC = () => {
   const [pendingAttendance, setPendingAttendance] = useState<AttendanceIntent | null>(null);
   const [pendingScore, setPendingScore] = useState<ScoreIntent | null>(null);
   const [pendingBatch, setPendingBatch] = useState<ProposedAction[] | null>(null);
+  const [pendingAsk, setPendingAsk] = useState<{ queue: Clarification[]; base: ProposedAction[] } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayKey = toLocalDateKey(new Date());
 
@@ -208,9 +210,26 @@ export const AiAssistant: React.FC = () => {
         return;
       }
     }
+    // A bare «យល់ព្រម» with nothing open must not reach the provider (it would invent a confirmation).
+    if (
+      !pendingBatch &&
+      !pendingAttendance &&
+      !pendingScore &&
+      !pendingAsk &&
+      CONFIRM_WORDS.includes(text.replace(/[\s។!.]+$/g, ''))
+    ) {
+      setInput('');
+      setMessages([
+        ...messages,
+        { role: 'user', text },
+        { role: 'assistant', text: 'មិនមានការកែប្រែណាមួយត្រូវបញ្ជាក់ទេ។ សូមប្រាប់ខ្ញុំថាចង់កែអ្វី។' },
+      ]);
+      return;
+    }
     if (pendingAttendance) setPendingAttendance(null);
     if (pendingScore) setPendingScore(null);
     if (pendingBatch) setPendingBatch(null);
+    if (pendingAsk) setPendingAsk(null);
 
     // Attendance-action requests are handled locally with a confirm-before-write card.
     const intent = parseAttendanceIntent(
@@ -263,9 +282,18 @@ export const AiAssistant: React.FC = () => {
         shown += `\n\n(មិនអាចផ្គូផ្គងការកែប្រែ ${resolved.skipped} ចំណុចបានទេ ដូច្នេះរំលង។${why})`;
       }
       if (parsed.raw.length > 0 && resolved.actions.length === 0) {
-        shown += '\n\nមិនមានអ្វីត្រូវរក្សាទុកទេ។ សូមសាកម្ដងទៀតដោយប្រើឈ្មោះថ្នាក់ និងសិស្សឲ្យត្រូវនឹងបញ្ជី។';
+        // Never leave the provider's «please press យល់ព្រម» when there is nothing to confirm.
+        if (shown.includes('យល់ព្រម')) shown = '';
+        shown +=
+          resolved.clarifications.length > 0
+            ? (shown ? '\n\n' : '') + 'ខ្ញុំមិនទាន់ច្បាស់ សូមជ្រើសរើសខាងក្រោម។'
+            : (shown ? '\n\n' : '') + 'មិនមានអ្វីត្រូវរក្សាទុកទេ។ សូមសាកម្ដងទៀតដោយប្រើឈ្មោះថ្នាក់ និងសិស្សឲ្យត្រូវនឹងបញ្ជី។';
       }
-      if (resolved.actions.length > 0) setPendingBatch(resolved.actions);
+      if (resolved.clarifications.length > 0) {
+        setPendingAsk({ queue: resolved.clarifications, base: resolved.actions });
+      } else if (resolved.actions.length > 0) {
+        setPendingBatch(resolved.actions);
+      }
       const withReply: ChatMessage[] = [...withUser, { role: 'assistant', text: shown }];
       const handoff = buildHandoffNote(withReply);
       if (withReply.length >= AUTO_HANDOFF_MESSAGE_LIMIT) {
@@ -426,6 +454,34 @@ export const AiAssistant: React.FC = () => {
         ? { type: 'success', title: 'បានរក្សាទុកការកែប្រែ' }
         : { type: 'error', title: 'មានចំណុចខ្លះមិនអាចរក្សាទុកបានទេ' }
     );
+  };
+
+  /** The teacher tapped a choice: re-resolve the fixed proposal, then ask the next question or show the confirm card. */
+  const answerAsk = (option: Clarification['options'][number]) => {
+    if (!pendingAsk) return;
+    const res = resolveActions(
+      [option.raw],
+      { classes: classes ?? [], students: students ?? [] },
+      { selectedClassId, selectedMonth, today: todayKey }
+    );
+    const base = [...pendingAsk.base, ...res.actions];
+    const queue = [...res.clarifications, ...pendingAsk.queue.slice(1)];
+    if (queue.length > 0) {
+      setPendingAsk({ queue, base });
+      return;
+    }
+    setPendingAsk(null);
+    if (base.length > 0) setPendingBatch(base);
+    else
+      setMessages([
+        ...messages,
+        { role: 'assistant', text: 'មិនមានអ្វីត្រូវរក្សាទុកទេ។' },
+      ]);
+  };
+
+  const cancelAsk = () => {
+    setPendingAsk(null);
+    setMessages([...messages, { role: 'assistant', text: 'បានបោះបង់ការកែប្រែ។' }]);
   };
 
   const cancelBatch = () => {
@@ -619,6 +675,34 @@ export const AiAssistant: React.FC = () => {
                         type="button"
                         onClick={cancelScore}
                         className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.1] dark:border-white/[0.12] hover:bg-[#f5f5f7] dark:hover:bg-white/[0.14] active:scale-95 transition-all"
+                      >
+                        បោះបង់
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {pendingAsk && pendingAsk.queue[0] && (
+                <div className="flex justify-start" data-testid="ai-ask-card">
+                  <div className="motion-message-in max-w-[90%] rounded-2xl rounded-bl-md border border-[#0071e3]/30 bg-[#eef5ff] dark:bg-blue-500/10 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      {pendingAsk.queue[0].question}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {pendingAsk.queue[0].options.map((opt, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => answerAsk(opt)}
+                          className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#0071e3] border border-[#0071e3]/30 hover:bg-[#0071e3] hover:text-white active:scale-95 transition-all"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={cancelAsk}
+                        className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.1] dark:border-white/[0.12] active:scale-95 transition-all"
                       >
                         បោះបង់
                       </button>

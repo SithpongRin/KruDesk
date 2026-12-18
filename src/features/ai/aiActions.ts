@@ -1,5 +1,5 @@
 import type { SchoolClass, Student, Subject } from '../../types/domain';
-import { normalizeText } from './intentText';
+import { classKey, normalizeText } from './intentText';
 import type { AttendanceActionStatus, AttendanceIntent } from './attendanceIntent';
 import type { ScoreIntent } from './scoreIntent';
 
@@ -67,8 +67,16 @@ export interface ActionOptions {
   today: string; // YYYY-MM-DD
 }
 
+/** A tap-to-choose question shown when the AI is unsure (class, student, date, status, subject). */
+export interface Clarification {
+  question: string;
+  options: { label: string; raw: Record<string, unknown> }[];
+}
+
 export interface ResolvedActions {
   actions: ProposedAction[];
+  /** Questions to ask the teacher; each option carries a fixed raw proposal to re-resolve. */
+  clarifications: Clarification[];
   /** How many proposals could not be matched safely and were dropped. */
   skipped: number;
   /** Short Khmer reasons (deduplicated) for what was dropped, so the teacher knows why. */
@@ -110,22 +118,55 @@ function validDate(value: string): boolean {
   );
 }
 
-function findClass(name: string, data: ActionData, selectedClassId: number | null) {
-  const n = norm(name);
-  if (n) {
-    const hit = data.classes.filter((c) => norm(c.name) === n);
-    return hit.length === 1 ? hit[0] : null;
-  }
-  return data.classes.find((c) => c.id === selectedClassId) ?? null;
+const MAX_CHOICES = 8;
+
+/** Local ISO date key, shifted by `offsetDays` from `base` (YYYY-MM-DD). */
+function shiftDate(base: string, offsetDays: number): string {
+  const m = base.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return base;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + offsetDays);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function findStudentIn(name: string, students: Student[]): Student | null {
+type ClassLookup = { cls: SchoolClass | null; candidates: SchoolClass[] };
+
+/** Class names compare without «ថ្នាក់/ថ្នាក់ទី», spaces, zero-width chars or digit script. */
+function findClass(name: string, data: ActionData, selectedClassId: number | null): ClassLookup {
+  const k = classKey(name);
+  if (k) {
+    const exact = data.classes.filter((c) => classKey(c.name) === k);
+    if (exact.length === 1) return { cls: exact[0], candidates: [] };
+    if (exact.length > 1) return { cls: null, candidates: exact.slice(0, MAX_CHOICES) };
+    const near = data.classes.filter((c) => {
+      const ck = classKey(c.name);
+      return ck && (ck.includes(k) || k.includes(ck));
+    });
+    return { cls: null, candidates: (near.length > 0 ? near : data.classes).slice(0, MAX_CHOICES) };
+  }
+  const selected = data.classes.find((c) => c.id === selectedClassId) ?? null;
+  if (selected) return { cls: selected, candidates: [] };
+  return { cls: null, candidates: data.classes.slice(0, MAX_CHOICES) };
+}
+
+function studentMatches(s: Student, n: string): boolean {
+  return norm(s.nameKm) === n || norm(s.nameEn) === n || (!!s.studentId && norm(s.studentId) === n);
+}
+
+function findStudentIn(
+  name: string,
+  students: Student[]
+): { student: Student | null; candidates: Student[] } {
   const n = norm(name);
-  if (!n) return null;
-  const hit = students.filter(
-    (s) => norm(s.nameKm) === n || norm(s.nameEn) === n || (s.studentId && norm(s.studentId) === n)
-  );
-  return hit.length === 1 ? hit[0] : null;
+  if (!n) return { student: null, candidates: [] };
+  const hit = students.filter((s) => studentMatches(s, n));
+  if (hit.length === 1) return { student: hit[0], candidates: [] };
+  if (hit.length > 1) return { student: null, candidates: hit.slice(0, MAX_CHOICES) };
+  const near = students.filter((s) => {
+    const k = norm(s.nameKm);
+    return k && (k.includes(n) || n.includes(k));
+  });
+  return { student: null, candidates: near.slice(0, MAX_CHOICES) };
 }
 
 function findSubjectIn(name: string, subjects: Subject[]): Subject | null {
@@ -135,10 +176,18 @@ function findSubjectIn(name: string, subjects: Subject[]): Subject | null {
   return hit.length === 1 ? hit[0] : null;
 }
 
+const STATUS_CHOICES: { label: string; key: string }[] = [
+  { label: 'មករៀន', key: 'present' },
+  { label: 'អច្ប (អត់ច្បាប់)', key: 'unexcused' },
+  { label: 'ច្ប (មានច្បាប់)', key: 'excused' },
+  { label: 'ឈ (ឈឺ)', key: 'sick' },
+];
+
 /**
- * Validates each raw proposal against local data. Anything ambiguous, unknown
- * or out of range is skipped (never guessed), so the teacher only ever sees
- * concrete, correct cards.
+ * Validates each raw proposal against local data. Anything that cannot be
+ * matched safely is never guessed: when the teacher can fix it with one tap
+ * (which class, which student, which date or status) a clarification with
+ * choices is returned; otherwise the item is skipped with a reason.
  */
 export function resolveActions(
   raw: unknown[],
@@ -146,11 +195,17 @@ export function resolveActions(
   options: ActionOptions
 ): ResolvedActions {
   const actions: ProposedAction[] = [];
+  const clarifications: Clarification[] = [];
   let skipped = 0;
   const reasons = new Set<string>();
   const skip = (reason: string, count = 1) => {
     skipped += count;
     reasons.add(reason);
+  };
+  const ask = (question: string, opts: Clarification['options']) => {
+    if (opts.length === 0) return false;
+    clarifications.push({ question, options: opts });
+    return true;
   };
 
   for (const item of raw.slice(0, MAX_ACTIONS)) {
@@ -164,7 +219,17 @@ export function resolveActions(
     if (a.type === 'holiday') {
       const date = str(a.date);
       if (!validDate(date)) {
-        skip('កាលបរិច្ឆេទថ្ងៃឈប់សម្រាកមិនត្រឹមត្រូវ');
+        if (
+          !ask(
+            'តើថ្ងៃឈប់សម្រាកនេះជាថ្ងៃណា?',
+            [0, -1].map((off) => ({
+              label: (off === 0 ? 'ថ្ងៃនេះ ' : 'ម្សិលមិញ ') + shiftDate(options.today, off),
+              raw: { ...a, date: shiftDate(options.today, off) },
+            }))
+          )
+        ) {
+          skip('កាលបរិច្ឆេទថ្ងៃឈប់សម្រាកមិនត្រឹមត្រូវ');
+        }
         continue;
       }
       const label = str(a.label).trim().slice(0, 60) || 'ថ្ងៃឈប់សម្រាក';
@@ -172,27 +237,45 @@ export function resolveActions(
       continue;
     }
 
-    const cls = findClass(str(a.class), data, options.selectedClassId);
+    if (a.type !== 'attendance' && a.type !== 'score') {
+      skip('ប្រភេទការកែប្រែមិនស្គាល់');
+      continue;
+    }
+
+    const { cls, candidates } = findClass(str(a.class), data, options.selectedClassId);
+    if (!cls || cls.id == null) {
+      const named = str(a.class).trim();
+      const ok = ask(
+        named ? `រកមិនឃើញថ្នាក់ "${named}" ជ្រើសរើសថ្នាក់មួយ៖` : 'តើថ្នាក់មួយណា?',
+        candidates.map((c) => ({ label: 'ថ្នាក់ទី ' + c.name, raw: { ...a, class: c.name } }))
+      );
+      if (!ok) skip('រកមិនឃើញឈ្មោះថ្នាក់ "' + named + '"');
+      continue;
+    }
+    const roster = data.students.filter((s) => s.classId === cls.id);
 
     // Whole-class attendance: one item expands to every student of that class.
-    if (
-      a.type === 'attendance' &&
-      cls &&
-      cls.id != null &&
-      WHOLE_CLASS.has(str(a.student).trim().toLowerCase())
-    ) {
+    if (a.type === 'attendance' && WHOLE_CLASS.has(str(a.student).trim().toLowerCase())) {
       const statusKey = str(a.status);
       const date = str(a.date) || options.today;
-      if (!(statusKey in STATUS_MAP) || !validDate(date)) {
-        skip('ស្ថានភាព ឬកាលបរិច្ឆេទមិនត្រឹមត្រូវ');
+      if (!(statusKey in STATUS_MAP)) {
+        if (!ask('តើស្ថានភាពវត្តមានអ្វី?', STATUS_CHOICES.map((c) => ({ label: c.label, raw: { ...a, class: cls.name, status: c.key } })))) {
+          skip('ស្ថានភាពមិនត្រឹមត្រូវ');
+        }
         continue;
       }
-      const roster = data.students.filter((s) => s.classId === cls.id && s.id != null);
-      if (roster.length === 0) {
+      if (!validDate(date)) {
+        if (!ask('តើថ្ងៃណា?', [0, -1].map((off) => ({ label: (off === 0 ? 'ថ្ងៃនេះ ' : 'ម្សិលមិញ ') + shiftDate(options.today, off), raw: { ...a, class: cls.name, date: shiftDate(options.today, off) } })))) {
+          skip('កាលបរិច្ឆេទមិនត្រឹមត្រូវ');
+        }
+        continue;
+      }
+      const withId = roster.filter((s) => s.id != null);
+      if (withId.length === 0) {
         skip('ថ្នាក់នេះមិនមានសិស្ស');
         continue;
       }
-      for (const s of roster) {
+      for (const s of withId) {
         if (actions.length >= MAX_ACTIONS) {
           skip('មានការកែប្រែច្រើនពេក (អតិបរមា ' + MAX_ACTIONS + ' ក្នុងម្ដង)');
           break;
@@ -211,27 +294,32 @@ export function resolveActions(
       }
       continue;
     }
-    const student =
-      cls && cls.id != null
-        ? findStudentIn(
-            str(a.student),
-            data.students.filter((s) => s.classId === cls.id)
-          )
-        : null;
-    if (!cls || cls.id == null) {
-      skip('រកមិនឃើញឈ្មោះថ្នាក់ "' + str(a.class) + '"');
-      continue;
-    }
+
+    const found = findStudentIn(str(a.student), roster);
+    const student = found.student;
     if (!student || student.id == null) {
-      skip('រកមិនឃើញឈ្មោះសិស្ស "' + str(a.student) + '" ក្នុងថ្នាក់ ' + cls.name);
+      const named = str(a.student).trim();
+      const ok = ask(
+        `តើសិស្សណាក្នុងថ្នាក់ ${cls.name}${named ? ' (“' + named + '”)' : ''}?`,
+        found.candidates.map((s) => ({ label: s.nameKm, raw: { ...a, class: cls.name, student: s.nameKm } }))
+      );
+      if (!ok) skip('រកមិនឃើញឈ្មោះសិស្ស "' + named + '" ក្នុងថ្នាក់ ' + cls.name);
       continue;
     }
 
     if (a.type === 'attendance') {
       const statusKey = str(a.status);
       const date = str(a.date) || options.today;
-      if (!(statusKey in STATUS_MAP) || !validDate(date)) {
-        skip('ស្ថានភាព ឬកាលបរិច្ឆេទមិនត្រឹមត្រូវ');
+      if (!(statusKey in STATUS_MAP)) {
+        if (!ask(`តើ ${student.nameKm} មានស្ថានភាពអ្វី?`, STATUS_CHOICES.map((c) => ({ label: c.label, raw: { ...a, class: cls.name, student: student.nameKm, status: c.key } })))) {
+          skip('ស្ថានភាពមិនត្រឹមត្រូវ');
+        }
+        continue;
+      }
+      if (!validDate(date)) {
+        if (!ask('តើថ្ងៃណា?', [0, -1].map((off) => ({ label: (off === 0 ? 'ថ្ងៃនេះ ' : 'ម្សិលមិញ ') + shiftDate(options.today, off), raw: { ...a, class: cls.name, student: student.nameKm, date: shiftDate(options.today, off) } })))) {
+          skip('កាលបរិច្ឆេទមិនត្រឹមត្រូវ');
+        }
         continue;
       }
       actions.push({
@@ -248,43 +336,45 @@ export function resolveActions(
       continue;
     }
 
-    if (a.type === 'score') {
-      const subject = findSubjectIn(str(a.subject), cls.subjects);
-      const value = typeof a.value === 'number' ? a.value : Number.NaN;
-      if (!subject || !Number.isFinite(value) || value < 0 || value > subject.maxScore) {
+    // score
+    const subject = findSubjectIn(str(a.subject), cls.subjects);
+    if (!subject) {
+      if (!ask('តើមុខវិជ្ជាអ្វី?', cls.subjects.map((s) => ({ label: s.name, raw: { ...a, class: cls.name, student: student.nameKm, subject: s.name } })).slice(0, MAX_CHOICES))) {
         skip('មុខវិជ្ជា ឬពិន្ទុមិនត្រឹមត្រូវ');
-        continue;
-      }
-      const base = {
-        classId: cls.id,
-        className: cls.name,
-        studentRef: student.id,
-        studentName: student.nameKm,
-        subjectId: subject.id,
-        subjectName: subject.name,
-        value,
-      };
-      if (a.target === 'exam') {
-        const semester = a.semester === 2 ? 2 : a.semester === 1 || a.semester == null ? 1 : null;
-        if (semester == null) {
-          skip('ឆមាសមិនត្រឹមត្រូវ');
-          continue;
-        }
-        actions.push({ kind: 'score', intent: { ...base, target: 'exam', semester } });
-      } else {
-        const month = str(a.month) || options.selectedMonth;
-        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-          skip('ខែមិនត្រឹមត្រូវ');
-          continue;
-        }
-        actions.push({ kind: 'score', intent: { ...base, target: 'monthly', month } });
       }
       continue;
     }
-
-    skip('ប្រភេទការកែប្រែមិនស្គាល់');
+    const value = typeof a.value === 'number' ? a.value : Number.NaN;
+    if (!Number.isFinite(value) || value < 0 || value > subject.maxScore) {
+      skip('មុខវិជ្ជា ឬពិន្ទុមិនត្រឹមត្រូវ');
+      continue;
+    }
+    const base = {
+      classId: cls.id,
+      className: cls.name,
+      studentRef: student.id,
+      studentName: student.nameKm,
+      subjectId: subject.id,
+      subjectName: subject.name,
+      value,
+    };
+    if (a.target === 'exam') {
+      const semester = a.semester === 2 ? 2 : a.semester === 1 || a.semester == null ? 1 : null;
+      if (semester == null) {
+        skip('ឆមាសមិនត្រឹមត្រូវ');
+        continue;
+      }
+      actions.push({ kind: 'score', intent: { ...base, target: 'exam', semester } });
+    } else {
+      const month = str(a.month) || options.selectedMonth;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        skip('ខែមិនត្រឹមត្រូវ');
+        continue;
+      }
+      actions.push({ kind: 'score', intent: { ...base, target: 'monthly', month } });
+    }
   }
 
   if (raw.length > MAX_ACTIONS) skip('មានការកែប្រែច្រើនពេក (អតិបរមា ' + MAX_ACTIONS + ' ក្នុងម្ដង)', raw.length - MAX_ACTIONS);
-  return { actions, skipped, reasons: [...reasons] };
+  return { actions, clarifications, skipped, reasons: [...reasons] };
 }

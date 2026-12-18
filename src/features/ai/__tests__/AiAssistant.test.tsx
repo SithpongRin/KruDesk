@@ -1058,3 +1058,68 @@ describe('providerErrorMessage', () => {
     );
   });
 });
+
+describe('AiAssistant clarification card (L43)', () => {
+  beforeEach(async () => {
+    await db.open();
+    await clearAllAppData(db);
+  });
+  afterEach(async () => {
+    cleanup();
+    vi.unstubAllGlobals();
+    await clearAllAppData(db);
+  });
+
+  it('shows a confirm card for «ថ្នាក់ទី 9A», and with an unknown class asks first, then confirms', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, { provider: 'gemini', apiKey: 'sk-test' });
+    const block =
+      'សូមគ្រូចុច យល់ព្រម\n```kru-actions\n' +
+      JSON.stringify([{ type: 'attendance', class: 'ថ្នាក់ទី 12Z', student: '*', date: '2026-12-18', status: 'unexcused' }]) +
+      '\n```';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: block }] } }] }),
+      } as Response)
+    );
+    const classId = await db.classes.add({
+      name: '9A', gradeLevel: 9, academicYear: '2026-2027', color: '#0071e3', subjects: [], createdAt: 1,
+    });
+    await db.students.add({
+      classId, order: 1, studentId: 'S1', nameKm: 'កែវ ម៉ាលី', gender: 'ស្រី',
+      dateOfBirth: '2014-01-01', status: 'active', createdAt: 1, updatedAt: 1,
+    });
+    useAppStore.setState({ selectedClassId: null, selectedMonth: '2026-12' });
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), { target: { value: 'សូមកែឲ្យខ្ញុំម្តងទៀត' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    await waitFor(() => expect(screen.getByTestId('ai-ask-card')).toBeInTheDocument());
+    // The misleading «press យល់ព្រម» from the provider is dropped; nothing written yet.
+    expect(screen.queryByText(/សូមគ្រូចុច/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ai-batch-card')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'ថ្នាក់ទី 9A' }));
+    await waitFor(() => expect(screen.getByTestId('ai-batch-card')).toBeInTheDocument());
+    expect(await db.attendance.count()).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'យល់ព្រម' }));
+    await waitFor(async () => expect(await db.attendance.count()).toBe(1));
+  });
+
+  it('a typed «យល់ព្រម» with nothing open is answered locally, not by the provider', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, { provider: 'gemini', apiKey: 'sk-test' });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), { target: { value: 'យល់ព្រម' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => expect(screen.getByText(/មិនមានការកែប្រែណាមួយត្រូវបញ្ជាក់/)).toBeInTheDocument());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
