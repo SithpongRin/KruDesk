@@ -353,28 +353,61 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
             );
           })}
         </nav>
-        <div className="px-3 py-2 space-y-1 border-t border-black/[0.06] dark:border-white/[0.08]">
-          {renderItems(NAV_BOTTOM_ITEMS)}
+        <div
+          className="ui-sidebar-actions px-3 py-2 flex items-center justify-center gap-2 border-t border-black/[0.06] dark:border-white/[0.08]"
+          data-testid="sidebar-actions"
+        >
+          {NAV_BOTTOM_ITEMS.map(findItem).filter((i): i is NavItem => Boolean(i)).map((item) => {
+            const isActive = activeView === item.id;
+            const showBadge = item.id === 'adminUsers' && isAdmin && pendingUsersCount > 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={item.label}
+                aria-label={item.label}
+                data-testid={`sidebar-action-${item.id}`}
+                onClick={() => setActiveView(item.id)}
+                className={clsx(
+                  'ui-btn relative w-11 h-11 rounded-xl flex items-center justify-center transition-colors duration-150 motion-reduce:transition-none',
+                  isActive
+                    ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.25)]'
+                    : 'text-[#6e6e73] dark:text-[#98989d] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[#1d1d1f] dark:hover:text-white'
+                )}
+              >
+                {item.icon}
+                {showBadge && (
+                  <span
+                    aria-label="ចំនួនអ្នករង់ចាំអនុញ្ញាត"
+                    className="absolute -top-1 -right-1 min-w-[16px] px-1 py-0.5 rounded-full text-[10px] font-bold leading-none bg-[#ff9500] text-white"
+                  >
+                    {useKhmerNumerals ? toKhmerNumerals(pendingUsersCount) : pendingUsersCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          <a
+            href={ADMIN_TELEGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="ទាក់ទង Admin (Telegram)"
+            aria-label="ទាក់ទង Admin (Telegram)"
+            data-testid="sidebar-contact-telegram"
+            className="ui-btn w-11 h-11 rounded-xl flex items-center justify-center hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+          >
+            <span
+              className="w-6 h-6 rounded-full flex items-center justify-center text-white"
+              style={{ backgroundColor: TELEGRAM_BLUE }}
+            >
+              <Send size={13} />
+            </span>
+          </a>
         </div>
       </div>
 
       {/* Sidebar Footer: Teacher name + School name + Offline ✓ badge */}
       <div className="p-4 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
-        <a
-          href={ADMIN_TELEGRAM_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="sidebar-contact-telegram"
-          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-[#1d1d1f] dark:text-[#e5e5ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-[0.98] transition-all"
-        >
-          <span
-            className="w-6 h-6 rounded-full flex items-center justify-center text-white shrink-0"
-            style={{ backgroundColor: TELEGRAM_BLUE }}
-          >
-            <Send size={13} />
-          </span>
-          <span className="font-kantumruy text-[13px] truncate">ទាក់ទង Admin (Telegram)</span>
-        </a>
         <div className="bg-white/80 dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.08] rounded-2xl p-3 shadow-sm">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
