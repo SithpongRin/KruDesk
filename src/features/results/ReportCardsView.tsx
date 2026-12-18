@@ -564,7 +564,9 @@ export const ReportCardsView: React.FC<ReportCardsViewProps> = ({ profile }) => 
                               <div className="text-[11px] text-[#86868b] flex items-center gap-2">
                                 <span>{st.studentId}</span>
                                 {item.row.rank !== null && (
-                                  <span>· ចំណាត់ថ្នាក់ {fmt(item.row.rank)}</span>
+                                  <span className="text-[#ff3b30] font-semibold">
+                                    · ចំណាត់ថ្នាក់ {fmt(item.row.rank)}
+                                  </span>
                                 )}
                                 {avg !== null && (
                                   <span>

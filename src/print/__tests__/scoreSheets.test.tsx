@@ -128,6 +128,103 @@ describe('MonthlyScoreSheet & SemesterSheet active subject filtering and layout'
     expect(parseFloat(sigGrid!.style.fontSize)).toBeGreaterThanOrEqual(9.5);
   });
 
+  it('prints rank cells in red on the landscape MonthlyScoreSheet and on the SemesterSheet (subject, semester and annual ranks)', () => {
+    const cls = makeClass();
+    const activeSubjects = sortSubjects(cls.subjects).filter(isSubjectActive);
+
+    // Landscape score sheet (the default orientation): rank header and rank cell are red.
+    const scoreStudents = makeStudents(1);
+    const { container: scoreContainer, unmount: unmountScore } = render(
+      <MonthlyScoreSheet
+        cls={cls}
+        students={scoreStudents}
+        profile={TEST_PROFILE}
+        scoreConfig={DEFAULT_SCORE_CONFIG}
+        sheets={[
+          {
+            id: '2026-11',
+            title: 'បញ្ជីពិន្ទុខែវិច្ឆិកា',
+            periodLabel: 'ខែ វិច្ឆិកា ឆ្នាំ 2026',
+            monthKey: '2026-11',
+            scoresByStudent: new Map([
+              [scoreStudents[0].id!, Object.fromEntries(activeSubjects.map((s) => [s.id, 40]))],
+            ]),
+          },
+        ]}
+      />
+    );
+    const scoreTable = scoreContainer.querySelector('table.w-full') as HTMLElement;
+    const landscapeRankTh = Array.from(scoreTable.querySelectorAll('thead th')).find((th) =>
+      th.textContent?.includes('ចំណាត់ថ្នាក់')
+    );
+    expect(landscapeRankTh?.className).toContain('text-[#c62828]');
+    const scoreRowCells = scoreTable.querySelectorAll('tbody tr:first-child td');
+    const landscapeRankCell = scoreRowCells[scoreRowCells.length - 2];
+    expect(landscapeRankCell.textContent).toBe('1');
+    expect(landscapeRankCell.className).toContain('text-[#d32f2f]');
+    unmountScore();
+
+    // Semester sheet (A4, two pages): subject «ច», semester and annual rank cells are red.
+    const students = makeStudents(12);
+    const activeCollapsed = collapseGroupedSubjects(cls.subjects.filter(isSubjectActive));
+    const subj = activeCollapsed[0];
+    const summaries: SemesterStudentSummary[] = students.map((student) => ({
+      student,
+      sem1ExamScores: {},
+      sem1SubjectRanks: { [subj.id]: 1 },
+      sem1ExamTotal: null,
+      sem1MonthlySum: null,
+      sem1MonthlyAvg: null,
+      sem1ExamAvg: null,
+      sem1Total: null,
+      sem1Avg: null,
+      sem1Rank: 1,
+      sem1Grade: null,
+      sem2ExamScores: {},
+      sem2SubjectRanks: { [subj.id]: 2 },
+      sem2ExamTotal: null,
+      sem2MonthlySum: null,
+      sem2MonthlyAvg: null,
+      sem2ExamAvg: null,
+      sem2Total: null,
+      sem2Avg: null,
+      sem2Rank: 2,
+      sem2Grade: null,
+      annualAvg: null,
+      annualRank: 3,
+      annualPassed: null,
+      annualGrade: null,
+    }));
+
+    const { container } = render(
+      <SemesterSheet
+        cls={cls}
+        profile={TEST_PROFILE}
+        summaries={summaries}
+        scoreConfig={DEFAULT_SCORE_CONFIG}
+        paperSize="A4"
+      />
+    );
+    const pages = Array.from(container.querySelectorAll('[data-print-page]')) as HTMLElement[];
+    expect(pages.length).toBe(2);
+
+    const redCells = (row: Element) =>
+      Array.from(row.querySelectorAll('td')).filter((td) =>
+        td.className.includes('text-[#dc2626]')
+      );
+
+    // Page 1 (semester 1): every subject «ច» cell + the semester 1 rank cell carry the red style;
+    // only the one subject rank and the sem1 rank have a value here.
+    const p1Red = redCells(pages[0].querySelector('table.w-full tbody tr:first-child')!);
+    expect(p1Red.length).toBe(activeCollapsed.length + 1);
+    expect(p1Red.map((td) => td.textContent).filter((t) => t !== '')).toEqual(['1', '1']);
+
+    // Page 2 (semester 2 + annual): subject «ច» cells + semester 2 rank + annual rank.
+    const p2Red = redCells(pages[1].querySelector('table.w-full tbody tr:first-child')!);
+    expect(p2Red.length).toBe(activeCollapsed.length + 2);
+    expect(p2Red.map((td) => td.textContent).filter((t) => t !== '')).toEqual(['2', '2', '3']);
+  });
+
   it('SemesterSheet renders ONLY active collapsed subjects and does not push signature to bottom edge', () => {
     const cls = makeClass();
     const students = makeStudents(12);

@@ -949,7 +949,12 @@ export async function exportMonthlyScoreExcel(params: {
 
       for (let c = 1; c <= totalCols; c++) {
         const cell = sheet.getCell(r, c);
-        cell.font = c >= sumCol && c <= rankCol ? fontBold : fontBase;
+        cell.font =
+          c === rankCol
+            ? { ...fontBold, color: { argb: 'FFDC2626' } }
+            : c >= sumCol && c <= rankCol
+              ? fontBold
+              : fontBase;
         cell.border = thinBorder;
         cell.alignment = {
           horizontal: c === 3 || c === noteCol ? 'left' : 'center',
@@ -1129,6 +1134,17 @@ export async function exportSemesterSummaryExcel(params: {
   const sem2Start = sem1Start + semBlockWidth;
   const annualStart = sem2Start + semBlockWidth;
 
+  // Every rank column (per-subject «ច», semester rank and annual rank) prints red like the results pages.
+  const rankCols = new Set<number>();
+  for (let i = 0; i < subjCount; i++) {
+    rankCols.add(sem1Start + i * 2 + 1);
+    rankCols.add(sem2Start + i * 2 + 1);
+  }
+  rankCols.add(sem1Start + subjCount * 2 + 4);
+  rankCols.add(sem2Start + subjCount * 2 + 4);
+  rankCols.add(annualStart + 1);
+  const rankRedFont: Partial<ExcelJS.Font> = { ...fontBold, color: { argb: 'FFDC2626' } };
+
   sheet.mergeCells(r1, sem1Start, r1, sem2Start - 1);
   sheet.getCell(r1, sem1Start).value = `ឆមាសទី ${fmt(1)}`;
   sheet.getCell(r1, sem1Start).alignment = { horizontal: 'center', vertical: 'middle' };
@@ -1274,7 +1290,7 @@ export async function exportSemesterSummaryExcel(params: {
 
     for (let c = 1; c <= totalCols; c++) {
       const cell = sheet.getCell(r, c);
-      cell.font = c >= annualStart ? fontBold : fontBase;
+      cell.font = rankCols.has(c) ? rankRedFont : c >= annualStart ? fontBold : fontBase;
       cell.border = thinBorder;
       cell.alignment = {
         horizontal: c === 2 ? 'left' : 'center',

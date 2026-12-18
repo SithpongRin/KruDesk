@@ -178,4 +178,21 @@ describe('ReportCardsView («សិក្សាបត្រ»)', () => {
       expect(screen.queryByTestId('print-portal')).toBeNull();
     });
   });
+
+  it('shows each student’s rank in red (#ff3b30) in the student list', async () => {
+    await seedThreeStudentsWithScores();
+
+    const { container } = render(<ReportCardsView profile={TEST_PROFILE} />);
+    await screen.findByRole('checkbox', { name: 'កែវ ម៉ាលី' });
+
+    await waitFor(() => {
+      const rankSpans = Array.from(container.querySelectorAll('span')).filter((s) =>
+        s.textContent?.includes('ចំណាត់ថ្នាក់')
+      );
+      expect(rankSpans.length).toBe(3);
+      for (const span of rankSpans) {
+        expect(span.className).toContain('text-[#ff3b30]');
+      }
+    });
+  });
 });

@@ -344,7 +344,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                             <td key={`a3-1-${subj.id}-p`} className="border border-black text-center px-0">
                               {fmtRawScore(row.sem1ExamScores[subj.id])}
                             </td>,
-                            <td key={`a3-1-${subj.id}-r`} className="border border-black text-center text-slate-600 px-0">
+                            <td key={`a3-1-${subj.id}-r`} className="border border-black text-center font-bold text-[#dc2626] px-0">
                               {row.sem1SubjectRanks[subj.id] ? fmt(row.sem1SubjectRanks[subj.id]!) : ''}
                             </td>,
                           ])}
@@ -360,7 +360,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                           <td className="border border-black text-center font-semibold">
                             {fmtScore(row.sem1Avg, 2)}
                           </td>
-                          <td className="border border-black text-center font-bold">
+                          <td className="border border-black text-center font-bold text-[#dc2626]">
                             {row.sem1Rank ? fmt(row.sem1Rank) : ''}
                           </td>
 
@@ -369,7 +369,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                             <td key={`a3-2-${subj.id}-p`} className="border border-black text-center px-0">
                               {fmtRawScore(row.sem2ExamScores[subj.id])}
                             </td>,
-                            <td key={`a3-2-${subj.id}-r`} className="border border-black text-center text-slate-600 px-0">
+                            <td key={`a3-2-${subj.id}-r`} className="border border-black text-center font-bold text-[#dc2626] px-0">
                               {row.sem2SubjectRanks[subj.id] ? fmt(row.sem2SubjectRanks[subj.id]!) : ''}
                             </td>,
                           ])}
@@ -385,7 +385,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                           <td className="border border-black text-center font-semibold">
                             {fmtScore(row.sem2Avg, 2)}
                           </td>
-                          <td className="border border-black text-center font-bold">
+                          <td className="border border-black text-center font-bold text-[#dc2626]">
                             {row.sem2Rank ? fmt(row.sem2Rank) : ''}
                           </td>
 
@@ -397,7 +397,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                           >
                             {fmtScore(row.annualAvg, 2)}
                           </td>
-                          <td className="border border-black text-center font-bold">
+                          <td className="border border-black text-center font-bold text-[#dc2626]">
                             {row.annualRank ? fmt(row.annualRank) : ''}
                           </td>
                           <td className="border border-black text-center">
@@ -567,7 +567,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                             <td key={`p1-d-p-${subj.id}`} className="border border-black text-center px-0">
                               {fmtRawScore(row.sem1ExamScores[subj.id])}
                             </td>,
-                            <td key={`p1-d-r-${subj.id}`} className="border border-black text-center text-slate-600 px-0">
+                            <td key={`p1-d-r-${subj.id}`} className="border border-black text-center font-bold text-[#dc2626] px-0">
                               {row.sem1SubjectRanks[subj.id] ? fmt(row.sem1SubjectRanks[subj.id]!) : ''}
                             </td>,
                           ])}
@@ -590,7 +590,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                           >
                             {fmtScore(row.sem1Avg, 2)}
                           </td>
-                          <td className="border border-black text-center font-bold">
+                          <td className="border border-black text-center font-bold text-[#dc2626]">
                             {row.sem1Rank ? fmt(row.sem1Rank) : ''}
                           </td>
                         </tr>
@@ -733,7 +733,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                             <td key={`p2-d-p-${subj.id}`} className="border border-black text-center px-0">
                               {fmtRawScore(row.sem2ExamScores[subj.id])}
                             </td>,
-                            <td key={`p2-d-r-${subj.id}`} className="border border-black text-center text-slate-600 px-0">
+                            <td key={`p2-d-r-${subj.id}`} className="border border-black text-center font-bold text-[#dc2626] px-0">
                               {row.sem2SubjectRanks[subj.id] ? fmt(row.sem2SubjectRanks[subj.id]!) : ''}
                             </td>,
                           ])}
@@ -750,7 +750,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                           <td className="border border-black text-center font-bold">
                             {fmtScore(row.sem2Avg, 2)}
                           </td>
-                          <td className="border border-black text-center font-bold">
+                          <td className="border border-black text-center font-bold text-[#dc2626]">
                             {row.sem2Rank ? fmt(row.sem2Rank) : ''}
                           </td>
 
@@ -761,7 +761,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                           >
                             {fmtScore(row.annualAvg, 2)}
                           </td>
-                          <td className="border border-black text-center font-bold">
+                          <td className="border border-black text-center font-bold text-[#dc2626]">
                             {row.annualRank ? fmt(row.annualRank) : ''}
                           </td>
                           <td className="border border-black text-center">
