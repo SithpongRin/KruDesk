@@ -132,6 +132,10 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
 
   const [previewIdx, setPreviewIdx] = useState(0);
   const safePreviewItem = top3[Math.min(previewIdx, Math.max(0, top3.length - 1))];
+  const activeRank =
+    safePreviewItem?.rank != null && safePreviewItem.rank >= 1 && safePreviewItem.rank <= 5
+      ? (safePreviewItem.rank as CertificateRank)
+      : undefined;
 
   const academicMonthOptions = useMemo(() => {
     const yearStr = currentClass?.academicYear || profile.academicYear || '2026-2027';
@@ -286,7 +290,11 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
               ))}
             </select>
 
-            <DocumentBorderButton borderKey="certificateBorder" enablePerRank />
+            <DocumentBorderButton
+              borderKey="certificateBorder"
+              enablePerRank
+              activeRank={activeRank}
+            />
 
             <AppleButton
               variant="secondary"
