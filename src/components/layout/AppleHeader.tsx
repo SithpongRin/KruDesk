@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Calendar, BookOpen, LogOut } from 'lucide-react';
+import { Calendar, BookOpen, LogOut, PanelLeftOpen } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
 import { useAuthStore } from '../../features/auth/useAuthStore';
@@ -30,6 +30,8 @@ const VIEW_TITLES: Record<ActiveView, string> = {
 };
 
 export const AppleHeader: React.FC = () => {
+  const sidebarPinned = useAppStore((st) => st.sidebarPinned);
+  const setSidebarPinned = useAppStore((st) => st.setSidebarPinned);
   const {
     activeView,
     selectedClassId,
@@ -81,6 +83,18 @@ export const AppleHeader: React.FC = () => {
     <>
     <header className="ui-header h-14 sm:h-16 px-3 sm:px-6 lg:px-8 bg-white/80 dark:bg-[#1c1c1e]/80 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-10 shrink-0 print:hidden">
       <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+        {!sidebarPinned && !isPhone && (
+          <button
+            type="button"
+            onClick={() => setSidebarPinned(true)}
+            aria-label="ខ្ទាស់របារចំហៀងឲ្យបើក"
+            title="ខ្ទាស់របារចំហៀងឲ្យបើក"
+            data-testid="header-sidebar-toggle"
+            className="hidden md:inline-flex shrink-0 p-1.5 rounded-lg text-[#6e6e73] dark:text-[#98989d] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-colors motion-reduce:transition-none"
+          >
+            <PanelLeftOpen size={18} />
+          </button>
+        )}
         {!isPhone && (
           <h2 className="text-sm sm:text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight font-kantumruy truncate">
             {VIEW_TITLES[activeView]}
