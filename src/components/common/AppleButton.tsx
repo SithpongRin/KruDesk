@@ -18,7 +18,7 @@ export const AppleButton: React.FC<AppleButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    'inline-flex items-center justify-center font-medium transition-all duration-150 select-none active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';
+    'ui-btn inline-flex items-center justify-center font-medium transition-all duration-150 select-none active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';
 
   const sizeClasses = {
     sm: 'text-xs px-3.5 py-1.5 rounded-full gap-1.5',
@@ -39,6 +39,7 @@ export const AppleButton: React.FC<AppleButtonProps> = ({
 
   return (
     <button
+      data-variant={variant}
       className={clsx(baseClasses, sizeClasses[size], variantClasses[variant], className)}
       disabled={disabled}
       {...props}
