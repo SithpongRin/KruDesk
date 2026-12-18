@@ -42,7 +42,6 @@ import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { BackupRestoreModal } from '../../components/common/BackupRestoreModal';
 import { AboutAppCard } from './AboutAppCard';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { CloudBackupCard } from './CloudBackupCard';
 import { DirectorSealCard } from './DirectorSealCard';
 import { InstallAppCard } from './InstallAppCard';
 import { AiAssistantCard } from './AiAssistantCard';
@@ -1095,9 +1094,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
           />
         </div>
       </AppleCard>
-
-      {/* Section 3b: Cloud Backups (daily / manual / pre-replace snapshots) */}
-      <CloudBackupCard />
 
       {/* Section 3c: Install PWA App (shown only when not installed) */}
       <InstallAppCard />
