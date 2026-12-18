@@ -20,6 +20,7 @@ import {
   WifiOff,
   Send,
   ChevronDown,
+  PanelLeftClose,
 } from 'lucide-react';
 import { ADMIN_TELEGRAM_URL, TELEGRAM_BLUE } from '../../lib/contact';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
@@ -205,6 +206,12 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
     useKhmerNumerals,
   } = useAppStore();
   const { isAdmin, pendingUsersCount } = useAuthStore();
+  const sidebarPinned = useAppStore((st) => st.sidebarPinned);
+  const setSidebarPinned = useAppStore((st) => st.setSidebarPinned);
+  const [peek, setPeek] = React.useState(false);
+  React.useEffect(() => {
+    if (sidebarPinned) setPeek(false);
+  }, [sidebarPinned]);
   const navItems = getNavItems(isAdmin);
   const [openSection, setOpenSection] = React.useState<NavSectionId | null>(() =>
     loadOpenSection(activeView)
@@ -293,6 +300,16 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
                 </p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setSidebarPinned(!sidebarPinned)}
+              aria-label={sidebarPinned ? 'បិទរបារចំហៀង' : 'ខ្ទាស់របារចំហៀងឲ្យបើក'}
+              title={sidebarPinned ? 'បិទរបារចំហៀង' : 'ខ្ទាស់របារចំហៀងឲ្យបើក'}
+              data-testid="sidebar-toggle"
+              className="shrink-0 p-1.5 rounded-lg text-[#6e6e73] dark:text-[#98989d] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-colors motion-reduce:transition-none"
+            >
+              <PanelLeftClose size={18} />
+            </button>
           </div>
         </div>
 
@@ -446,9 +463,36 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
     </>
   );
 
+  const visible = sidebarPinned || peek;
   return (
-    <aside className="ui-sidebar hidden md:flex w-64 h-screen bg-[#f5f5f7]/90 dark:bg-[#161618]/95 backdrop-blur-2xl border-r border-black/[0.06] dark:border-white/[0.08] flex-col justify-between shrink-0 select-none z-20 print:hidden">
-      {renderNavContent()}
-    </aside>
+    <>
+      {!sidebarPinned && (
+        <div
+          data-testid="sidebar-hover-zone"
+          aria-hidden="true"
+          onMouseEnter={() => setPeek(true)}
+          className="hidden md:block fixed left-0 top-0 h-screen w-2 z-30 print:hidden"
+        />
+      )}
+      <aside
+        data-testid="sidebar"
+        data-pinned={sidebarPinned ? 'true' : 'false'}
+        data-peek={peek ? 'true' : 'false'}
+        onMouseLeave={() => {
+          if (!sidebarPinned) setPeek(false);
+        }}
+        inert={!visible}
+        className={clsx(
+          'ui-sidebar hidden md:flex w-64 h-screen bg-[#f5f5f7]/90 dark:bg-[#161618]/95 backdrop-blur-2xl border-r border-black/[0.06] dark:border-white/[0.08] flex-col justify-between shrink-0 select-none print:hidden',
+          'transition-transform duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
+          sidebarPinned
+            ? 'z-20'
+            : 'fixed left-0 top-0 z-40 shadow-[0_8px_40px_rgba(0,0,0,0.18)]',
+          visible ? 'translate-x-0' : '-translate-x-full'
+        )}
+      >
+        {renderNavContent()}
+      </aside>
+    </>
   );
 };

@@ -20,6 +20,24 @@ export type ActiveView =
   | 'adminUsers'
   | 'settings';
 
+export const SIDEBAR_PINNED_STORAGE_KEY = 'krudesk.sidebarPinned';
+
+function loadSidebarPinned(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_PINNED_STORAGE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function saveSidebarPinned(pinned: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_PINNED_STORAGE_KEY, pinned ? '1' : '0');
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export interface ToastMessage {
   id: string;
   type: 'success' | 'error' | 'info';
@@ -56,6 +74,9 @@ interface AppState {
   setTheme: (theme: ThemeMode) => void;
 
   useKhmerNumerals: boolean;
+  sidebarPinned: boolean;
+  setSidebarPinned: (pinned: boolean) => void;
+  toggleSidebarPinned: () => void;
   setUseKhmerNumerals: (enabled: boolean) => void;
 
   toasts: ToastMessage[];
@@ -90,7 +111,7 @@ interface AppState {
   hydratePreferences: () => Promise<void>;
 }
 
-export const useAppStore = create<AppState>((set) => ({
+export const useAppStore = create<AppState>((set, get) => ({
   activeView: 'dashboard',
   setActiveView: (view) =>
     set((state) => {
@@ -120,6 +141,16 @@ export const useAppStore = create<AppState>((set) => ({
   },
 
   useKhmerNumerals: false,
+  sidebarPinned: loadSidebarPinned(),
+  setSidebarPinned: (pinned) => {
+    saveSidebarPinned(pinned);
+    set({ sidebarPinned: pinned });
+  },
+  toggleSidebarPinned: () => {
+    const next = !get().sidebarPinned;
+    saveSidebarPinned(next);
+    set({ sidebarPinned: next });
+  },
   setUseKhmerNumerals: (enabled) => {
     set({ useKhmerNumerals: enabled });
     setSetting('useKhmerNumerals', enabled).catch(() => {});
