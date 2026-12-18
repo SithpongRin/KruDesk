@@ -84,6 +84,33 @@ export function estimateWrappedLines(
   return Math.min(maxLines, Math.max(2, Math.ceil(estWidthMm / (innerWidthMm * 0.9))));
 }
 
+/**
+ * Khmer vowels above and stacked coeng subscripts below are taller than the em box
+ * (Battambang ≈1.47em, Siemreap ≈1.72em; ~1.6em with on-screen pixel rounding). A line
+ * height of 1.6 (Battambang) / 1.8 (Siemreap) keeps every mark inside its line box.
+ */
+export const KHMER_LINE_HEIGHT = 1.6;
+export const KHMER_LINE_HEIGHT_SIEMREAP = 1.8;
+/** Extra room (mm) so the row borders never touch the first/last pixel of a name. */
+export const KHMER_ROW_CLEARANCE_MM = 0.15;
+
+/**
+ * Height (mm) a table row needs so `lines` lines of Khmer text at `fontPt` stay inside
+ * the row borders (vowels on top and subscripts below are never cut off).
+ */
+export function khmerRowHeightMm(
+  fontPt: number,
+  opts: { lineHeight?: number; lines?: number; clearanceMm?: number } = {}
+): number {
+  const {
+    lineHeight = KHMER_LINE_HEIGHT,
+    lines = 1,
+    clearanceMm = KHMER_ROW_CLEARANCE_MM,
+  } = opts;
+  const value = fontPt * 0.3528 * lineHeight * Math.max(1, lines) + clearanceMm;
+  return Math.round(value * 100) / 100;
+}
+
 export interface PaginateByHeightOptions<T> {
   items: T[];
   getRowHeightMm: (item: T, index: number) => number;

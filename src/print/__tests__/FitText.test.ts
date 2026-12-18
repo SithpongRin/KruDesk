@@ -1,5 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { computeFitTextLayout, estimateWrappedLines, paginateByRowHeight } from '../FitText';
+import {
+  KHMER_LINE_HEIGHT,
+  KHMER_LINE_HEIGHT_SIEMREAP,
+  computeFitTextLayout,
+  estimateWrappedLines,
+  khmerRowHeightMm,
+  paginateByRowHeight,
+} from '../FitText';
+
+describe('khmerRowHeightMm', () => {
+  it('gives a row enough height for one line of Khmer text including vowels and coengs', () => {
+    // 7pt Battambang: line box 7 * 0.3528 * 1.6 = 3.95 mm + clearance 0.15 mm (rounded to 0.01 mm)
+    expect(khmerRowHeightMm(7)).toBeCloseTo(7 * 0.3528 * KHMER_LINE_HEIGHT + 0.15, 2);
+    expect(khmerRowHeightMm(7)).toBeGreaterThan(3.95);
+    // Siemreap ink is taller (1.8em): 7pt needs ~4.6 mm
+    expect(khmerRowHeightMm(7, { lineHeight: KHMER_LINE_HEIGHT_SIEMREAP })).toBeCloseTo(
+      7 * 0.3528 * 1.8 + 0.15,
+      2
+    );
+    // Two wrapped lines need twice the line box, not twice the whole row.
+    expect(khmerRowHeightMm(7, { lines: 2 })).toBeCloseTo(
+      7 * 0.3528 * KHMER_LINE_HEIGHT * 2 + 0.15,
+      2
+    );
+    expect(khmerRowHeightMm(7, { lines: 2 })).toBeLessThan(2 * khmerRowHeightMm(7));
+  });
+});
 
 describe('computeFitTextLayout', () => {
   it('keeps basePt and nowrap when text fits inside available width', () => {

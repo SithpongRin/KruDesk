@@ -19,7 +19,14 @@ import {
   estimateSignatureBlockHeightMm,
   type DocumentSignOptions,
 } from './DocumentSignature';
-import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
+import {
+  FitText,
+  KHMER_LINE_HEIGHT,
+  KHMER_LINE_HEIGHT_SIEMREAP,
+  estimateWrappedLines,
+  khmerRowHeightMm,
+  paginateByRowHeight,
+} from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
 export interface MonthlyScoreSheetPageData {
@@ -59,7 +66,7 @@ const LANDSCAPE_COMPACT_ROWS = 25;
  * 20 mm otherwise.
  */
 function signLayoutForRows(isPortrait: boolean, rows: number) {
-  if (isPortrait) return { gapMm: 20, fontPt: 10.5, marginTopMm: 5, ptMm: undefined };
+  if (isPortrait) return { gapMm: 16, fontPt: 10.5, marginTopMm: 4, ptMm: undefined };
   if (rows > LANDSCAPE_DENSE_ROWS) return { gapMm: 14, fontPt: 7.8, marginTopMm: 0, ptMm: 0.8 };
   if (rows > 35) return { gapMm: 14, fontPt: 9.5, marginTopMm: 0, ptMm: 0.8 };
   if (rows > LANDSCAPE_COMPACT_ROWS) return { gapMm: 16, fontPt: 9.5, marginTopMm: 0, ptMm: 1.2 };
@@ -68,8 +75,8 @@ function signLayoutForRows(isPortrait: boolean, rows: number) {
 
 /** Height left for the rows and the signature (page minus padding, title, table header), measured. */
 function rowsAndSignMm(isPortrait: boolean, rows: number): number {
-  if (isPortrait) return 260;
-  return rows > LANDSCAPE_DENSE_ROWS ? 178 : rows > LANDSCAPE_COMPACT_ROWS ? 170.5 : 167;
+  if (isPortrait) return 238.5;
+  return rows > LANDSCAPE_DENSE_ROWS ? 177 : rows > LANDSCAPE_COMPACT_ROWS ? 169 : 167;
 }
 
 /** Height of the signature block (with its top margin) — what the last page must keep free. */
@@ -167,22 +174,31 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
             ? { no: 6.5, id: 22, name: 41, sex: 6, total: 11, avg: 11, rank: 10, note: 16.5 }
             : { no: 6.5, id: 17, name: 42, sex: 6, total: 11, avg: 11, rank: 10, note: 18.5 };
 
-        const denseSingleRowMm = isPortrait
-          ? activeStudents.length > denseRows
-            ? 3.9
-            : activeStudents.length > compactRows
-              ? 4.6
-              : 5.0
-          : activeStudents.length > denseRows
-            ? 2.95
-            : activeStudents.length > compactRows
-              ? 3.3
-              : 3.9;
+        // Layout tier (fonts, row height, signing gap) follows the class size, not the rows on this
+        // page: every page of a split sheet looks the same and matches the pagination estimates.
+        const tierRows = activeStudents.length;
+        const subjectCount = Math.max(1, sortedSubjects.length);
+        const nameLineHeight = isPortrait ? KHMER_LINE_HEIGHT_SIEMREAP : KHMER_LINE_HEIGHT;
+        const fontSizePt = isPortrait
+          ? tierRows > denseRows
+            ? 6.9
+            : subjectCount > 13 || tierRows > 36
+              ? 7.4
+              : 8.0
+          : tierRows > denseRows
+            ? 7.0
+            : tierRows > compactRows
+              ? 7.5
+              : 8.2;
+        // Row height fits the full Khmer ink of a name (vowels above, coengs below): never
+        // smaller than the line box, so the table borders cannot cut the top or bottom of a name.
+        const rowHeightMm = khmerRowHeightMm(fontSizePt, { lineHeight: nameLineHeight });
+
         const splitPages = paginateByRowHeight({
           items: activeStudents,
           maxRowsPerPage: MAX_ROWS_PER_PAGE,
-          // Landscape middle page: measured 166.8 mm for rows above the page-number line.
-          nonLastPageBudgetMm: isPortrait ? 240 : 162,
+          // Middle page: measured room for rows above the page-number line.
+          nonLastPageBudgetMm: isPortrait ? 235 : 162,
           // Same room as a middle page, minus the signature block instead of the page-number line.
           lastPageBudgetMm:
             rowsAndSignMm(isPortrait, activeStudents.length) -
@@ -193,27 +209,8 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
             const idLines = estimateWrappedLines(fmt(st.studentId), cols.id - 1, 6.0, 2);
             const noteLines = estimateWrappedLines(note, cols.note - 1.5, 5.5, 3);
             const lines = Math.max(nameLines, idLines, noteLines);
-            const singleH = isPortrait
-              ? Math.max(denseSingleRowMm, 3.8)
-              : activeStudents.length > denseRows
-                ? 3.2 // rendered 3.15 mm (cells have no padding)
-                : activeStudents.length > 35
-                  ? 3.42 // rendered 3.4 mm (tighter cells)
-                  : activeStudents.length > compactRows
-                  ? 3.6 // rendered 3.6 mm
-                  : 4.4; // rendered 4.4 mm
-            if (lines <= 1) return singleH;
-            const dense = !isPortrait && activeStudents.length > 35;
-            // From 36 rows (tighter cells): a 2-line name or note renders about 4.6–5 mm.
-            // Portrait: a 3-line note renders 10.5 mm (3.5 mm per line).
-            const lineH = dense
-              ? 2.5
-              : isPortrait
-                ? 3.5
-                : noteLines >= lines && noteLines > nameLines
-                  ? 3.1
-                  : 3.35;
-            return Math.max(singleH, lines * lineH);
+            if (lines <= 1) return rowHeightMm;
+            return khmerRowHeightMm(fontSizePt, { lineHeight: nameLineHeight, lines });
           },
         });
         const studentPages = fitOnePage
@@ -221,7 +218,6 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
           : splitPages;
 
         // Calculate available width per subject column
-        const subjectCount = Math.max(1, sortedSubjects.length);
         const fixedWidthMm =
           cols.no + cols.id + cols.name + cols.sex + cols.total + cols.avg + cols.rank + cols.note;
         const usableWidthMm = innerWidthMm - fixedWidthMm;
@@ -234,35 +230,10 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
         return studentPages.map((pg, pageIdx) => {
           const isLastPageOfSheet = pageIdx === studentPages.length - 1;
           const isVeryLastPage = sIdx === sheets.length - 1 && isLastPageOfSheet;
-          // Layout tier (fonts, row height, signing gap) follows the class size, not the rows on this
-          // page: every page of a split sheet looks the same and matches the pagination estimates.
-          const tierRows = activeStudents.length;
 
           // Adaptive typography & spacing tuned for A4 landscape (205mm usable height)
           // and A4 portrait (289mm usable height), accounting for Khmer Battambang glyph height
           // so the signature sits snugly right under the table without drifting or clipping.
-          const rowHeightMm = isPortrait
-            ? tierRows > denseRows
-              ? 3.9
-              : tierRows > compactRows
-                ? 4.6
-                : 5.0
-            : tierRows > denseRows
-              ? 3.15
-              : tierRows > compactRows
-                ? 3.4
-                : 3.9;
-          const fontSizePt = isPortrait
-            ? tierRows > denseRows
-              ? 7.0
-              : subjectCount > 13
-                ? 7.4
-                : 8.0
-            : tierRows > denseRows
-              ? 7.0
-              : tierRows > compactRows
-                ? 7.5
-                : 8.8;
           const headerHeightMm = isPortrait
             ? 23
             : tierRows > denseRows
@@ -270,7 +241,6 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
               : tierRows > compactRows
                 ? 14.5
                 : 16.5;
-          const groupHeaderMm = isPortrait ? 4.4 : tierRows > denseRows ? 2.8 : 3.2;
           const headerFontPt = isPortrait
             ? subjectCount > 13
               ? 6.9
@@ -280,6 +250,23 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
               : tierRows > compactRows
                 ? 7.4
                 : 8.2;
+          // Group titles ("អក្សរសាស្ត្រខ្មែរ" …) and the column-number row ("លេខរៀងមុខវិជ្ជា")
+          // also carry Khmer vowels and coengs: give them a line box tall enough to stay inside,
+          // and allow two lines when a group title is wider than its merged columns.
+          const groupLines = Math.max(
+            1,
+            ...headerSpans
+              .filter((sp) => sp.subjects.length > 1 && sp.group)
+              .map((sp) =>
+                estimateWrappedLines(sp.group, subjectColWidthMm * sp.subjects.length - 1, headerFontPt, 2)
+              )
+          );
+          const groupHeaderMm = khmerRowHeightMm(headerFontPt, {
+            lineHeight: nameLineHeight,
+            lines: groupLines,
+          });
+          const colNumFontPt = Math.max(7.0, fontSizePt - 0.5);
+          const colNumRowMm = khmerRowHeightMm(colNumFontPt, { lineHeight: nameLineHeight });
           const baseIdFontPt = isPortrait
             ? subjectCount > 13
               ? 7.0
@@ -291,8 +278,6 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                 : 8.0;
           const idFontPt = baseIdFontPt;
           const sign = signLayoutForRows(isPortrait, tierRows);
-          // Tighter line boxes from 36 rows (landscape) so the rows leave room for the signatures.
-          const tightCells = isPortrait ? tierRows > denseRows : tierRows > 35;
 
           return (
             <div
@@ -408,12 +393,12 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
 
                 {/* Score Table */}
                 <table
-                  // Landscape 26+ rows: no default cell padding, so the rows still leave room to sign.
-                  className={`w-full border-collapse ${!isPortrait && tierRows > compactRows ? '[&_td]:py-0' : ''}`}
+                  // No default cell padding: the row heights are set explicitly to fit Khmer names.
+                  className="w-full border-collapse [&_td]:py-0 [&_th]:py-0"
                   style={{
                     fontSize: `${fontSizePt}pt`,
                     tableLayout: 'fixed',
-                    lineHeight: tierRows > denseRows ? 1.1 : 1.15,
+                    lineHeight: nameLineHeight,
                     ...(isPortrait ? { border: '1.5px solid #1e293a' } : {}),
                   }}
                 >
@@ -554,7 +539,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                     {/* Paper-form subject column numbers: grouped spans share one merged number */}
                     <tr
                       className={colNumRowBg}
-                      style={{ height: tierRows > denseRows ? '2.8mm' : '3.4mm', fontSize: `${Math.max(7.0, fontSizePt - 0.5)}pt` }}
+                      style={{ height: `${colNumRowMm}mm`, fontSize: `${colNumFontPt}pt` }}
                     >
                       <th colSpan={4} className={`${cellBorder} text-center px-1.5 font-medium`}>
                         លេខរៀងមុខវិជ្ជា
@@ -606,11 +591,16 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                                 lineHeight={1.15}
                               />
                             ) : (
-                              <FitText text={fmt(student.studentId)} basePt={idFontPt} minPt={6.0} lineHeight={tightCells ? 1.12 : 1.25} />
+                              <FitText
+                                text={fmt(student.studentId)}
+                                basePt={idFontPt}
+                                minPt={6.0}
+                                lineHeight={nameLineHeight}
+                              />
                             )}
                           </td>
                           <td className={`${cellBorder} px-1.5 py-0 font-medium`}>
-                            <FitText text={student.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={tightCells ? 1.12 : 1.25} />
+                            <FitText text={student.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={nameLineHeight} />
                           </td>
                           <td className={`${cellBorder} text-center p-0`}>
                             {student.gender === 'ប្រុស' ? 'ប' : 'ស'}
@@ -661,7 +651,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                             className={`${cellBorder} px-1`}
                             style={{ fontSize: `${idFontPt}pt` }}
                           >
-                            <FitText text={note} basePt={idFontPt} minPt={5.5} lineHeight={tightCells ? 1.12 : 1.25} />
+                            <FitText text={note} basePt={idFontPt} minPt={5.5} lineHeight={nameLineHeight} />
                           </td>
                         </tr>
                       );

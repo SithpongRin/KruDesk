@@ -14,7 +14,13 @@ import {
   estimateSignatureBlockHeightMm,
   type DocumentSignOptions,
 } from './DocumentSignature';
-import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
+import {
+  FitText,
+  KHMER_LINE_HEIGHT,
+  estimateWrappedLines,
+  khmerRowHeightMm,
+  paginateByRowHeight,
+} from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
 export interface AttendanceMonthRenderData {
@@ -98,6 +104,9 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
 
   // «បង្រួមដាក់ក្នុង ១ ទំព័រ»: every row on one page, scaled to fit by fitPageToOnePage.
   const fitOnePage = usePrintLayoutStore((s) => s.fitOnePage);
+  // Row height fits the full Khmer ink of a name (vowels above, coengs below): the row borders
+  // can never cut the top or bottom of a name.
+  const tierFontPt = (rows: number) => (rows > DENSE_ROWS ? 7.0 : rows > COMPACT_ROWS ? 8.0 : 8.8);
   const splitPages = paginateByRowHeight({
     items: activeStudents,
     maxRowsPerPage: MAX_ROWS_PER_PAGE,
@@ -108,17 +117,9 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
       const nameLines = estimateWrappedLines(s.nameKm, nameColWidthMm - 1.5, 6.0, 2);
       const idLines = estimateWrappedLines(fmt(s.studentId), idColWidthMm - 1, 6.0, 2);
       const lines = Math.max(nameLines, idLines);
-      const dense = activeStudents.length > DENSE_ROWS;
-      const singleH = dense
-        ? 3.28
-        : activeStudents.length > 35
-          ? 3.7
-          : activeStudents.length > 30
-            ? 4.05
-            : activeStudents.length > COMPACT_ROWS
-              ? 4.65
-              : 4.9;
-      return lines > 1 ? Math.max(singleH, lines * (dense ? 2.5 : 3.35)) : singleH;
+      const fpt = tierFontPt(activeStudents.length);
+      if (lines <= 1) return khmerRowHeightMm(fpt);
+      return khmerRowHeightMm(fpt, { lines });
     },
   });
   const studentPages = fitOnePage ? [{ items: activeStudents, startIndex: 0 }] : splitPages;
@@ -148,25 +149,18 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
 
           // Adaptive sizing for A4 landscape (205mm usable height, 285mm usable width)
           // accounting for Khmer Battambang glyph height + daily total row + signature.
-          const rowHeightMm =
-            tierRows > DENSE_ROWS
-              ? 3.28
-              : tierRows > 35
-                ? 3.7
-                : tierRows > 30
-                  ? 4.05
-                  : tierRows > COMPACT_ROWS
-                    ? 4.65
-                    : 4.9;
-          const fontSizePt = tierRows > DENSE_ROWS ? 7.0 : tierRows > COMPACT_ROWS ? 8.0 : 8.8;
+          const fontSizePt = tierFontPt(tierRows);
+          const rowHeightMm = khmerRowHeightMm(fontSizePt);
           const baseIdFontPt = tierRows > DENSE_ROWS ? 7.0 : tierRows > COMPACT_ROWS ? 7.6 : 8.2;
           const idFontPt = baseIdFontPt;
           const dayFontPt = tierRows > DENSE_ROWS ? 7.0 : tierRows > COMPACT_ROWS ? 7.4 : 7.8;
           const sign = signLayoutForRows(tierRows);
-          // From 36 rows: tighter line boxes so the rows still leave room for the signatures.
-          const cellLineHeight = tierRows > 35 ? 1.12 : 1.25;
-          // Battambang puts Khmer ink high in its font box; nudge down slightly so vowels above don't cross top borders.
-          const inkNudgeStyle = { transform: 'translateY(0.15mm)' };
+          // Every cell line box is tall enough for Khmer vowels and coengs (never cut).
+          const cellLineHeight = KHMER_LINE_HEIGHT;
+          const footerRowHeightMm = Math.max(
+            rowHeightMm,
+            khmerRowHeightMm(Math.max(7.5, fontSizePt))
+          );
           const sumCellPad = tierRows > COMPACT_ROWS ? ' p-0' : '';
 
           return (
@@ -243,11 +237,11 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
 
                 {/* Attendance Table */}
                 <table
-                  className="w-full border-collapse"
+                  className="w-full border-collapse [&_td]:py-0 [&_th]:py-0"
                   style={{
                     fontSize: `${fontSizePt}pt`,
                     tableLayout: 'fixed',
-                    lineHeight: tierRows > DENSE_ROWS ? 1.1 : 1.15,
+                    lineHeight: KHMER_LINE_HEIGHT,
                   }}
                 >
                   <thead>
@@ -334,13 +328,13 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
                             className="border border-black px-0.5 text-center font-mono"
                             style={{ fontSize: `${idFontPt}pt`, padding: '0 2px', lineHeight: cellLineHeight }}
                           >
-                            <FitText text={fmt(s.studentId)} basePt={idFontPt} minPt={6.0} lineHeight={cellLineHeight} style={inkNudgeStyle} />
+                            <FitText text={fmt(s.studentId)} basePt={idFontPt} minPt={6.0} lineHeight={cellLineHeight} />
                           </td>
                           <td
                             className="border border-black px-1.5 font-medium"
                             style={{ padding: '0 4px', lineHeight: cellLineHeight }}
                           >
-                            <FitText text={s.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={cellLineHeight} style={inkNudgeStyle} />
+                            <FitText text={s.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={cellLineHeight} />
                           </td>
                           {dayInfos.map((d) => {
                             const code =
@@ -363,7 +357,7 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
                                   backgroundColor: isShadedDay(d) ? '#e2e8f0' : undefined,
                                   color: codeColor,
                                   fontSize: '7pt',
-                                  lineHeight: 1.15,
+                                  lineHeight: cellLineHeight,
                                   padding: 0,
                                 }}
                               >
@@ -390,11 +384,11 @@ export const AttendanceSheet: React.FC<AttendanceSheetProps> = ({
 
                     {/* Daily absence footer row on last page of month */}
                     {isLastPageOfMonth && (
-                      <tr className="bg-slate-50 font-bold" style={{ height: `${rowHeightMm}mm` }}>
+                      <tr className="bg-slate-50 font-bold" style={{ height: `${footerRowHeightMm}mm` }}>
                         <td
                           colSpan={3}
                           className="border border-black px-1.5 text-center"
-                          style={{ fontSize: `${Math.max(7.5, fontSizePt)}pt`, lineHeight: 1.2 }}
+                          style={{ fontSize: `${Math.max(7.5, fontSizePt)}pt`, lineHeight: cellLineHeight }}
                         >
                           សរុបអវត្តមានប្រចាំថ្ងៃ
                         </td>

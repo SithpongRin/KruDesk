@@ -14,7 +14,7 @@ import {
   estimateSignatureBlockHeightMm,
   type DocumentSignOptions,
 } from './DocumentSignature';
-import { FitText, estimateWrappedLines, paginateByRowHeight } from './FitText';
+import { FitText, KHMER_LINE_HEIGHT, estimateWrappedLines, khmerRowHeightMm, paginateByRowHeight } from './FitText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
 interface SemesterSheetProps {
@@ -49,7 +49,15 @@ function signLayoutForRows(rows: number) {
 
 /** Height left for the rows and the signature on an A4 page (page minus padding, title, header). */
 function a4RowsAndSignMm(rows: number): number {
-  return rows > DENSE_ROWS ? 175 : rows > COMPACT_ROWS ? 164 : 159;
+  return rows > DENSE_ROWS ? 175 : rows > COMPACT_ROWS ? 166 : 159;
+}
+
+/**
+ * A4 font size per class-size tier. Each row is at least `khmerRowHeightMm(fontPt)` tall so
+ * Khmer vowels above and coeng subscripts below stay inside the row borders (never cut).
+ */
+function a4TierFontPt(rows: number): number {
+  return rows > DENSE_ROWS ? 7.0 : rows > COMPACT_ROWS ? 7.2 : 7.7;
 }
 
 /** The single A3 page has room for a full signing gap. */
@@ -93,37 +101,35 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
   const femaleCount = summaries.filter((s) => s.student.gender === 'ស្រី').length;
 
   const isA3Paper = paperSize === 'A3';
+  const a4FontPt = a4TierFontPt(summaries.length);
   const baseRowEstMm = isA3Paper
     ? summaries.length > 36
-      ? 4.4
+      ? khmerRowHeightMm(7.5)
       : 5.2
-    : summaries.length > DENSE_ROWS
-      ? 2.95
-      : summaries.length > COMPACT_ROWS
-        ? 3.35
-        : 3.9;
+    : khmerRowHeightMm(a4FontPt);
   // «បង្រួមដាក់ក្នុង ១ ទំព័រ»: every row in one chunk, each page scaled to fit by fitPageToOnePage.
   const fitOnePage = usePrintLayoutStore((s) => s.fitOnePage);
   const splitChunks = paginateByRowHeight({
     items: summaries,
     maxRowsPerPage: MAX_ROWS_PER_PAGE,
-    nonLastPageBudgetMm: isA3Paper ? 245 : 172,
+    // Page 1 has no signature: its rows fill the page down to the page-number line.
+    nonLastPageBudgetMm: isA3Paper
+      ? 245
+      : summaries.length > DENSE_ROWS
+        ? 169
+        : summaries.length > COMPACT_ROWS
+          ? 158
+          : 154,
     // Same room as a middle page, minus the signature block instead of the page-number line.
     lastPageBudgetMm: isA3Paper
       ? 268 - signBlockMm(A3_SIGN)
       : a4RowsAndSignMm(summaries.length) - signBlockMm(signLayoutForRows(summaries.length)),
     getRowHeightMm: (row) => {
       const nameLines = estimateWrappedLines(row.student.nameKm, 39.5, 6.0, 2);
-      const dense = !isA3Paper && summaries.length > DENSE_ROWS;
-      // Rendered: dense 3.1 mm, middle 3.45–3.6 mm, otherwise 4.1–4.4 mm (cells keep their padding).
-      const singleH = isA3Paper
-        ? baseRowEstMm
-        : dense
-          ? 3.15
-          : summaries.length > COMPACT_ROWS
-            ? 3.6
-            : 4.4;
-      return nameLines > 1 ? Math.max(singleH, nameLines * (dense ? 2.5 : 3.35)) : singleH;
+      if (nameLines <= 1) return baseRowEstMm;
+      return isA3Paper
+        ? khmerRowHeightMm(7.5, { lines: nameLines })
+        : khmerRowHeightMm(a4FontPt, { lines: nameLines });
     },
   });
   const chunks = fitOnePage ? [{ items: summaries, startIndex: 0 }] : splitChunks;
@@ -206,7 +212,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
         {chunks.map((chunk, chunkIdx) => {
           const isVeryLast = chunkIdx === chunks.length - 1;
           const isDense = chunk.items.length > 36;
-          const rowHeightMm = isDense ? 4.4 : 5.2;
+          const rowHeightMm = isDense ? khmerRowHeightMm(7.5) : 5.2;
           const headerHeightMm = 24;
 
           return (
@@ -233,8 +239,8 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                 {renderHeader('តារាងស្រង់ពិន្ទុប្រចាំឆមាស និងប្រចាំឆ្នាំ')}
 
                 <table
-                  className="w-full border-collapse"
-                  style={{ fontSize: '7.5pt', tableLayout: 'fixed', lineHeight: 1.15 }}
+                  className="w-full border-collapse [&_td]:py-0 [&_th]:py-0"
+                  style={{ fontSize: '7.5pt', tableLayout: 'fixed', lineHeight: KHMER_LINE_HEIGHT }}
                 >
                   <thead>
                     <tr className="bg-slate-100">
@@ -333,7 +339,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                         <tr key={row.student.id ?? rowNum} style={{ height: `${rowHeightMm}mm` }}>
                           <td className="border border-black text-center">{fmt(rowNum)}</td>
                           <td className="border border-black px-1 font-medium">
-                            <FitText text={row.student.nameKm} basePt={7.5} minPt={6.0} lineHeight={1.25} />
+                            <FitText text={row.student.nameKm} basePt={7.5} minPt={6.0} lineHeight={KHMER_LINE_HEIGHT} />
                           </td>
                           <td className="border border-black text-center">
                             {row.student.gender === 'ប្រុស' ? 'ប' : 'ស'}
@@ -447,8 +453,9 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
         // Layout tier (fonts, row height, signing gap) follows the class size, not the rows on this
         // page: every page of a split sheet looks the same and matches the pagination estimates.
         const tierRows = summaries.length;
-        const rowHeightMm = tierRows > DENSE_ROWS ? 3.1 : tierRows > COMPACT_ROWS ? 3.45 : 3.9;
-        const fontSizePt = tierRows > DENSE_ROWS ? 7.0 : tierRows > COMPACT_ROWS ? 7.6 : 8.2;
+        const fontSizePt = a4TierFontPt(tierRows);
+        const rowHeightMm = khmerRowHeightMm(fontSizePt);
+        const subHeaderRowMm = khmerRowHeightMm(Math.max(7.0, fontSizePt - 0.5));
         const headerHeightMm = tierRows > DENSE_ROWS ? 11.5 : tierRows > COMPACT_ROWS ? 18 : 22;
         const headerFontPt = tierRows > DENSE_ROWS ? 7.0 : tierRows > COMPACT_ROWS ? 7.2 : 7.5;
         const sign = signLayoutForRows(tierRows);
@@ -479,11 +486,11 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
 
                 <table
                   // 31+ rows: no default cell padding, so the rows still leave room to sign.
-                  className={`w-full border-collapse ${tierRows > COMPACT_ROWS ? '[&_td]:py-0' : ''}`}
+                  className="w-full border-collapse [&_td]:py-0 [&_th]:py-0"
                   style={{
                     fontSize: `${fontSizePt}pt`,
                     tableLayout: 'fixed',
-                    lineHeight: tierRows > DENSE_ROWS ? 1.1 : 1.15,
+                    lineHeight: KHMER_LINE_HEIGHT,
                   }}
                 >
                   <thead>
@@ -538,7 +545,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                       </th>
                     </tr>
 
-                    <tr className="bg-slate-50" style={{ height: tierRows > DENSE_ROWS ? '3.0mm' : '3.8mm', fontSize: `${Math.max(7.0, fontSizePt - 0.5)}pt` }}>
+                    <tr className="bg-slate-50" style={{ height: `${subHeaderRowMm}mm`, fontSize: `${Math.max(7.0, fontSizePt - 0.5)}pt` }}>
                       {sortedSubjects.flatMap((subj) => [
                         <th key={`p1-p-${subj.id}`} className="border border-black text-center font-bold">
                           ពិន្ទុ
@@ -557,7 +564,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                         <tr key={row.student.id ?? rowNum} style={{ height: `${rowHeightMm}mm` }}>
                           <td className="border border-black text-center">{fmt(rowNum)}</td>
                           <td className="border border-black px-1 font-medium">
-                            <FitText text={row.student.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={tierRows > DENSE_ROWS ? 1.12 : 1.25} />
+                            <FitText text={row.student.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={KHMER_LINE_HEIGHT} />
                           </td>
                           <td className="border border-black text-center">
                             {row.student.gender === 'ប្រុស' ? 'ប' : 'ស'}
@@ -629,11 +636,11 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
 
                 <table
                   // 31+ rows: no default cell padding, so the rows still leave room to sign.
-                  className={`w-full border-collapse ${tierRows > COMPACT_ROWS ? '[&_td]:py-0' : ''}`}
+                  className="w-full border-collapse [&_td]:py-0 [&_th]:py-0"
                   style={{
                     fontSize: `${fontSizePt}pt`,
                     tableLayout: 'fixed',
-                    lineHeight: tierRows > DENSE_ROWS ? 1.1 : 1.15,
+                    lineHeight: KHMER_LINE_HEIGHT,
                   }}
                 >
                   <thead>
@@ -704,7 +711,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                       </th>
                     </tr>
 
-                    <tr className="bg-slate-50" style={{ height: tierRows > DENSE_ROWS ? '3.0mm' : '3.8mm', fontSize: `${Math.max(7.0, fontSizePt - 0.5)}pt` }}>
+                    <tr className="bg-slate-50" style={{ height: `${subHeaderRowMm}mm`, fontSize: `${Math.max(7.0, fontSizePt - 0.5)}pt` }}>
                       {sortedSubjects.flatMap((subj) => [
                         <th key={`p2-p-${subj.id}`} className="border border-black text-center font-bold">
                           ពិន្ទុ
@@ -723,7 +730,7 @@ export const SemesterSheet: React.FC<SemesterSheetProps> = ({
                         <tr key={row.student.id ?? rowNum} style={{ height: `${rowHeightMm}mm` }}>
                           <td className="border border-black text-center">{fmt(rowNum)}</td>
                           <td className="border border-black px-1 font-medium">
-                            <FitText text={row.student.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={tierRows > DENSE_ROWS ? 1.12 : 1.25} />
+                            <FitText text={row.student.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={KHMER_LINE_HEIGHT} />
                           </td>
                           <td className="border border-black text-center">
                             {row.student.gender === 'ប្រុស' ? 'ប' : 'ស'}
