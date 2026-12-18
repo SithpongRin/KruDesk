@@ -12,7 +12,7 @@ import type { ScoreIntent } from './scoreIntent';
 
 /** Instructions appended to the data system text so the provider knows the protocol. */
 export const ACTION_PROTOCOL_TEXT =
-  'EDITS: You may propose attendance or score changes, but you can NEVER save them yourself: ' +
+  'EDITS: You may propose attendance, score or holiday/rest-day changes (a holiday is recorded when the teacher says a date is a holiday or rest day), but you can NEVER save them yourself: ' +
   'the teacher always sees a Khmer confirm card (យល់ព្រម / បោះបង់) and only then are they saved. ' +
   'Do not say you cannot edit data. When the teacher asks to change attendance or scores ' +
   '(one or many students, or a follow-up like "I did not see the change"), reply with one short ' +
@@ -20,7 +20,8 @@ export const ACTION_PROTOCOL_TEXT =
   '```kru-actions\n' +
   '[{"type":"attendance","class":"<class name>","student":"<student Khmer name or id>","date":"YYYY-MM-DD","status":"present|unexcused|excused|sick"},\n' +
   ' {"type":"score","class":"<class name>","student":"<student Khmer name or id>","subject":"<subject name>","value":85,"target":"monthly","month":"YYYY-MM"},\n' +
-  ' {"type":"score","class":"<class name>","student":"<student>","subject":"<subject>","value":85,"target":"exam","semester":1}]\n' +
+  ' {"type":"score","class":"<class name>","student":"<student>","subject":"<subject>","value":85,"target":"exam","semester":1},\n' +
+  ' {"type":"holiday","date":"YYYY-MM-DD","label":"<short Khmer name, e.g. ថ្ងៃឈប់សម្រាក>"}]\n' +
   '```\n' +
   'For the WHOLE class on one date use student "*" (one item, e.g. all absent): ' +
   '{"type":"attendance","class":"<class name>","student":"*","date":"YYYY-MM-DD","status":"unexcused"}. ' +
@@ -30,7 +31,8 @@ export const ACTION_PROTOCOL_TEXT =
 
 export type ProposedAction =
   | { kind: 'attendance'; intent: AttendanceIntent }
-  | { kind: 'score'; intent: ScoreIntent };
+  | { kind: 'score'; intent: ScoreIntent }
+  | { kind: 'holiday'; date: string; label: string };
 
 export interface ParsedAiReply {
   /** The reply without the machine-readable block. */
@@ -159,6 +161,19 @@ export function resolveActions(
       continue;
     }
     const a = (item ?? {}) as Record<string, unknown>;
+
+    // A holiday / rest day needs no class or student.
+    if (a.type === 'holiday') {
+      const date = str(a.date);
+      if (!validDate(date)) {
+        skip('កាលបរិច្ឆេទថ្ងៃឈប់សម្រាកមិនត្រឹមត្រូវ');
+        continue;
+      }
+      const label = str(a.label).trim().slice(0, 60) || 'ថ្ងៃឈប់សម្រាក';
+      actions.push({ kind: 'holiday', date, label });
+      continue;
+    }
+
     const cls = findClass(str(a.class), data, options.selectedClassId);
 
     // Whole-class attendance: one item expands to every student of that class.
