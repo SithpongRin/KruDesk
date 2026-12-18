@@ -385,5 +385,58 @@ select optgroup {
       --glass-panel: rgba(34, 34, 38, 0.95);
       --glass-panel-strong: rgba(28, 28, 30, 0.97);
     }
+
+/* ---------- Press / hover micro-interactions (shared tokens; transform + opacity + shadow only) ---------- */
+:root {
+  --motion-fast: 80ms;
+  --motion-base: 180ms;
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --press-scale: 0.96;
+  --hover-lift: -1px;
+}
+
+.ui-btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--motion-base) var(--motion-spring),
+    box-shadow var(--motion-base) var(--motion-ease), background-color var(--motion-base) ease,
+    filter var(--motion-base) ease, opacity var(--motion-base) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+/* soft glow that fades in where the button is pressed (no layout, no JS) */
+.ui-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.4), transparent 70%);
+  opacity: 0;
+  transition: opacity 320ms var(--motion-ease);
+  pointer-events: none;
+}
+.ui-btn:active:not(:disabled)::after {
+  opacity: 1;
+  transition-duration: var(--motion-fast);
+}
+@media (hover: hover) {
+  .ui-btn:hover:not(:disabled) {
+    transform: translateY(var(--hover-lift));
+  }
+}
+.ui-btn:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+  filter: brightness(0.96);
+  transition-duration: var(--motion-fast);
+}
+.ui-btn[data-variant='ghost']::after {
+  background: radial-gradient(circle at 50% 50%, rgba(128, 128, 128, 0.22), transparent 70%);
+}
+
+@media print {
+  .ui-btn,
+  .ui-btn::after {
+    transition: none !important;
+    transform: none !important;
   }
 }
