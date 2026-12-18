@@ -20,7 +20,7 @@ import {
   WifiOff,
   Send,
   ChevronDown,
-  PanelLeftClose,
+  PanelLeft,
 } from 'lucide-react';
 import { ADMIN_TELEGRAM_URL, TELEGRAM_BLUE } from '../../lib/contact';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
@@ -308,7 +308,7 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
               data-testid="sidebar-toggle"
               className="shrink-0 p-1.5 rounded-lg text-[#6e6e73] dark:text-[#98989d] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-colors motion-reduce:transition-none"
             >
-              <PanelLeftClose size={18} />
+              <PanelLeft size={18} />
             </button>
           </div>
         </div>
