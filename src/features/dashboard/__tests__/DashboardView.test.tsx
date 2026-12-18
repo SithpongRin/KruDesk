@@ -151,7 +151,7 @@ describe('DashboardView stats & backup reminder', () => {
     });
   });
 
-  it('shows Cloud Database sync status instead of local-only backup warning when Cloud Sync is enabled', async () => {
+  it('shows no Cloud sync banner and no local-backup warning when Cloud Sync is enabled', async () => {
     useSyncStore.setState({
       enabled: true,
       status: {
@@ -165,13 +165,11 @@ describe('DashboardView stats & backup reminder', () => {
     render(<DashboardView profile={TEST_PROFILE} />);
 
     await waitFor(() => {
-      const card = screen.getByTestId('backup-reminder-card');
-      expect(card.className).not.toContain('bg-orange-50');
-      expect(card.textContent).toContain('ទិន្នន័យត្រូវបានរក្សាទុកលើ Cloud ដោយស្វ័យប្រវត្តិ');
-      expect(card.textContent).toContain('បាន Sync លើ Cloud');
-      expect(card.textContent).not.toContain('ក្នុងកម្មវិធីរុករក');
-      expect(card.textContent).not.toContain('អ្នកមិនទាន់បាន Backup ទិន្នន័យនៅឡើយទេ');
-      expect(screen.queryByTestId('storage-persist-warning')).toBeNull();
+      expect(screen.getByText(/សួស្ដី/)).toBeTruthy();
     });
+    expect(screen.queryByTestId('backup-reminder-card')).toBeNull();
+    expect(document.body.textContent).not.toContain('ទិន្នន័យត្រូវបានរក្សាទុកលើ Cloud ដោយស្វ័យប្រវត្តិ');
+    expect(document.body.textContent).not.toContain('ទាញយក .json បន្ថែម');
+    expect(screen.queryByTestId('storage-persist-warning')).toBeNull();
   });
 });

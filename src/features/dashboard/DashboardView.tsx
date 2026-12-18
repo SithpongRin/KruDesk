@@ -4,8 +4,6 @@ import {
   AlertTriangle,
   CalendarCheck,
   CheckCircle2,
-  Cloud,
-  CloudOff,
   GraduationCap,
   HardDriveDownload,
 } from 'lucide-react';
@@ -60,7 +58,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
 
   const todayKey = toLocalDateKey();
   const syncEnabled = useSyncStore((s) => s.enabled);
-  const syncStatus = useSyncStore((s) => s.status);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [isRequestingPersist, setIsRequestingPersist] = useState(false);
@@ -273,83 +270,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
         </AppleButton>
       </div>
 
-      {/* Cloud Sync & Backup Status Card (when Cloud DB is active) or Local Backup Reminder (offline-only mode) */}
-      {syncEnabled ? (
-        <div
-          data-testid="backup-reminder-card"
-          className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-            syncStatus.state === 'error'
-              ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30'
-              : 'bg-white dark:bg-[#1c1c1e] border-black/[0.06] dark:border-white/[0.08]'
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            {syncStatus.state === 'error' ? (
-              <div className="w-8 h-8 rounded-lg bg-red-500/15 text-[#ff3b30] flex items-center justify-center shrink-0">
-                <AlertTriangle size={16} />
-              </div>
-            ) : syncStatus.state === 'offline' ? (
-              <div className="w-8 h-8 rounded-lg bg-orange-500/15 text-[#ff9500] flex items-center justify-center shrink-0">
-                <CloudOff size={16} />
-              </div>
-            ) : (
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-[#34c759] flex items-center justify-center shrink-0">
-                <Cloud size={16} />
-              </div>
-            )}
-
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  {syncStatus.state === 'offline'
-                    ? 'កំពុងប្រើប្រាស់ក្រៅបណ្ដាញ (រក្សាទុកក្នុងម៉ាស៊ីនបណ្ដោះអាសន្ន)'
-                    : syncStatus.state === 'error'
-                      ? 'ការ Sync ទៅ Cloud មានបញ្ហាបណ្ដោះអាសន្ន'
-                      : 'ទិន្នន័យត្រូវបានរក្សាទុកលើ Cloud ដោយស្វ័យប្រវត្តិ'}
-                </h2>
-                <AppleBadge
-                  variant={
-                    syncStatus.state === 'error'
-                      ? 'red'
-                      : syncStatus.state === 'offline'
-                        ? 'orange'
-                        : syncStatus.state === 'syncing'
-                          ? 'blue'
-                          : 'green'
-                  }
-                  size="sm"
-                >
-                  {syncStatus.state === 'error'
-                    ? 'Sync មានបញ្ហា'
-                    : syncStatus.state === 'offline'
-                      ? 'អស់អ៊ីនធឺណិត'
-                      : syncStatus.state === 'syncing'
-                        ? 'កំពុង Sync...'
-                        : 'បាន Sync លើ Cloud'}
-                </AppleBadge>
-              </div>
-              <p className="text-xs text-[#6e6e73] dark:text-[#d1d1d6] mt-0.5">
-                {syncStatus.state === 'offline'
-                  ? 'ទិន្នន័យដែលអ្នកកែប្រែនឹង Sync ទៅ Cloud Database ដោយស្វ័យប្រវត្តិពេលភ្ជាប់អ៊ីនធឺណិតឡើងវិញ។'
-                  : syncStatus.lastSyncedAt
-                    ? `Sync ចុងក្រោយ៖ ${formatDateTimeKm(syncStatus.lastSyncedAt, useKhmerNumerals)} • ប្រព័ន្ធបម្រុងទុកលើ Cloud ប្រចាំថ្ងៃដោយស្វ័យប្រវត្តិ`
-                    : 'ទិន្នន័យត្រូវបាន Sync ទៅ Cloud Database និងបម្រុងទុកប្រចាំថ្ងៃដោយស្វ័យប្រវត្តិ។'}
-              </p>
-            </div>
-          </div>
-
-          <AppleButton
-            variant="secondary"
-            size="sm"
-            icon={<HardDriveDownload size={15} />}
-            onClick={handleQuickBackup}
-            disabled={isBackingUp}
-            className="shrink-0"
-          >
-            {isBackingUp ? 'កំពុងបង្កើត...' : 'ទាញយក .json បន្ថែម'}
-          </AppleButton>
-        </div>
-      ) : (
+      {/* Local backup reminder: only in offline-only mode (the Cloud sync banner was removed, #L39) */}
+      {!syncEnabled && (
         <div
           data-testid="backup-reminder-card"
           className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${

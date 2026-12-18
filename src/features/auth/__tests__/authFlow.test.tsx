@@ -412,7 +412,7 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
     // Sidebar pending count badge is visible on គ្រប់គ្រងអ្នកប្រើ
     const badges = screen.getAllByLabelText('ចំនួនអ្នករង់ចាំអនុញ្ញាត');
     expect(badges.length).toBeGreaterThanOrEqual(1);
-    expect(badges[0]?.closest('button')?.textContent).toContain('គ្រប់គ្រងអ្នកប្រើ');
+    expect(badges[0]?.closest('button')?.getAttribute('aria-label')).toBe('គ្រប់គ្រងអ្នកប្រើ');
 
     // Pending tab shows pending user with «អនុញ្ញាត» and «បដិសេធ»
     expect(screen.getByText('គ្រូ រង់ចាំ')).toBeTruthy();
