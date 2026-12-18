@@ -1880,7 +1880,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                             </td>,
                             <td
                               key={`s1-${s.id}-r`}
-                              className="border-r border-black/[0.06] dark:border-white/[0.08] px-1 py-1.5 text-center text-[#86868b]"
+                              className="border-r border-black/[0.06] dark:border-white/[0.08] px-1 py-1.5 text-center font-bold text-[#ff3b30]"
                             >
                               {row.sem1SubjectRanks[s.id] ? fmtNum(row.sem1SubjectRanks[s.id]!) : ''}
                             </td>,
@@ -1927,7 +1927,7 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                             </td>,
                             <td
                               key={`s2-${s.id}-r`}
-                              className="border-r border-black/[0.06] dark:border-white/[0.08] px-1 py-1.5 text-center text-[#86868b]"
+                              className="border-r border-black/[0.06] dark:border-white/[0.08] px-1 py-1.5 text-center font-bold text-[#ff3b30]"
                             >
                               {row.sem2SubjectRanks[s.id] ? fmtNum(row.sem2SubjectRanks[s.id]!) : ''}
                             </td>,

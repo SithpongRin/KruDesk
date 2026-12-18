@@ -314,5 +314,20 @@ describe('ScoresView Excel paste, validation & persistence', () => {
       td.className.includes('text-[#ff3b30]')
     );
     expect(semesterRow.innerHTML).not.toContain('text-[#0071e3]');
+
+    // Showing per-subject columns: the «ច» subject-rank cells are red too, not grey.
+    fireEvent.click(screen.getByRole('button', { name: 'បង្ហាញពិន្ទុតាមមុខវិជ្ជា' }));
+    await waitFor(() => {
+      const detailedRow = Array.from(container.querySelectorAll('table tbody tr')).find((tr) =>
+        tr.textContent?.includes('កែវ ម៉ាលី')
+      )!;
+      const redCells = Array.from(detailedRow.querySelectorAll('td')).filter((td) =>
+        td.className.includes('text-[#ff3b30]')
+      );
+      expect(redCells.length).toBe(3 + TEST_SUBJECTS.length * 2);
+      for (const cell of redCells) {
+        expect(cell.textContent).toBe('1');
+      }
+    });
   });
 });
