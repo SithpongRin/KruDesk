@@ -48,17 +48,20 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
   showEmblem = false,
 }) => {
   return (
-    <div className={compact ? 'mb-1.5' : spacious ? 'mb-3' : 'mb-2.5'} style={{ color }}>
+    <div
+      className={`${showEmblem ? 'relative mb-[16mm]' : compact ? 'mb-1.5' : spacious ? 'mb-3' : 'mb-2.5'}`}
+      style={{ color }}
+    >
       <div className={`text-center ${spacious ? 'leading-relaxed' : 'leading-tight'}`}>
         <div
           style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
-          className={compact ? 'text-[10pt]' : 'text-[11pt]'}
+          className={showEmblem ? 'text-[13.5pt]' : compact ? 'text-[10pt]' : 'text-[11pt]'}
         >
           ព្រះរាជាណាចក្រកម្ពុជា
         </div>
         <div
           style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
-          className={`${compact ? 'text-[9.5pt]' : 'text-[10.5pt]'} mt-0.5`}
+          className={`${showEmblem ? 'text-[12.5pt]' : compact ? 'text-[9.5pt]' : 'text-[10.5pt]'} mt-0.5`}
         >
           ជាតិ សាសនា ព្រះមហាក្សត្រ
         </div>
@@ -74,32 +77,32 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
       </div>
 
       {/* Ministry + school in Moul, like the school's documents (samples 01, 02, 05). */}
-      <div
-        className={`text-left ${spacious ? 'leading-relaxed' : 'leading-normal'} ${
-          compact ? 'text-[9.5pt] mt-0.5' : spacious ? 'text-[10pt] mt-2' : 'text-[10pt] mt-1'
-        }`}
-        style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
-      >
-        {showEmblem && (
-          <div className="inline-block text-center">
-            <img
-              data-moeys-emblem
-              src={getMoeysEmblemUrl()}
-              alt=""
-              style={{ height: '14mm', width: 'auto' }}
-              className="mx-auto mb-0.5 object-contain"
-            />
-            <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
-            <div>{profile.schoolName}</div>
-          </div>
-        )}
-        {!showEmblem && (
-          <>
-            <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
-            <div>{profile.schoolName}</div>
-          </>
-        )}
-      </div>
+      {showEmblem ? (
+        <div
+          className="absolute left-0 top-0 text-center leading-normal text-[11pt]"
+          style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif", width: '68mm' }}
+        >
+          <img
+            data-moeys-emblem
+            src={getMoeysEmblemUrl()}
+            alt=""
+            style={{ height: '20mm', width: 'auto' }}
+            className="mx-auto mb-0.5 object-contain"
+          />
+          <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
+          <div>{profile.schoolName}</div>
+        </div>
+      ) : (
+        <div
+          className={`text-left ${spacious ? 'leading-relaxed' : 'leading-normal'} ${
+            compact ? 'text-[9.5pt] mt-0.5' : spacious ? 'text-[10pt] mt-2' : 'text-[10pt] mt-1'
+          }`}
+          style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
+        >
+          <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
+          <div>{profile.schoolName}</div>
+        </div>
+      )}
     </div>
   );
 };

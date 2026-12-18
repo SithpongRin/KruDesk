@@ -112,7 +112,7 @@ const CertificatePage: React.FC<{
         <div className="text-center mt-1">
           <h2
             style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
-            className="text-[24pt] font-normal text-[#dc2626] leading-snug"
+            className="text-[28pt] font-normal text-[#dc2626] leading-snug"
           >
             {item.rank === 1 ? 'បណ្ណសរសើរ' : 'លិខិតសរសើរ'}
           </h2>
@@ -125,26 +125,26 @@ const CertificatePage: React.FC<{
           </div>
           <div
             style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
-            className="text-[16pt] text-[#1d4ed8] mt-1"
+            className="text-[17pt] text-[#1d4ed8] mt-1"
           >
             នាយក{profile.schoolName}
           </div>
         </div>
 
-        <div className="text-center text-[14pt] leading-[1.9] max-w-[205mm] mx-auto mt-3">
+        <div className="text-center text-[15.5pt] leading-[1.85] max-w-[225mm] mx-auto mt-3">
           សរសើរចំពោះសិស្សឈ្មោះ{' '}
-          <strong className="font-bold text-[14.5pt]">{item.student.nameKm}</strong> រៀនថ្នាក់ទី{' '}
+          <strong className="font-bold text-[16.5pt]">{item.student.nameKm}</strong> រៀនថ្នាក់ទី{' '}
           <strong className="font-bold">{cls.name}</strong> ដែលបានយកចិត្តទុកដាក់ ខិតខំសិក្សារៀនសូត្រ
           ទទួលបានចំណាត់ថ្នាក់លេខ{' '}
-          <strong className="font-bold text-[#dc2626] text-[12.5pt]">
+          <strong className="font-bold text-[#dc2626] text-[15pt]">
             {toKhmerNumerals(item.rank ?? '')}
           </strong>{' '}
           និទ្ទេស{' '}
-          <strong className="font-bold text-[#dc2626] text-[12.5pt]">{gradeWord}</strong>
+          <strong className="font-bold text-[#dc2626] text-[15pt]">{gradeWord}</strong>
         </div>
 
         <div
-          className="text-center text-[13pt] mt-1"
+          className="text-center text-[14pt] mt-1"
           style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
         >
           ប្រចាំខែ {monthName}&nbsp;&nbsp;ឆ្នាំសិក្សា {formatAcademicYearKm(cls.academicYear)}
@@ -155,8 +155,8 @@ const CertificatePage: React.FC<{
           <DocumentSignature
             profile={profile}
             signOptions={signOptions}
-            gapMm={20}
-            fontSizePt={11}
+            gapMm={16}
+            fontSizePt={12}
           />
         </div>
       </div>
