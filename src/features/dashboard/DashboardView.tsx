@@ -248,7 +248,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
   const ministrySubtitle = formatMinistryDepartment(profile.province);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
       {/* Header Welcome */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
@@ -503,9 +503,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
           onAction={requestOpenCreateClass}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Classes & Today's Absences */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 space-y-8">
             <AppleCard
               title="ថ្នាក់រៀនរបស់អ្នក"
               subtitle="ចុចលើថ្នាក់ដើម្បីមើលស្ថិតិវត្តមាន និងពិន្ទុ"
