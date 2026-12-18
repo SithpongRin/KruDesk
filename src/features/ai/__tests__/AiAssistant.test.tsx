@@ -788,6 +788,135 @@ describe('AiAssistant (AI chat dock)', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('lets the AI propose several edits, confirms first, then writes them all', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const block =
+      '```kru-actions\n' +
+      JSON.stringify([
+        { type: 'attendance', class: '៨A', student: 'កែវ ម៉ាលី', date: '2026-12-17', status: 'sick' },
+        { type: 'score', class: '៨A', student: 'កែវ ម៉ាលី', subject: 'គណិតវិទ្យា', value: 45, target: 'monthly', month: '2026-12' },
+        { type: 'score', class: '៨A', student: 'អ្នកមិនមាន', subject: 'គណិតវិទ្យា', value: 10 },
+      ]) +
+      '\n```';
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'បាទ ខ្ញុំរៀបចំការកែប្រែ។\n' + block }] } }],
+      }),
+    } as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const classId = await db.classes.add({
+      name: '៨A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [{ id: 'math', name: 'គណិតវិទ្យា', maxScore: 50, order: 1 }],
+      createdAt: 1,
+    });
+    await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'S1',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '2014-01-01',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    useAppStore.setState({ selectedClassId: classId, selectedMonth: '2026-12' });
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    // A follow-up phrasing that the local regex parsers do not handle.
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), {
+      target: { value: 'សូមកែឲ្យខ្ញុំម្តងទៀត' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-batch-card')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/រំលង/)).toBeInTheDocument();
+    expect(screen.queryByText(/kru-actions/)).not.toBeInTheDocument();
+    // Nothing is written before the teacher confirms.
+    expect(await db.attendance.count()).toBe(0);
+    expect(await db.monthlyScores.count()).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'យល់ព្រម' }));
+    await waitFor(async () => {
+      expect(await db.attendance.count()).toBe(1);
+      expect(await db.monthlyScores.count()).toBe(1);
+    });
+    expect(screen.getByText('បានរក្សាទុកការកែប្រែ 2 ចំណុច។')).toBeInTheDocument();
+  });
+
+  it('writes nothing when the teacher cancels an AI-proposed batch', async () => {
+    await setSetting<AiAssistantConfig>(AI_ASSISTANT_SETTING_KEY, {
+      provider: 'gemini',
+      apiKey: 'sk-test',
+    });
+    const block =
+      '```kru-actions\n' +
+      JSON.stringify([
+        { type: 'attendance', class: '៨A', student: 'កែវ ម៉ាលី', date: '2026-12-17', status: 'sick' },
+      ]) +
+      '\n```';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: block }] } }] }),
+      } as Response)
+    );
+    const classId = await db.classes.add({
+      name: '៨A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: [],
+      createdAt: 1,
+    });
+    await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'S1',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '2014-01-01',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    useAppStore.setState({ selectedClassId: classId, selectedMonth: '2026-12' });
+
+    render(<AiAssistant />);
+    fireEvent.click(screen.getByRole('button', { name: 'បើកជំនួយការ AI' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('សំណួរទៅកាន់ AI')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('សំណួរទៅកាន់ AI'), { target: { value: 'កែវត្តមាន' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ផ្ញើ' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-batch-card')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'បោះបង់' }));
+    await waitFor(() => {
+      expect(screen.getByText('បានបោះបង់ការកែប្រែ។')).toBeInTheDocument();
+    });
+    expect(await db.attendance.count()).toBe(0);
+  });
 });
 
 describe('providerErrorMessage', () => {

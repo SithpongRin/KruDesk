@@ -1,4 +1,5 @@
 import type { AiAssistantConfig, AiProvider } from '../settings/AiAssistantCard';
+import { ACTION_PROTOCOL_TEXT } from './aiActions';
 
 /**
  * Provider defaults and the model IDs currently accepted by each provider.
@@ -66,13 +67,15 @@ function handoffSystemText(note: string): string {
   );
 }
 
-/** System text that gives the provider the teacher's local data (read-only). */
+/** System text that gives the provider the teacher's local data plus the confirm-before-write edit protocol. */
 function dataSystemText(note: string): string {
   return (
     'Use the local data below to answer factually. Never invent numbers; if the ' +
     'data does not cover the question, say so. If the question does not name a ' +
     'class or month, use the default given in the first lines and state which ' +
     'one you used.\n' +
+    ACTION_PROTOCOL_TEXT +
+    '\n\n' +
     note
   );
 }
