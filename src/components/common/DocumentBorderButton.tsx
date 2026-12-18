@@ -63,6 +63,11 @@ interface DocumentBorderButtonProps {
   label?: string;
   /** When true (certificates), lets the teacher pick different frames for ranks 1–5. */
   enablePerRank?: boolean;
+  /**
+   * Rank of the certificate currently shown in the preview. When set (and `enablePerRank` is on),
+   * «ប្ដូរស៊ុម» opens directly on that rank's tab so changing a frame affects only that student.
+   */
+  activeRank?: CertificateRank;
 }
 
 type BorderTarget = 'all' | CertificateRank;
@@ -80,6 +85,7 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
   borderKey,
   label = 'ប្ដូរស៊ុម',
   enablePerRank = false,
+  activeRank,
 }) => {
   const { addToast } = useAppStore();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -243,6 +249,11 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
 
   const sharedFrame = resolveDocumentBorder('certificateBorder', baseRow?.value);
 
+  const openDialog = () => {
+    setTarget(allowPerRank && activeRank ? activeRank : 'all');
+    setOpen(true);
+  };
+
   return (
     <>
       <input
@@ -257,7 +268,7 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
         variant="secondary"
         size="sm"
         icon={<Frame size={14} />}
-        onClick={() => setOpen(true)}
+        onClick={openDialog}
       >
         {label}
       </AppleButton>
