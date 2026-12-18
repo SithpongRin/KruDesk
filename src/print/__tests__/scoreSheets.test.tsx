@@ -132,7 +132,8 @@ describe('MonthlyScoreSheet & SemesterSheet active subject filtering and layout'
     const cls = makeClass();
     const activeSubjects = sortSubjects(cls.subjects).filter(isSubjectActive);
 
-    // Landscape score sheet (the default orientation): rank header and rank cell are red.
+    // Landscape score sheet (the default orientation): the «ចំណាត់ថ្នាក់» header stays
+    // black like the other headers — only the rank numbers under it are red.
     const scoreStudents = makeStudents(1);
     const { container: scoreContainer, unmount: unmountScore } = render(
       <MonthlyScoreSheet
@@ -157,7 +158,9 @@ describe('MonthlyScoreSheet & SemesterSheet active subject filtering and layout'
     const landscapeRankTh = Array.from(scoreTable.querySelectorAll('thead th')).find((th) =>
       th.textContent?.includes('ចំណាត់ថ្នាក់')
     );
-    expect(landscapeRankTh?.className).toContain('text-[#c62828]');
+    expect(landscapeRankTh).toBeTruthy();
+    expect(landscapeRankTh?.className).not.toContain('text-[#c62828]');
+    expect(landscapeRankTh?.className).not.toContain('bg-[#fde1e1]');
     const scoreRowCells = scoreTable.querySelectorAll('tbody tr:first-child td');
     const landscapeRankCell = scoreRowCells[scoreRowCells.length - 2];
     expect(landscapeRankCell.textContent).toBe('1');

@@ -501,7 +501,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                       </th>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className={`${cellBorder} text-[#c62828] ${isPortrait ? 'bg-[#fde1e1]' : ''} p-0 align-middle`}
+                        className={`${cellBorder} ${isPortrait ? 'bg-[#fde1e1] text-[#c62828]' : ''} p-0 align-middle`}
                         style={{ width: `${cols.rank}mm` }}
                       >
                         <RotatedHeaderText
