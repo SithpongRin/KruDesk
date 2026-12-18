@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Calendar, BookOpen, LogOut, ChevronDown } from 'lucide-react';
+import { Calendar, BookOpen, LogOut } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
 import { useAuthStore } from '../../features/auth/useAuthStore';
@@ -8,6 +8,7 @@ import { KHMER_MONTHS, parseYearMonth } from '../../lib/khmerDate';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { useIsPhone } from '../../utils/useIsPhone';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { AppleSelect } from '../common/AppleSelect';
 import { SyncStatusBadge } from './SyncStatusBadge';
 
 const VIEW_TITLES: Record<ActiveView, string> = {
@@ -94,104 +95,34 @@ export const AppleHeader: React.FC = () => {
         {/* Class Picker */}
         <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.08] min-w-0">
           <BookOpen size={14} className="text-[#0071e3] shrink-0 hidden sm:block" />
-          <select
+          <AppleSelect
             aria-label="ជ្រើសថ្នាក់"
-            value={selectedClassId ?? ''}
-            onChange={(e) =>
-              setSelectedClassId(e.target.value ? Number(e.target.value) : null)
-            }
-            className="bg-transparent text-[11px] sm:text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none cursor-pointer max-w-[82px] sm:max-w-[160px] truncate"
-          >
-            {!classes || classes.length === 0 ? (
-              <option value="" className="dark:bg-[#1c1c1e]">
-                មិនទាន់មានថ្នាក់
-              </option>
-            ) : (
-              classes.map((cls) => (
-                <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                  ថ្នាក់ {cls.name}
-                </option>
-              ))
-            )}
-          </select>
+            value={classes && classes.length > 0 ? selectedClassId : null}
+            options={(classes ?? []).map((cls) => ({ value: cls.id as number, label: `ថ្នាក់ ${cls.name}` }))}
+            onChange={(v) => setSelectedClassId(v)}
+            placeholder="មិនទាន់មានថ្នាក់"
+            className="text-[11px] sm:text-xs max-w-[96px] sm:max-w-[170px]"
+          />
         </div>
 
         {/* Month & Year Picker */}
         <div className="flex items-center gap-1 px-2.5 py-1 sm:py-1.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.08] shrink-0">
           <Calendar size={14} className="text-[#0071e3] shrink-0 hidden sm:block" />
-          {isPhone ? (
-            <>
-              <div className="relative inline-flex items-center">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] pointer-events-none select-none whitespace-nowrap"
-                >
-                  <span>{KHMER_MONTHS[month - 1]}</span>
-                  <ChevronDown size={11} className="text-[#86868b] shrink-0" />
-                </span>
-                <select
-                  aria-label="ជ្រើសខែ"
-                  value={month}
-                  onChange={(e) => handleMonthChange(Number(e.target.value))}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-xs"
-                >
-                  {KHMER_MONTHS.map((mName, idx) => (
-                    <option key={mName} value={idx + 1} className="dark:bg-[#1c1c1e]">
-                      {mName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="relative inline-flex items-center pl-1">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] pointer-events-none select-none whitespace-nowrap"
-                >
-                  <span>{formatNum(year)}</span>
-                  <ChevronDown size={11} className="text-[#86868b] shrink-0" />
-                </span>
-                <select
-                  aria-label="ជ្រើសឆ្នាំ"
-                  value={year}
-                  onChange={(e) => handleYearChange(Number(e.target.value))}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-xs"
-                >
-                  {yearOptions.map((y) => (
-                    <option key={y} value={y} className="dark:bg-[#1c1c1e]">
-                      {formatNum(y)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          ) : (
-            <>
-              <select
-                aria-label="ជ្រើសខែ"
-                value={month}
-                onChange={(e) => handleMonthChange(Number(e.target.value))}
-                className="bg-transparent text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none cursor-pointer"
-              >
-                {KHMER_MONTHS.map((mName, idx) => (
-                  <option key={mName} value={idx + 1} className="dark:bg-[#1c1c1e]">
-                    {mName}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="ជ្រើសឆ្នាំ"
-                value={year}
-                onChange={(e) => handleYearChange(Number(e.target.value))}
-                className="bg-transparent text-xs font-medium text-[#6e6e73] dark:text-[#98989d] focus:outline-none cursor-pointer"
-              >
-                {yearOptions.map((y) => (
-                  <option key={y} value={y} className="dark:bg-[#1c1c1e]">
-                    {formatNum(y)}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
+          <AppleSelect
+            aria-label="ជ្រើសខែ"
+            value={month}
+            options={KHMER_MONTHS.map((mName, idx) => ({ value: idx + 1, label: mName }))}
+            onChange={handleMonthChange}
+            className="text-[11px] sm:text-xs"
+          />
+          <AppleSelect
+            aria-label="ជ្រើសឆ្នាំ"
+            value={year}
+            options={yearOptions.map((y) => ({ value: y, label: formatNum(y) }))}
+            onChange={handleYearChange}
+            align="right"
+            className="text-[11px] sm:text-xs !text-[#6e6e73] dark:!text-[#98989d]"
+          />
         </div>
 
         {/* Signed-in account pill & Sign out (§4.6) */}
