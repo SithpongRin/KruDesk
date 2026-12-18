@@ -1,5 +1,6 @@
 import type { SchoolClass, Student, Subject } from '../../types/domain';
 import { toArabicNumerals } from '../../utils/khmerNumerals';
+import { looksLikeQuestion, normalizeText } from './intentText';
 import { khmerMonthName } from './khmerMonth';
 
 export type ScoreTarget = 'monthly' | 'exam';
@@ -36,9 +37,7 @@ export function scoreTargetLabel(intent: ScoreIntent): string {
     : `ពិន្ទុប្រចាំខែ ${intent.month ? khmerMonthName(intent.month) : ''}`;
 }
 
-function normalize(value: string): string {
-  return toArabicNumerals(value).replace(/\s+/g, '').toLowerCase();
-}
+const normalize = normalizeText;
 
 function findClassByName(message: string, classes: SchoolClass[]): SchoolClass | null {
   const msg = normalize(message);
@@ -99,15 +98,6 @@ function findSubject(message: string, subjects: Subject[]): Subject | null {
   return null;
 }
 
-const QUESTION_MARKERS = ['តើ', 'ប៉ុន្មាន', 'ណា', 'អ្វី', 'ឬ', 'មែនទេ', 'អត់'] as const;
-
-/** True when the message is a question rather than an imperative score-edit request. */
-function looksLikeQuestion(message: string): boolean {
-  const trimmed = message.trim();
-  if (trimmed.endsWith('?') || trimmed.endsWith('？')) return true;
-  return QUESTION_MARKERS.some((m) => message.includes(m));
-}
-
 function extractValue(message: string): number | null {
   const normalized = toArabicNumerals(message);
   const afterVerb = normalized.match(/(?:បាន|ដាក់|កែ|set|=)\s*(\d+(?:\.\d+)?)/i);
@@ -144,7 +134,7 @@ export function parseScoreIntent(
   options: ScoreIntentOptions
 ): ScoreIntent | null {
   // Questions are answered read-only by the chat, never treated as a write.
-  if (looksLikeQuestion(message)) return null;
+  if (looksLikeQuestion(message, input)) return null;
 
   const value = extractValue(message);
   if (value === null) return null;

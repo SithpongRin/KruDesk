@@ -1,5 +1,5 @@
 import type { SchoolClass, Student, Subject } from '../../types/domain';
-import { toArabicNumerals } from '../../utils/khmerNumerals';
+import { normalizeText } from './intentText';
 import type { AttendanceActionStatus, AttendanceIntent } from './attendanceIntent';
 import type { ScoreIntent } from './scoreIntent';
 
@@ -82,9 +82,7 @@ export const MAX_ACTIONS = 100;
 const WHOLE_CLASS = new Set(['*', 'all', 'ទាំងអស់', 'ទាំងថ្នាក់', 'សិស្សទាំងអស់']);
 
 function norm(value: unknown): string {
-  return typeof value === 'string'
-    ? toArabicNumerals(value).replace(/\s+/g, '').toLowerCase()
-    : '';
+  return typeof value === 'string' ? normalizeText(value) : '';
 }
 
 function str(value: unknown): string {
