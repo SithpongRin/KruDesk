@@ -22,6 +22,8 @@ export const ACTION_PROTOCOL_TEXT =
   ' {"type":"score","class":"<class name>","student":"<student Khmer name or id>","subject":"<subject name>","value":85,"target":"monthly","month":"YYYY-MM"},\n' +
   ' {"type":"score","class":"<class name>","student":"<student>","subject":"<subject>","value":85,"target":"exam","semester":1}]\n' +
   '```\n' +
+  'For the WHOLE class on one date use student "*" (one item, e.g. all absent): ' +
+  '{"type":"attendance","class":"<class name>","student":"*","date":"YYYY-MM-DD","status":"unexcused"}. ' +
   'status: present=មករៀន, unexcused=អច្ប, excused=ច្ប, sick=ឈ. Use only classes, students and ' +
   'subjects that exist in the data below, with the exact names. Omit the block when the ' +
   'teacher is only asking a question.';
@@ -67,10 +69,15 @@ export interface ResolvedActions {
   actions: ProposedAction[];
   /** How many proposals could not be matched safely and were dropped. */
   skipped: number;
+  /** Short Khmer reasons (deduplicated) for what was dropped, so the teacher knows why. */
+  reasons: string[];
 }
 
 /** Hard cap so a runaway reply cannot queue hundreds of writes. */
-export const MAX_ACTIONS = 40;
+export const MAX_ACTIONS = 100;
+
+/** Student values that mean «everyone in the class» (attendance only). */
+const WHOLE_CLASS = new Set(['*', 'all', 'ទាំងអស់', 'ទាំងថ្នាក់', 'សិស្សទាំងអស់']);
 
 function norm(value: unknown): string {
   return typeof value === 'string'
@@ -140,10 +147,57 @@ export function resolveActions(
 ): ResolvedActions {
   const actions: ProposedAction[] = [];
   let skipped = 0;
+  const reasons = new Set<string>();
+  const skip = (reason: string, count = 1) => {
+    skipped += count;
+    reasons.add(reason);
+  };
 
   for (const item of raw.slice(0, MAX_ACTIONS)) {
+    if (actions.length >= MAX_ACTIONS) {
+      skip('មានការកែប្រែច្រើនពេក (អតិបរមា ' + MAX_ACTIONS + ' ក្នុងម្ដង)');
+      continue;
+    }
     const a = (item ?? {}) as Record<string, unknown>;
     const cls = findClass(str(a.class), data, options.selectedClassId);
+
+    // Whole-class attendance: one item expands to every student of that class.
+    if (
+      a.type === 'attendance' &&
+      cls &&
+      cls.id != null &&
+      WHOLE_CLASS.has(str(a.student).trim().toLowerCase())
+    ) {
+      const statusKey = str(a.status);
+      const date = str(a.date) || options.today;
+      if (!(statusKey in STATUS_MAP) || !validDate(date)) {
+        skip('ស្ថានភាព ឬកាលបរិច្ឆេទមិនត្រឹមត្រូវ');
+        continue;
+      }
+      const roster = data.students.filter((s) => s.classId === cls.id && s.id != null);
+      if (roster.length === 0) {
+        skip('ថ្នាក់នេះមិនមានសិស្ស');
+        continue;
+      }
+      for (const s of roster) {
+        if (actions.length >= MAX_ACTIONS) {
+          skip('មានការកែប្រែច្រើនពេក (អតិបរមា ' + MAX_ACTIONS + ' ក្នុងម្ដង)');
+          break;
+        }
+        actions.push({
+          kind: 'attendance',
+          intent: {
+            classId: cls.id,
+            className: cls.name,
+            studentRef: s.id as number,
+            studentName: s.nameKm,
+            date,
+            status: STATUS_MAP[statusKey],
+          },
+        });
+      }
+      continue;
+    }
     const student =
       cls && cls.id != null
         ? findStudentIn(
@@ -151,8 +205,12 @@ export function resolveActions(
             data.students.filter((s) => s.classId === cls.id)
           )
         : null;
-    if (!cls || cls.id == null || !student || student.id == null) {
-      skipped++;
+    if (!cls || cls.id == null) {
+      skip('រកមិនឃើញឈ្មោះថ្នាក់ "' + str(a.class) + '"');
+      continue;
+    }
+    if (!student || student.id == null) {
+      skip('រកមិនឃើញឈ្មោះសិស្ស "' + str(a.student) + '" ក្នុងថ្នាក់ ' + cls.name);
       continue;
     }
 
@@ -160,7 +218,7 @@ export function resolveActions(
       const statusKey = str(a.status);
       const date = str(a.date) || options.today;
       if (!(statusKey in STATUS_MAP) || !validDate(date)) {
-        skipped++;
+        skip('ស្ថានភាព ឬកាលបរិច្ឆេទមិនត្រឹមត្រូវ');
         continue;
       }
       actions.push({
@@ -181,7 +239,7 @@ export function resolveActions(
       const subject = findSubjectIn(str(a.subject), cls.subjects);
       const value = typeof a.value === 'number' ? a.value : Number.NaN;
       if (!subject || !Number.isFinite(value) || value < 0 || value > subject.maxScore) {
-        skipped++;
+        skip('មុខវិជ្ជា ឬពិន្ទុមិនត្រឹមត្រូវ');
         continue;
       }
       const base = {
@@ -196,14 +254,14 @@ export function resolveActions(
       if (a.target === 'exam') {
         const semester = a.semester === 2 ? 2 : a.semester === 1 || a.semester == null ? 1 : null;
         if (semester == null) {
-          skipped++;
+          skip('ឆមាសមិនត្រឹមត្រូវ');
           continue;
         }
         actions.push({ kind: 'score', intent: { ...base, target: 'exam', semester } });
       } else {
         const month = str(a.month) || options.selectedMonth;
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-          skipped++;
+          skip('ខែមិនត្រឹមត្រូវ');
           continue;
         }
         actions.push({ kind: 'score', intent: { ...base, target: 'monthly', month } });
@@ -211,9 +269,9 @@ export function resolveActions(
       continue;
     }
 
-    skipped++;
+    skip('ប្រភេទការកែប្រែមិនស្គាល់');
   }
 
-  skipped += Math.max(0, raw.length - MAX_ACTIONS);
-  return { actions, skipped };
+  if (raw.length > MAX_ACTIONS) skip('មានការកែប្រែច្រើនពេក (អតិបរមា ' + MAX_ACTIONS + ' ក្នុងម្ដង)', raw.length - MAX_ACTIONS);
+  return { actions, skipped, reasons: [...reasons] };
 }
