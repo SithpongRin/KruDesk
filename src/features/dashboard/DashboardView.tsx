@@ -2,16 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
-  ArrowRight,
   CalendarCheck,
   CheckCircle2,
-  ClipboardList,
   Cloud,
   CloudOff,
-  CreditCard,
   GraduationCap,
   HardDriveDownload,
-  Users,
 } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
@@ -266,47 +262,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <AppleButton
-            variant="secondary"
-            size="sm"
-            icon={<Users size={15} />}
-            onClick={() => setActiveView('students')}
-          >
-            សិស្ស និងថ្នាក់
-          </AppleButton>
-          <AppleButton
-            variant="primary"
-            size="sm"
-            icon={<CalendarCheck size={15} />}
-            onClick={() => setActiveView('attendance')}
-          >
-            វត្តមានថ្ងៃនេះ
-          </AppleButton>
-          <AppleButton
-            variant="secondary"
-            size="sm"
-            icon={<ClipboardList size={15} />}
-            onClick={() => setActiveView('scores')}
-          >
-            បញ្ជីពិន្ទុ
-          </AppleButton>
-          <AppleButton
-            variant="secondary"
-            size="sm"
-            icon={<CreditCard size={15} />}
-            onClick={() => setActiveView('cards')}
-          >
-            កាតសិស្ស
-          </AppleButton>
-        </div>
+        <AppleButton
+          variant="primary"
+          size="sm"
+          icon={<CalendarCheck size={15} />}
+          onClick={() => setActiveView('attendance')}
+          className="self-start lg:self-auto"
+        >
+          វត្តមានថ្ងៃនេះ
+        </AppleButton>
       </div>
 
       {/* Cloud Sync & Backup Status Card (when Cloud DB is active) or Local Backup Reminder (offline-only mode) */}
       {syncEnabled ? (
         <div
           data-testid="backup-reminder-card"
-          className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+          className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
             syncStatus.state === 'error'
               ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30'
               : 'bg-white dark:bg-[#1c1c1e] border-black/[0.06] dark:border-white/[0.08]'
@@ -314,16 +285,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
         >
           <div className="flex items-start gap-3">
             {syncStatus.state === 'error' ? (
-              <div className="w-10 h-10 rounded-xl bg-red-500/15 text-[#ff3b30] flex items-center justify-center shrink-0">
-                <AlertTriangle size={20} />
+              <div className="w-8 h-8 rounded-lg bg-red-500/15 text-[#ff3b30] flex items-center justify-center shrink-0">
+                <AlertTriangle size={16} />
               </div>
             ) : syncStatus.state === 'offline' ? (
-              <div className="w-10 h-10 rounded-xl bg-orange-500/15 text-[#ff9500] flex items-center justify-center shrink-0">
-                <CloudOff size={20} />
+              <div className="w-8 h-8 rounded-lg bg-orange-500/15 text-[#ff9500] flex items-center justify-center shrink-0">
+                <CloudOff size={16} />
               </div>
             ) : (
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[#34c759] flex items-center justify-center shrink-0">
-                <Cloud size={20} />
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-[#34c759] flex items-center justify-center shrink-0">
+                <Cloud size={16} />
               </div>
             )}
 
@@ -381,7 +352,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
       ) : (
         <div
           data-testid="backup-reminder-card"
-          className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+          className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
             isBackupOverdue
               ? 'bg-orange-50 dark:bg-orange-500/15 border-orange-300 dark:border-orange-500/40'
               : 'bg-white dark:bg-[#1c1c1e] border-black/[0.06] dark:border-white/[0.08]'
@@ -389,12 +360,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
         >
           <div className="flex items-start gap-3">
             {isBackupOverdue ? (
-              <div className="w-10 h-10 rounded-xl bg-orange-500/15 text-[#ff9500] flex items-center justify-center shrink-0">
-                <AlertTriangle size={20} />
+              <div className="w-8 h-8 rounded-lg bg-orange-500/15 text-[#ff9500] flex items-center justify-center shrink-0">
+                <AlertTriangle size={16} />
               </div>
             ) : (
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[#34c759] flex items-center justify-center shrink-0">
-                <CheckCircle2 size={20} />
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-[#34c759] flex items-center justify-center shrink-0">
+                <CheckCircle2 size={16} />
               </div>
             )}
 
@@ -456,23 +427,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
 
       {/* Top KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <AppleCard className="p-4">
+        <AppleCard className="p-5 min-h-[104px]">
           <div className="text-xs text-[#86868b]">ថ្នាក់រៀនសរុប</div>
-          <div className="mt-1 flex items-baseline justify-between">
+          <div className="mt-2 flex flex-col gap-1">
             <span className="text-2xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
               {fmtNum(classes?.length ?? 0)} ថ្នាក់
             </span>
             {currentClass && (
-              <AppleBadge variant="blue" size="sm">
-                ថ្នាក់ទី {currentClass.name}
-              </AppleBadge>
+              <span className="text-xs text-[#6e6e73] dark:text-[#98989d]">
+                កំពុងជ្រើស ថ្នាក់ទី {currentClass.name}
+              </span>
             )}
           </div>
         </AppleCard>
 
-        <AppleCard className="p-4">
+        <AppleCard className="p-5 min-h-[104px]">
           <div className="text-xs text-[#86868b]">សិស្សសកម្មទូទាំងគ្រប់ថ្នាក់</div>
-          <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
+          <div className="mt-2 flex flex-col gap-1">
             <span className="text-2xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
               {fmtNum(activeAllStudents.length)} នាក់
             </span>
@@ -482,12 +453,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
           </div>
         </AppleCard>
 
-        <AppleCard className="p-4">
+        <AppleCard className="p-5 min-h-[104px]">
           <div className="text-xs text-[#86868b]">
             អវត្តមានថ្ងៃនេះ {currentClass ? `(ថ្នាក់ទី ${currentClass.name})` : ''}
           </div>
           {!currentClass || !todaySession ? (
-            <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
+            <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
               <span
                 data-testid="today-absences-untaken"
                 className="text-sm font-semibold text-[#86868b] dark:text-[#98989d]"
@@ -505,7 +476,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
               )}
             </div>
           ) : (
-            <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
+            <div className="mt-2 flex flex-col gap-1">
               <span
                 data-testid="today-absences-count"
                 className={`text-2xl font-bold ${
@@ -538,16 +509,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
             <AppleCard
               title="ថ្នាក់រៀនរបស់អ្នក"
               subtitle="ចុចលើថ្នាក់ដើម្បីមើលស្ថិតិវត្តមាន និងពិន្ទុ"
-              headerAction={
-                <AppleButton
-                  variant="ghost"
-                  size="sm"
-                  className="whitespace-nowrap shrink-0"
-                  onClick={() => setActiveView('students')}
-                >
-                  គ្រប់គ្រងថ្នាក់ <ArrowRight size={14} className="ml-1 shrink-0" />
-                </AppleButton>
-              }
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {classes.map((cls) => {
