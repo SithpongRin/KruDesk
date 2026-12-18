@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Calendar, BookOpen, LogOut, PanelLeftOpen } from 'lucide-react';
+import { Calendar, BookOpen, LogOut, PanelLeft } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
 import { useAuthStore } from '../../features/auth/useAuthStore';
@@ -92,7 +92,7 @@ export const AppleHeader: React.FC = () => {
             data-testid="header-sidebar-toggle"
             className="hidden md:inline-flex shrink-0 p-1.5 rounded-lg text-[#6e6e73] dark:text-[#98989d] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-colors motion-reduce:transition-none"
           >
-            <PanelLeftOpen size={18} />
+            <PanelLeft size={18} />
           </button>
         )}
         {!isPhone && (
