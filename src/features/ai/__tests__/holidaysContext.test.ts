@@ -27,9 +27,9 @@ describe('resolveActions holiday', () => {
     const r = resolveActions([{ type: 'holiday', date: '2026-12-21', label: 'ឈប់' }], { classes: [], students: [] }, opts);
     expect(r.actions).toEqual([{ kind: 'holiday', date: '2026-12-21', label: 'ឈប់' }]);
   });
-  it('skips an invalid date with a reason', () => {
+  it('asks for the date when it is invalid', () => {
     const r = resolveActions([{ type: 'holiday', date: '2026-13-40' }], { classes: [], students: [] }, opts);
     expect(r.actions).toHaveLength(0);
-    expect(r.reasons).toHaveLength(1);
+    expect(r.clarifications).toHaveLength(1);
   });
 });

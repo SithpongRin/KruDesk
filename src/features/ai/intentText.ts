@@ -9,6 +9,14 @@ export function normalizeText(value: string): string {
   return toArabicNumerals(value).replace(INVISIBLE_RE, '').replace(/\s+/g, '').toLowerCase();
 }
 
+/**
+ * Class comparison key: like normalizeText but without the «ថ្នាក់ទី» / «ថ្នាក់» / «class»
+ * prefix, so «ថ្នាក់ទី 9A», «ថ្នាក់ ៩A» and «9A» are the same class.
+ */
+export function classKey(value: string): string {
+  return normalizeText(value).replace(/^(ថ្នាក់ទី|ថ្នាក់|class|grade)/, '');
+}
+
 const QUESTION_MARKERS = ['តើ', 'ប៉ុន្មាន', 'ណា', 'អ្វី', 'ឬ', 'មែនទេ', 'អត់'] as const;
 /** Status words that legitimately contain a question marker («អត់»). */
 const ACTION_WORDS = ['អត់ច្បាប់', 'អត់មក'] as const;

@@ -79,7 +79,9 @@ describe('resolveActions', () => {
       opts
     );
     expect(r.actions).toHaveLength(0);
-    expect(r.skipped).toBe(7);
+    // Bad status, bad date and unknown subject become tap-to-fix questions; the rest are skipped.
+    expect(r.clarifications).toHaveLength(3);
+    expect(r.skipped).toBe(4);
   });
 
   it('caps the number of proposals', () => {
@@ -124,6 +126,67 @@ describe('resolveActions bulk edits', () => {
       opts
     );
     expect(r.actions).toHaveLength(0);
-    expect(r.reasons[0]).toContain('៩Z');
+    expect(r.clarifications[0].question).toContain('៩Z');
+  });
+});
+
+describe('class matching and clarifications (L43)', () => {
+  const cls9: SchoolClass = { ...cls, id: 2, name: '9A', gradeLevel: 9 };
+  const two = {
+    classes: [cls9, { ...cls, id: 3, name: '9B', gradeLevel: 9 }],
+    students: [
+      { ...stu(1, 'កែវ ម៉ាលី'), classId: 2 },
+      { ...stu(2, 'កែវ សុភា'), classId: 2 },
+    ],
+  };
+
+  it('matches «ថ្នាក់ទី 9A» to a class stored as «9A» (prefix, spaces, digit script)', () => {
+    for (const name of ['ថ្នាក់ទី 9A', 'ថ្នាក់ ៩A', '9A', 'ថ្នាក់ទី\u200B 9a']) {
+      const r = resolveActions(
+        [{ type: 'attendance', class: name, student: '*', date: '2026-12-18', status: 'unexcused' }],
+        two,
+        { ...opts, selectedClassId: null }
+      );
+      expect(r.actions).toHaveLength(2);
+      expect(r.clarifications).toHaveLength(0);
+    }
+  });
+
+  it('uses the selected class when none is named', () => {
+    const r = resolveActions(
+      [{ type: 'attendance', class: '', student: '*', status: 'unexcused' }],
+      two,
+      { ...opts, selectedClassId: 2 }
+    );
+    expect(r.actions).toHaveLength(2);
+  });
+
+  it('asks which class when it is unknown, with one choice per class', () => {
+    const r = resolveActions(
+      [{ type: 'attendance', class: 'ថ្នាក់ទី 12Z', student: '*', status: 'unexcused' }],
+      two,
+      { ...opts, selectedClassId: null }
+    );
+    expect(r.actions).toHaveLength(0);
+    expect(r.clarifications).toHaveLength(1);
+    expect(r.clarifications[0].options.map((o) => o.label)).toEqual(['ថ្នាក់ទី 9A', 'ថ្នាក់ទី 9B']);
+    const fixed = resolveActions([r.clarifications[0].options[0].raw], two, opts);
+    expect(fixed.actions).toHaveLength(2);
+  });
+
+  it('asks which student when the name is only close, and which date when invalid', () => {
+    const s = resolveActions(
+      [{ type: 'attendance', class: '9A', student: 'កែវ', date: '2026-12-18', status: 'sick' }],
+      two,
+      opts
+    );
+    expect(s.clarifications[0].options.map((o) => o.label)).toEqual(['កែវ ម៉ាលី', 'កែវ សុភា']);
+    const d = resolveActions(
+      [{ type: 'attendance', class: '9A', student: 'កែវ ម៉ាលី', date: 'ថ្ងៃនេះ', status: 'sick' }],
+      two,
+      opts
+    );
+    expect(d.clarifications[0].options).toHaveLength(2);
+    expect(resolveActions([d.clarifications[0].options[0].raw], two, opts).actions).toHaveLength(1);
   });
 });
