@@ -253,6 +253,37 @@ export function getGradeWord(
   return custom || DEFAULT_GRADE_WORDS[grade];
 }
 
+/** Certificates show the letter grade («និទ្ទេស A») unless the teacher typed their own word. */
+export const CERTIFICATE_GRADE_WORDS: Record<ScoreGrade, string> = {
+  A: 'A',
+  B: 'B',
+  C: 'C',
+  D: 'D',
+  E: 'E',
+  F: 'F',
+};
+
+/** Saved words equal to the old Khmer defaults count as "not customized" → letters. */
+export function normalizeCertificateGradeWords(
+  saved?: Partial<Record<ScoreGrade, string>> | null
+): Record<ScoreGrade, string> {
+  const out = { ...CERTIFICATE_GRADE_WORDS };
+  if (!saved) return out;
+  for (const g of Object.keys(out) as ScoreGrade[]) {
+    const word = saved[g]?.trim();
+    if (word && word !== DEFAULT_GRADE_WORDS[g]) out[g] = word;
+  }
+  return out;
+}
+
+export function getCertificateGradeWord(
+  grade: ScoreGrade | null,
+  words?: Partial<Record<ScoreGrade, string>>
+): string {
+  if (!grade) return '';
+  return normalizeCertificateGradeWords(words)[grade];
+}
+
 export function resolveSemesterForMonth(
   monthKey: string,
   scoreConfig: Pick<ScoreConfig, 'sem1Months' | 'sem2Months'>

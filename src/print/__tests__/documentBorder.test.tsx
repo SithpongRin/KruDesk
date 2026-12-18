@@ -256,3 +256,30 @@ describe('document border images', () => {
     );
   });
 });
+
+describe('certificate grade letters (L26)', () => {
+  const renderGrade = (grade: 'A' | 'B' | 'C', gradeWords?: Record<string, string>) =>
+    render(
+      <CertificateSheet
+        cls={cls}
+        profile={profile}
+        month="2026-11"
+        items={[{ ...row, grade }]}
+        signOptions={signOptions}
+        gradeWords={gradeWords}
+      />
+    ).container.textContent ?? '';
+
+  it('shows the letter by default and for the old saved Khmer defaults', () => {
+    expect(renderGrade('A').replace(/\s+/g, ' ')).toContain('និទ្ទេស A');
+    expect(renderGrade('B').replace(/\s+/g, ' ')).toContain('និទ្ទេស B');
+    expect(renderGrade('C').replace(/\s+/g, ' ')).toContain('និទ្ទេស C');
+    const old = { A: 'ល្អប្រសើរ', B: 'ល្អណាស់', C: 'ល្អ', D: 'ល្អបង្គួរ', E: 'មធ្យម', F: 'ខ្សោយ' };
+    expect(renderGrade('B', old)).toContain('និទ្ទេស B');
+    expect(renderGrade('B', old)).not.toContain('ល្អណាស់');
+  });
+
+  it('keeps a word the teacher really customized', () => {
+    expect(renderGrade('A', { A: 'ឆ្នើម' })).toContain('ឆ្នើម');
+  });
+});
