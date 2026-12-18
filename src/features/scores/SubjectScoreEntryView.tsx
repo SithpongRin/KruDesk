@@ -21,6 +21,7 @@ import type { DocumentSignOptions } from '../../print/DocumentSignature';
 import { SubjectScoreEntrySheet } from '../../print/SubjectScoreEntrySheet';
 import { ensurePrintFontsReady, exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
 import { printPortalContent } from '../../services/directPrint';
+import { usePrintLayoutStore } from '../../store/usePrintLayoutStore';
 
 interface SubjectScoreEntryViewProps {
   profile: Profile;
@@ -132,6 +133,8 @@ export const SubjectScoreEntryView: React.FC<SubjectScoreEntryViewProps> = ({ pr
 
     setIsExporting(true);
     try {
+      // PDF starts with «បង្រួមដាក់ក្នុង ១ ទំព័រ» on (toggle in the preview); print keeps the normal layout.
+      usePrintLayoutStore.getState().setFitOnePage(action === 'pdf');
       setExportStage({
         subjectName: resolvedSubjectName,
         signOptions,
@@ -160,12 +163,14 @@ export const SubjectScoreEntryView: React.FC<SubjectScoreEntryViewProps> = ({ pr
         orientation: 'portrait',
         pageSize: 'A4',
         pixelRatio: 3,
+        defaultFitOnePage: true,
       });
       if (exported) {
         addToast({ type: 'success', title: 'នាំចេញ PDF ជោគជ័យ!', message: fileName });
       }
     } catch (err) {
       setExportStage(null);
+      usePrintLayoutStore.getState().setFitOnePage(false);
       console.error('Subject score-entry export failed:', err);
       addToast({
         type: 'error',
@@ -196,7 +201,7 @@ export const SubjectScoreEntryView: React.FC<SubjectScoreEntryViewProps> = ({ pr
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-5 font-kantumruy">
       <PageHeader
         title="បញ្ជីបំពេញពិន្ទុ"
-        hint="បោះពុម្ពបញ្ជីឈ្មោះសិស្សទទេ ១ ទំព័រ (២ តារាងទន្ទឹមគ្នា) សម្រាប់គ្រូមុខវិជ្ជាបំពេញពិន្ទុដោយដៃ"
+        hint="បោះពុម្ពបញ្ជីឈ្មោះសិស្សទទេ ១ តារាងសម្រាប់ទាំងឆ្នាំសិក្សា (វិច្ឆិកា–សីហា) ដើម្បីបំពេញពិន្ទុដោយដៃ បោះពុម្ពម្តងគត់"
         badges={
           currentClass && (
             <>
@@ -276,7 +281,7 @@ export const SubjectScoreEntryView: React.FC<SubjectScoreEntryViewProps> = ({ pr
                 </div>
 
                 <p className="text-[11px] text-[#86868b] leading-relaxed">
-                  តារាងសិស្សទាំងអស់ត្រូវបានបំបែកជា ២ ជួរទន្ទឹមគ្នាលើក្រដាស A4 បញ្ឈរ ១ ទំព័រ។ ឈ្មោះគ្រូមុខវិជ្ជាទុកទទេសម្រាប់គ្រូមុខវិជ្ជាចុះហត្ថលេខា។
+                  តារាងមួយមានជួរឈរសម្រាប់គ្រប់ខែ (វិច្ឆិកា–សីហា) លើក្រដាស A4 បញ្ឈរ ១ ទំព័រ ដូច្នេះគ្រូបោះពុម្ពម្តងគត់ ហើយបំពេញពិន្ទុរាល់ខែលើក្រដាសតែមួយ។ ឈ្មោះគ្រូមុខវិជ្ជាទុកទទេសម្រាប់គ្រូមុខវិជ្ជាចុះហត្ថលេខា។
                 </p>
               </div>
             </AppleCard>

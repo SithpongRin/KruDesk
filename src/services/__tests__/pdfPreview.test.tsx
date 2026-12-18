@@ -582,4 +582,39 @@ describe('PDF preview («មើលមុន»), resizable stamp & Fit-to-1-Page 
     expect(downloads).toEqual(['optimized.pdf']);
     expect(usePrintLayoutStore.getState().fitOnePage).toBe(false);
   });
+
+  it('defaultFitOnePage starts with the «១ ទំព័រ» toggle already on, and it can still be turned off', async () => {
+    usePrintLayoutStore.setState({ fitOnePage: true });
+    const { container } = render(
+      <>
+        <MockClassTableStage />
+        <PdfPreviewModal />
+      </>
+    );
+    const initialNodes = Array.from(container.querySelectorAll<HTMLElement>('[data-print-page]'));
+    expect(initialNodes).toHaveLength(1);
+
+    const done = exportPrintNodesToPdf(initialNodes, {
+      fileName: 'fit-default.pdf',
+      orientation: 'portrait',
+      defaultFitOnePage: true,
+    });
+
+    const toggle = (await screen.findByTestId(
+      'pdf-fit-one-page-toggle',
+      {},
+      { timeout: 5000 }
+    )) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    expect(usePrintLayoutStore.getState().fitOnePage).toBe(true);
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(2), { timeout: 5000 });
+
+    fireEvent.click(screen.getByText('ទាញយក PDF'));
+    await done;
+    expect(downloads).toEqual(['fit-default.pdf']);
+    expect(usePrintLayoutStore.getState().fitOnePage).toBe(false);
+  });
 });

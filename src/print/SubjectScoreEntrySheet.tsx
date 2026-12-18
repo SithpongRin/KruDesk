@@ -4,7 +4,9 @@ import { getActiveStudentsOrdered } from '../lib/attendance';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
 import { AcademicYearLine, DocumentHeader } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
-import { FitText } from './FitText';
+import { FitText, paginateByRowHeight } from './FitText';
+import { RotatedHeaderText } from './RotatedHeaderText';
+import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
 interface SubjectScoreEntrySheetProps {
   cls: SchoolClass;
@@ -18,13 +20,33 @@ interface SubjectScoreEntrySheetProps {
 const MOUL_FONT = "'Moul', 'Khmer OS Muol Light', serif";
 const BATTAMBANG_FONT = "'Battambang', 'Khmer OS Battambang', sans-serif";
 
-// A4 portrait (297mm) minus 16mm vertical padding, ~62mm header/fill-in/thead, and ~48mm signature block.
-const AVAILABLE_ROWS_HEIGHT_MM = 164;
-const MIN_ROW_MM = 5.2;
+/** School-year months in order (Cambodian school year: November → August). */
+export const SCORE_ENTRY_MONTHS = [
+  'វិច្ឆិកា',
+  'ធ្នូ',
+  'មករា',
+  'កុម្ភៈ',
+  'មីនា',
+  'មេសា',
+  'ឧសភា',
+  'មិថុនា',
+  'កក្កដា',
+  'សីហា',
+] as const;
+
+// A4 portrait (297mm) minus 16mm vertical padding, header/subject line, the rotated month header row
+// and the signature block: what is left for the student rows on one page.
+const AVAILABLE_ROWS_HEIGHT_MM = 158;
+const MIN_ROW_MM = 3.5;
 const MAX_ROW_MM = 8.5;
+/** Rows per page that still stay readable (3.5 mm each): more than this goes onto page 2. */
+export const MAX_ONE_PAGE_STUDENTS = Math.floor(AVAILABLE_ROWS_HEIGHT_MM / MIN_ROW_MM);
+/** Row height used when the list has to run onto more pages (comfortable to write in). */
+const MULTI_PAGE_ROW_MM = 5;
+const HEADER_ROW_MM = 17;
 
 function clampRowMm(value: number): number {
-  return Math.round(Math.min(MAX_ROW_MM, Math.max(MIN_ROW_MM, value)) * 100) / 100;
+  return Math.floor((Math.min(MAX_ROW_MM, Math.max(MIN_ROW_MM, value)) - 0.001) * 100) / 100;
 }
 
 export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
@@ -49,210 +71,205 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
     ? { ...signOptions, teacherSignature: undefined }
     : undefined;
 
-  const rowsPerHalf = Math.ceil(activeStudents.length / 2);
-  const leftStudents = activeStudents.slice(0, rowsPerHalf);
-  const rightStudents = activeStudents.slice(rowsPerHalf);
+  // «បង្រួមដាក់ក្នុង ១ ទំព័រ»: every row on one page, scaled to fit by fitPageToOnePage.
+  const fitOnePage = usePrintLayoutStore((s) => s.fitOnePage);
+  const total = activeStudents.length;
+  const fitsOnePage = total <= MAX_ONE_PAGE_STUDENTS;
 
-  const rowMm = clampRowMm(AVAILABLE_ROWS_HEIGHT_MM / Math.max(1, rowsPerHalf));
-  const isDense = rowsPerHalf > 24;
-  const nameBasePt = isDense ? 8.0 : 8.8;
+  // Normal class: one page, row height + font shrink to fit. Too many students: page 2 at 5 mm rows.
+  const rowMm = fitsOnePage
+    ? clampRowMm(AVAILABLE_ROWS_HEIGHT_MM / Math.max(1, total))
+    : fitOnePage
+      ? MIN_ROW_MM
+      : MULTI_PAGE_ROW_MM;
+  const splitPages = paginateByRowHeight<Student>({
+    items: activeStudents,
+    maxRowsPerPage: MAX_ONE_PAGE_STUDENTS,
+    nonLastPageBudgetMm: AVAILABLE_ROWS_HEIGHT_MM,
+    lastPageBudgetMm: AVAILABLE_ROWS_HEIGHT_MM,
+    getRowHeightMm: () => rowMm,
+  });
+  const pages = fitOnePage ? [{ items: activeStudents, startIndex: 0 }] : splitPages;
+
+  const isDense = rowMm < 5;
+  const nameBasePt = rowMm >= 6 ? 9 : Math.max(6.8, Math.min(8.8, rowMm * 2.0));
   const cellPadY = isDense ? 'py-0' : 'py-0.5';
-  const genderFontPt = isDense ? 7.8 : 8.3;
-  const signGapMm = rowsPerHalf > 26 ? 16 : 20;
+  const signGapMm = total > 36 ? 14 : 18;
 
-  const renderHalfHeaders = (isLeft: boolean) => (
-    <>
-      <th
-        className={`border border-black px-0.5 py-1 text-center whitespace-nowrap ${
-          !isLeft ? 'border-l-2' : ''
-        }`}
-      >
-        ល.រ
-      </th>
-      <th className="border border-black px-1.5 py-1 text-left">គោត្តនាម និងនាម</th>
-      <th className="border border-black px-0.5 py-1 text-center whitespace-nowrap">ភេទ</th>
-      <th className="border border-black px-1 py-1 text-center whitespace-nowrap">ពិន្ទុ</th>
-      <th
-        className={`border border-black px-1 py-1 text-center whitespace-nowrap ${
-          isLeft ? 'border-r-2' : ''
-        }`}
-      >
-        ផ្សេងៗ
-      </th>
-    </>
+  const renderTable = (items: Student[], startIndex: number) => (
+    <table
+      className="w-full table-fixed border-collapse"
+      style={{ fontSize: `${nameBasePt}pt` }}
+    >
+      <colgroup>
+        <col style={{ width: '8mm' }} />
+        <col style={{ width: '46mm' }} />
+        {SCORE_ENTRY_MONTHS.map((m) => (
+          <col key={m} style={{ width: '10.5mm' }} />
+        ))}
+        <col />
+      </colgroup>
+      <thead>
+        <tr className="bg-slate-100" style={{ height: `${HEADER_ROW_MM}mm` }}>
+          <th className="border border-black px-0.5 py-1 text-center whitespace-nowrap">ល.រ</th>
+          <th className="border border-black px-1.5 py-1 text-left">គោត្តនាម និងនាម</th>
+          {SCORE_ENTRY_MONTHS.map((m) => (
+            <th key={m} className="border border-black p-0 text-center" data-month-header={m}>
+              <RotatedHeaderText text={m} heightMm={HEADER_ROW_MM} widthMm={6} fontSizePt={7.5} />
+            </th>
+          ))}
+          <th className="border border-black px-1 py-1 text-center whitespace-nowrap">ផ្សេងៗ</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((student, idx) => (
+          <tr key={student.id ?? student.studentId ?? idx} style={{ height: `${rowMm}mm` }}>
+            <td className={`border border-black px-0.5 ${cellPadY} text-center whitespace-nowrap`}>
+              {fmt(startIndex + idx + 1)}
+            </td>
+            <td className={`border border-black px-1.5 ${cellPadY} font-bold`}>
+              <FitText
+                text={student.nameKm}
+                basePt={nameBasePt}
+                minPt={6.2}
+                wrapMinPt={5.4}
+                lineHeight={isDense ? 1.1 : 1.2}
+              />
+            </td>
+            {SCORE_ENTRY_MONTHS.map((m) => (
+              <td key={m} className={`border border-black ${cellPadY}`} />
+            ))}
+            <td className={`border border-black px-1 ${cellPadY}`} />
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
-
-  const renderHalfCells = (student: Student | undefined, rowNumber: number, isLeft: boolean) => {
-    if (!student) {
-      return (
-        <>
-          <td
-            className={`border border-black px-0.5 ${cellPadY} text-center whitespace-nowrap ${
-              !isLeft ? 'border-l-2' : ''
-            }`}
-          />
-          <td className={`border border-black px-1.5 ${cellPadY}`} />
-          <td className={`border border-black px-0.5 ${cellPadY}`} />
-          <td className={`border border-black px-1 ${cellPadY}`} />
-          <td
-            className={`border border-black px-1 ${cellPadY} ${isLeft ? 'border-r-2' : ''}`}
-          />
-        </>
-      );
-    }
-
-    return (
-      <>
-        <td
-          className={`border border-black px-0.5 ${cellPadY} text-center whitespace-nowrap ${
-            !isLeft ? 'border-l-2' : ''
-          }`}
-        >
-          {fmt(rowNumber)}
-        </td>
-        <td className={`border border-black px-1.5 ${cellPadY} font-bold`}>
-          <FitText
-            text={student.nameKm}
-            basePt={nameBasePt}
-            minPt={6.5}
-            wrapMinPt={5.4}
-            lineHeight={isDense ? 1.15 : 1.2}
-          />
-        </td>
-        <td
-          className={`border border-black px-0.5 ${cellPadY} text-center whitespace-nowrap`}
-          style={{ fontSize: `${genderFontPt}pt` }}
-        >
-          {student.gender}
-        </td>
-        <td className={`border border-black px-1 ${cellPadY}`} />
-        <td
-          className={`border border-black px-1 ${cellPadY} ${isLeft ? 'border-r-2' : ''}`}
-        />
-      </>
-    );
-  };
 
   return (
     <div className="bg-white text-black font-battambang">
-      <div
-        data-print-page
-        style={{
-          width: '210mm',
-          height: '297mm',
-          padding: '8mm 10mm',
-          boxSizing: 'border-box',
-          backgroundColor: '#ffffff',
-          color: '#000000',
-          fontFamily: BATTAMBANG_FONT,
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        <div>
-          <DocumentHeader profile={profile} compact />
-
+      {pages.map((page, pageIdx) => {
+        const isFirstPage = pageIdx === 0;
+        const isLastPage = pageIdx === pages.length - 1;
+        return (
           <div
-            className="grid items-start mb-1.5"
-            style={{ gridTemplateColumns: '1fr auto 1fr' }}
+            // Mode in the key: switching «១ ទំព័រ» remounts the page, dropping fit styles/data-fit-scale.
+            key={`${fitOnePage ? 'fit' : 'flow'}-${pageIdx}`}
+            data-print-page
+            style={{
+              width: '210mm',
+              height: '297mm',
+              padding: '8mm 10mm',
+              boxSizing: 'border-box',
+              backgroundColor: '#ffffff',
+              color: '#000000',
+              fontFamily: BATTAMBANG_FONT,
+              pageBreakAfter: !isLastPage ? 'always' : 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+            data-can-fit-one-page={!fitOnePage && pages.length > 1 ? '1' : undefined}
           >
-            <div />
-            <div className="text-center">
-              <h2
-                style={{ fontFamily: MOUL_FONT }}
-                className="text-[11pt] font-normal whitespace-nowrap"
-              >
-                បញ្ជីពិន្ទុសិស្សថ្នាក់ទី {cls.name}
-              </h2>
-              <AcademicYearLine academicYear={cls.academicYear} />
-            </div>
+            <div data-fit-body className={fitOnePage ? 'flex flex-col' : 'flex flex-col flex-1'}>
+              <div>
+                {isFirstPage ? (
+                  <>
+                    <DocumentHeader profile={profile} compact />
 
-            <div className="flex justify-end">
-              <table className="border-collapse text-[8.5pt]">
-                <thead>
-                  <tr>
-                    <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
-                      ប្រុស
-                    </th>
-                    <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
-                      ស្រី
-                    </th>
-                    <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
-                      សរុប
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="border border-black px-2 py-0.5 text-center font-bold">
-                      {fmt(maleCount)}
-                    </td>
-                    <td className="border border-black px-2 py-0.5 text-center font-bold">
-                      {fmt(femaleCount)}
-                    </td>
-                    <td className="border border-black px-2 py-0.5 text-center font-bold">
-                      {fmt(activeStudents.length)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                    <div
+                      className="grid items-start mb-1.5"
+                      style={{ gridTemplateColumns: '1fr auto 1fr' }}
+                    >
+                      <div />
+                      <div className="text-center">
+                        <h2
+                          style={{ fontFamily: MOUL_FONT }}
+                          className="text-[11pt] font-normal whitespace-nowrap"
+                        >
+                          បញ្ជីពិន្ទុសិស្សថ្នាក់ទី {cls.name}
+                        </h2>
+                        <AcademicYearLine academicYear={cls.academicYear} />
+                      </div>
+
+                      <div className="flex justify-end">
+                        <table className="border-collapse text-[8.5pt]">
+                          <thead>
+                            <tr>
+                              <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
+                                ប្រុស
+                              </th>
+                              <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
+                                ស្រី
+                              </th>
+                              <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
+                                សរុប
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td className="border border-black px-2 py-0.5 text-center font-bold">
+                                {fmt(maleCount)}
+                              </td>
+                              <td className="border border-black px-2 py-0.5 text-center font-bold">
+                                {fmt(femaleCount)}
+                              </td>
+                              <td className="border border-black px-2 py-0.5 text-center font-bold">
+                                {fmt(total)}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="text-[10.5pt] mb-2">
+                      មុខវិជ្ជា៖{' '}
+                      {trimmedSubject ? (
+                        <strong>{trimmedSubject}</strong>
+                      ) : (
+                        <span>……………………………</span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-[10pt] mb-2" style={{ fontFamily: MOUL_FONT }}>
+                    បញ្ជីពិន្ទុសិស្សថ្នាក់ទី {cls.name}
+                    {trimmedSubject ? ` — ${trimmedSubject}` : ''}
+                  </div>
+                )}
+
+                {renderTable(page.items, page.startIndex)}
+              </div>
+
+              {isLastPage ? (
+                <div style={{ marginTop: '2.5mm' }}>
+                  <DocumentSignature
+                    profile={profile}
+                    signOptions={effectiveSignOptions}
+                    teacherTitle="គ្រូមុខវិជ្ជា"
+                    teacherName=""
+                    hideTeacherSignature
+                    fontSizePt={9.5}
+                    gapMm={signGapMm}
+                    middle={
+                      pages.length > 1 && (
+                        <div className="text-[8.5pt] text-slate-500">
+                          ទំព័រ {fmt(pageIdx + 1)} / {fmt(pages.length)}
+                        </div>
+                      )
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="mt-auto text-center text-[8.5pt] text-slate-500 pt-2">
+                  ទំព័រ {fmt(pageIdx + 1)} / {fmt(pages.length)}
+                </div>
+              )}
             </div>
           </div>
-
-          <div className="text-[10.5pt] mb-2">
-            មុខវិជ្ជា៖{' '}
-            {trimmedSubject ? <strong>{trimmedSubject}</strong> : <span>……………………………</span>}
-          </div>
-
-          <table
-            className="w-full table-fixed border-collapse"
-            style={{ fontSize: `${isDense ? 8.0 : 8.8}pt` }}
-          >
-            <colgroup>
-              <col style={{ width: '8mm' }} />
-              <col style={{ width: '44mm' }} />
-              <col style={{ width: '9mm' }} />
-              <col style={{ width: '15mm' }} />
-              <col style={{ width: '19mm' }} />
-              <col style={{ width: '8mm' }} />
-              <col style={{ width: '44mm' }} />
-              <col style={{ width: '9mm' }} />
-              <col style={{ width: '15mm' }} />
-              <col style={{ width: '19mm' }} />
-            </colgroup>
-            <thead>
-              <tr className="bg-slate-100">
-                {renderHalfHeaders(true)}
-                {renderHalfHeaders(false)}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: rowsPerHalf }, (_, idx) => {
-                const left = leftStudents[idx];
-                const right = rightStudents[idx];
-                return (
-                  <tr key={left?.id ?? left?.studentId ?? idx} style={{ height: `${rowMm}mm` }}>
-                    {renderHalfCells(left, idx + 1, true)}
-                    {renderHalfCells(right, rowsPerHalf + idx + 1, false)}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div style={{ marginTop: '2.5mm' }}>
-          <DocumentSignature
-            profile={profile}
-            signOptions={effectiveSignOptions}
-            teacherTitle="គ្រូមុខវិជ្ជា"
-            teacherName=""
-            hideTeacherSignature
-            fontSizePt={9.5}
-            gapMm={signGapMm}
-          />
-        </div>
-      </div>
+        );
+      })}
     </div>
   );
 };

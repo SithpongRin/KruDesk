@@ -418,6 +418,11 @@ export interface PdfExportOptions {
   pixelRatio?: number;
   /** Show «មើលមុន» before downloading (default true). */
   preview?: boolean;
+  /**
+   * Start with «បង្រួមដាក់ក្នុង ១ ទំព័រ» turned on (the toggle stays in the preview). The caller must
+   * already have rendered the sheet in fit mode (`usePrintLayoutStore.fitOnePage = true`).
+   */
+  defaultFitOnePage?: boolean;
 }
 
 /** Rasterizes each print page once (html-to-image, white background). */
@@ -562,13 +567,26 @@ export async function exportPrintNodesToPdf(
   const usePreview = options.preview !== false;
   const [pageWidthMm, pageHeightMm] = getPageDimensionsMm(pageSize, orientation);
 
-  // Always start in normal multi-page mode unless explicitly set otherwise.
-  usePrintLayoutStore.getState().setFitOnePage(false);
+  // Always start in normal multi-page mode unless the caller asks for fit-to-1-page by default.
+  const startFit = usePreview && options.defaultFitOnePage === true;
+  usePrintLayoutStore.getState().setFitOnePage(startFit);
 
   try {
     await ensurePrintFontsReady();
     const stageRoot = usePreview ? findPrintStageContainer(pageElements) : null;
-    const canFitOnePage = usePreview && detectCanFitOnePage(pageElements, stageRoot);
+    const canFitOnePage =
+      usePreview && (startFit || detectCanFitOnePage(pageElements, stageRoot));
+
+    let startMinFitScale = 1;
+    let startMinPrintedFontPt: number | undefined;
+    if (startFit) {
+      const { fitPageToOnePage } = await import('../print/fitOnePage');
+      for (const node of pageElements) {
+        const { scale } = fitPageToOnePage(node);
+        if (scale < startMinFitScale) startMinFitScale = scale;
+      }
+      startMinPrintedFontPt = measureMinPrintedFontPt(pageElements);
+    }
 
     let activeCaptured = usePreview
       ? captureSealMetadataFromDom(pageElements, pageWidthMm, pageHeightMm)
@@ -707,8 +725,9 @@ export async function exportPrintNodesToPdf(
         initialTeacherSignatureOffsetXMm: initialTeacherOffsetXMm,
         initialTeacherSignatureOffsetYMm: initialTeacherOffsetYMm,
         canFitOnePage,
-        fitOnePage: false,
-        minFitScale: 1,
+        fitOnePage: startFit,
+        minFitScale: startMinFitScale,
+        minPrintedFontPt: startMinPrintedFontPt,
         onToggleFitOnePage: handleToggleFitOnePage,
       });
       if (!outcome.download) return null;
