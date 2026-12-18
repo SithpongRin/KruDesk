@@ -46,6 +46,7 @@ import { isSealImage, type SealImage } from '../../utils/directorSeal';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
+import { AppleSelect } from '../../components/common/AppleSelect';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AppleModal } from '../../components/common/AppleModal';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
@@ -499,18 +500,13 @@ export const BranchCommitteeView: React.FC<BranchCommitteeViewProps> = ({ profil
           actions={
             <>
               {classes.length > 1 && (
-                <select
+                <AppleSelect
                   aria-label="ជ្រើសរើសថ្នាក់"
-                  value={currentClass.id ?? ''}
-                  onChange={(e) => setSelectedClassId(Number(e.target.value))}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12]"
-                >
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                      ថ្នាក់ {cls.name}
-                    </option>
-                  ))}
-                </select>
+                  value={currentClass.id ?? null}
+                  options={classes.map((cls) => ({ value: cls.id as number, label: `ថ្នាក់ ${cls.name}` }))}
+                  onChange={(v) => setSelectedClassId(v)}
+                  className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+                />
               )}
 
               <AppleSegmentedControl<ViewTab>

@@ -29,6 +29,7 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { DocumentSignDialog } from '../../components/common/DocumentSignDialog';
 import { PrintPortal } from '../../components/common/PrintPortal';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { AppleSelect } from '../../components/common/AppleSelect';
 import type { DocumentSignOptions } from '../../print/DocumentSignature';
 import {
   StudentReportSheet,
@@ -374,18 +375,13 @@ export const ReportCardsView: React.FC<ReportCardsViewProps> = ({ profile }) => 
         actions={
           <>
             {classes.length > 1 && (
-              <select
+              <AppleSelect
                 aria-label="ជ្រើសរើសថ្នាក់"
-                value={currentClass.id ?? ''}
-                onChange={(e) => setSelectedClassId(Number(e.target.value))}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              >
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.id} className="dark:bg-[#1c1c1e]">
-                    ថ្នាក់ {cls.name}
-                  </option>
-                ))}
-              </select>
+                value={currentClass.id ?? null}
+                options={classes.map((cls) => ({ value: cls.id as number, label: `ថ្នាក់ ${cls.name}` }))}
+                onChange={(v) => setSelectedClassId(v)}
+                className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+              />
             )}
 
             <AppleSegmentedControl<ReportCardPeriodMode>
@@ -400,36 +396,28 @@ export const ReportCardsView: React.FC<ReportCardsViewProps> = ({ profile }) => 
             />
 
             {periodMode === 'monthly' && (
-              <select
+              <AppleSelect
                 aria-label="ជ្រើសរើសខែ"
                 value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              >
-                {(academicMonthOptions.includes(selectedMonth)
+                options={(academicMonthOptions.includes(selectedMonth)
                   ? academicMonthOptions
                   : [selectedMonth, ...academicMonthOptions]
-                ).map((ym) => (
-                  <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
-                    {formatKhmerMonthYear(ym, useKhmerNumerals)}
-                  </option>
-                ))}
-              </select>
+                ).map((ym) => ({ value: ym, label: formatKhmerMonthYear(ym, useKhmerNumerals) }))}
+                onChange={(v) => setSelectedMonth(v)}
+                className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+              />
             )}
 
-            <select
+            <AppleSelect<ReportOrderMode>
               aria-label="លំដាប់ទំព័រ"
               value={orderMode}
-              onChange={(e) => setOrderMode(e.target.value as ReportOrderMode)}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-            >
-              <option value="rank" className="dark:bg-[#1c1c1e]">
-                តាមចំណាត់ថ្នាក់
-              </option>
-              <option value="class" className="dark:bg-[#1c1c1e]">
-                តាមលេខរៀងថ្នាក់
-              </option>
-            </select>
+              options={[
+                { value: 'rank', label: 'តាមចំណាត់ថ្នាក់' },
+                { value: 'class', label: 'តាមលេខរៀងថ្នាក់' },
+              ]}
+              onChange={(v) => setOrderMode(v)}
+              className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+            />
 
             <AppleButton
               variant="secondary"

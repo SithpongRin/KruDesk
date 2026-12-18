@@ -69,6 +69,7 @@ import { buildExportFileName } from '../../lib/exportFilename';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
+import { AppleSelect } from '../../components/common/AppleSelect';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
@@ -1470,21 +1471,16 @@ export const ScoresView: React.FC<ScoresViewProps> = ({ profile }) => {
                   >
                     ខែបញ្ចូលពិន្ទុ៖
                   </label>
-                  <select
-                    id="scores-month-select"
+                  <AppleSelect
+                    aria-label="ខែបញ្ចូលពិន្ទុ"
                     value={selectedMonth}
-                    onChange={(e) => void handleChangeMonth(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-                  >
-                    {(academicMonthOptions.includes(selectedMonth)
+                    options={(academicMonthOptions.includes(selectedMonth)
                       ? academicMonthOptions
                       : [selectedMonth, ...academicMonthOptions]
-                    ).map((ym) => (
-                      <option key={ym} value={ym} className="dark:bg-[#1c1c1e]">
-                        {formatKhmerMonthYear(ym, useKhmerNumerals)}
-                      </option>
-                    ))}
-                  </select>
+                    ).map((ym) => ({ value: ym, label: formatKhmerMonthYear(ym, useKhmerNumerals) }))}
+                    onChange={(v) => void handleChangeMonth(v)}
+                    className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+                  />
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
