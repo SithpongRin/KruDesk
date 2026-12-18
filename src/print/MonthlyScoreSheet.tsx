@@ -59,7 +59,7 @@ const LANDSCAPE_COMPACT_ROWS = 25;
  * 20 mm otherwise.
  */
 function signLayoutForRows(isPortrait: boolean, rows: number) {
-  if (isPortrait) return { gapMm: 20, fontPt: 10.5, marginTopMm: 1.5, ptMm: undefined };
+  if (isPortrait) return { gapMm: 20, fontPt: 10.5, marginTopMm: 5, ptMm: undefined };
   if (rows > LANDSCAPE_DENSE_ROWS) return { gapMm: 14, fontPt: 7.8, marginTopMm: 0, ptMm: 0.8 };
   if (rows > 35) return { gapMm: 14, fontPt: 9.5, marginTopMm: 0, ptMm: 0.8 };
   if (rows > LANDSCAPE_COMPACT_ROWS) return { gapMm: 16, fontPt: 9.5, marginTopMm: 0, ptMm: 1.2 };
@@ -95,6 +95,15 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
     useKhmerDigits ? toKhmerNumerals(val) : toArabicNumerals(String(val));
   // «បង្រួមដាក់ក្នុង ១ ទំព័រ»: every row on one page, scaled to fit by fitPageToOnePage.
   const fitOnePage = usePrintLayoutStore((s) => s.fitOnePage);
+  const isPortrait = orientation === 'portrait';
+  // Portrait follows the teacher's paper sample (Siemreap body, light blue header, red rank column).
+  const cellBorder = isPortrait ? 'border border-[#9db0c6]' : 'border border-black';
+  const headerCellBg = isPortrait ? 'bg-[#e1e8ef]' : 'bg-slate-100';
+  const colNumRowBg = isPortrait ? 'bg-[#f0f5f8]' : 'bg-slate-50';
+  const pageFontFamily = isPortrait
+    ? "'Siemreap', 'Khmer OS Siemreap', 'Battambang', sans-serif"
+    : "'Battambang', 'Khmer OS Battambang', sans-serif";
+  const MOUL_FONT = "'Moul', 'Khmer OS Muol Light', serif";
 
   const sortedSubjects = sortSubjects(cls.subjects).filter(isSubjectActive);
   const headerSpans = buildSubjectHeaderSpans(sortedSubjects);
@@ -134,30 +143,36 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
           ])
         );
 
-        const isPortrait = orientation === 'portrait';
         const pageWidthMm = isPortrait ? 210 : 297;
         const pageHeightMm = isPortrait ? 297 : 210;
         const denseRows = isPortrait ? 39 : LANDSCAPE_DENSE_ROWS;
         const compactRows = isPortrait ? 30 : LANDSCAPE_COMPACT_ROWS;
         const padVMm = isPortrait ? 4 : activeStudents.length > denseRows ? 1.6 : 2.5;
-        const padHMm = isPortrait ? 5 : 6;
+        const padHMm = isPortrait ? 10 : 6;
         const innerWidthMm = pageWidthMm - padHMm * 2;
 
         const hasLongStudentId = activeStudents.some((s) => (s.studentId || '').length > 8);
         const cols = isPortrait
-          ? hasLongStudentId
-            ? { no: 6, id: 19.5, name: 31, sex: 5.5, total: 10, avg: 10, rank: 9, note: 11 }
-            : { no: 6, id: 12.5, name: 34, sex: 5.5, total: 10, avg: 10, rank: 9, note: 13 }
+          ? {
+              no: 6,
+              id: hasLongStudentId ? 21 : 13,
+              name: hasLongStudentId ? 31 : 35,
+              sex: 5.5,
+              total: 9,
+              avg: 9,
+              rank: 9,
+              note: 11,
+            }
           : hasLongStudentId
             ? { no: 6.5, id: 22, name: 41, sex: 6, total: 11, avg: 11, rank: 10, note: 16.5 }
             : { no: 6.5, id: 17, name: 42, sex: 6, total: 11, avg: 11, rank: 10, note: 18.5 };
 
         const denseSingleRowMm = isPortrait
           ? activeStudents.length > denseRows
-            ? 4.1
+            ? 3.9
             : activeStudents.length > compactRows
-              ? 4.4
-              : 4.8
+              ? 4.6
+              : 5.0
           : activeStudents.length > denseRows
             ? 2.95
             : activeStudents.length > compactRows
@@ -230,8 +245,8 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
             ? tierRows > denseRows
               ? 3.9
               : tierRows > compactRows
-                ? 4.4
-                : 4.8
+                ? 4.6
+                : 5.0
             : tierRows > denseRows
               ? 3.15
               : tierRows > compactRows
@@ -241,8 +256,8 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
             ? tierRows > denseRows
               ? 7.0
               : subjectCount > 13
-                ? 7.5
-                : 8.4
+                ? 7.4
+                : 8.0
             : tierRows > denseRows
               ? 7.0
               : tierRows > compactRows
@@ -258,8 +273,8 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
           const groupHeaderMm = isPortrait ? 4.4 : tierRows > denseRows ? 2.8 : 3.2;
           const headerFontPt = isPortrait
             ? subjectCount > 13
-              ? 7.0
-              : 7.6
+              ? 6.9
+              : 7.4
             : tierRows > denseRows
               ? 7.0
               : tierRows > compactRows
@@ -267,8 +282,8 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                 : 8.2;
           const baseIdFontPt = isPortrait
             ? subjectCount > 13
-              ? 7.5
-              : 7.8
+              ? 7.0
+              : 7.6
             : tierRows > denseRows
               ? 7.0
               : tierRows > compactRows
@@ -291,7 +306,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                 boxSizing: 'border-box',
                 backgroundColor: '#ffffff',
                 color: '#000000',
-                fontFamily: "'Battambang', 'Khmer OS Battambang', sans-serif",
+                fontFamily: pageFontFamily,
                 pageBreakAfter: !isVeryLastPage ? 'always' : 'auto',
                 display: 'flex',
                 flexDirection: 'column',
@@ -301,61 +316,95 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
               <div data-fit-body className={fitOnePage ? 'flex flex-col' : 'flex flex-col flex-1'}>
               <div>
                 {/* Header */}
-                <div className={`flex items-center justify-between ${tierRows > denseRows ? 'mb-0.5' : 'mb-1'} gap-2`}>
-                  <div
-                    className={`${
-                      isPortrait ? 'text-[8.5pt] gap-x-2.5' : 'text-[9.5pt] gap-x-3'
-                    } flex flex-wrap items-center`}
-                  >
-                    <span>
-                      <strong className="font-bold">{profile.schoolName}</strong>
-                    </span>
-                    <span>
-                      ថ្នាក់ទី <strong>{cls.name}</strong>
-                    </span>
-                    <span>
-                      ឆ្នាំសិក្សា <strong>{fmt(cls.academicYear)}</strong>
-                    </span>
+                {isPortrait ? (
+                  // Paper sample: one centred line of title text with the class count box at the right.
+                  <div className="flex items-start justify-between mb-1.5 gap-2">
+                    <div
+                      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10pt] leading-snug"
+                      style={{ fontFamily: MOUL_FONT }}
+                    >
+                      <span>{profile.schoolName}</span>
+                      <span>ថ្នាក់ទី {fmt(cls.name)}</span>
+                      <span>{sheet.title}</span>
+                      <span>
+                        ឆ្នាំសិក្សា{' '}
+                        <span style={{ fontFamily: pageFontFamily }}>{fmt(cls.academicYear)}</span>
+                      </span>
+                    </div>
+                    <table
+                      className="border-collapse text-[7.5pt] shrink-0"
+                      style={{ border: '1px solid #1e293a' }}
+                    >
+                      <thead>
+                        <tr>
+                          <th className="border border-[#1e293a] bg-[#e1e8ef] px-2 py-0.5 font-bold">ប្រុស</th>
+                          <th className="border border-[#1e293a] bg-[#e1e8ef] px-2 py-0.5 font-bold">ស្រី</th>
+                          <th className="border border-[#1e293a] bg-[#e1e8ef] px-2 py-0.5 font-bold">សរុប</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td className="border border-[#1e293a] px-2 py-0.5 text-center font-bold">
+                            {fmt(maleCount)}
+                          </td>
+                          <td className="border border-[#1e293a] px-2 py-0.5 text-center font-bold">
+                            {fmt(femaleCount)}
+                          </td>
+                          <td className="border border-[#1e293a] px-2 py-0.5 text-center font-bold">
+                            {fmt(activeStudents.length)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
+                ) : (
+                  <div className={`flex items-center justify-between ${tierRows > denseRows ? 'mb-0.5' : 'mb-1'} gap-2`}>
+                    <div className="text-[9.5pt] gap-x-3 flex flex-wrap items-center">
+                      <span>
+                        <strong className="font-bold">{profile.schoolName}</strong>
+                      </span>
+                      <span>
+                        ថ្នាក់ទី <strong>{cls.name}</strong>
+                      </span>
+                      <span>
+                        ឆ្នាំសិក្សា <strong>{fmt(cls.academicYear)}</strong>
+                      </span>
+                    </div>
 
-                  <div
-                    style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
-                    className={`${isPortrait ? 'text-[10.5pt]' : 'text-[11.5pt]'} shrink-0`}
-                  >
-                    {sheet.title}
+                    <div style={{ fontFamily: MOUL_FONT }} className="text-[11.5pt] shrink-0">
+                      {sheet.title}
+                    </div>
+
+                    <table className="border-collapse text-[8.2pt] shrink-0">
+                      <thead>
+                        <tr>
+                          <th className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} bg-slate-100 font-bold`}>
+                            ប្រុស
+                          </th>
+                          <th className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} bg-slate-100 font-bold`}>
+                            ស្រី
+                          </th>
+                          <th className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} bg-slate-100 font-bold`}>
+                            សរុប
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} text-center font-bold`}>
+                            {fmt(maleCount)}
+                          </td>
+                          <td className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} text-center font-bold`}>
+                            {fmt(femaleCount)}
+                          </td>
+                          <td className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} text-center font-bold`}>
+                            {fmt(activeStudents.length)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
-
-                  <table
-                    className={`border-collapse ${isPortrait ? 'text-[7.5pt]' : 'text-[8.2pt]'} shrink-0`}
-                  >
-                    <thead>
-                      <tr>
-                        <th className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} bg-slate-100 font-bold`}>
-                          ប្រុស
-                        </th>
-                        <th className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} bg-slate-100 font-bold`}>
-                          ស្រី
-                        </th>
-                        <th className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} bg-slate-100 font-bold`}>
-                          សរុប
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} text-center font-bold`}>
-                          {fmt(maleCount)}
-                        </td>
-                        <td className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} text-center font-bold`}>
-                          {fmt(femaleCount)}
-                        </td>
-                        <td className={`border border-black px-1.5 ${tierRows > denseRows ? 'py-0' : 'py-0.5'} text-center font-bold`}>
-                          {fmt(activeStudents.length)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                )}
 
                 {/* Score Table */}
                 <table
@@ -365,34 +414,35 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                     fontSize: `${fontSizePt}pt`,
                     tableLayout: 'fixed',
                     lineHeight: tierRows > denseRows ? 1.1 : 1.15,
+                    ...(isPortrait ? { border: '1.5px solid #1e293a' } : {}),
                   }}
                 >
                   <thead>
-                    <tr className="bg-slate-100">
+                    <tr className={headerCellBg}>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black text-center font-bold"
+                        className={`${cellBorder} text-center font-bold`}
                         style={{ width: `${cols.no}mm` }}
                       >
                         ល.រ
                       </th>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black text-center font-bold"
+                        className={`${cellBorder} text-center font-bold`}
                         style={{ width: `${cols.id}mm` }}
                       >
                         អត្តលេខ
                       </th>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black px-1.5 text-left font-bold"
+                        className={`${cellBorder} px-1.5 text-left font-bold`}
                         style={{ width: `${cols.name}mm` }}
                       >
                         គោត្តនាម និងនាម
                       </th>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black text-center font-bold"
+                        className={`${cellBorder} text-center font-bold`}
                         style={{ width: `${cols.sex}mm` }}
                       >
                         ភេទ
@@ -403,7 +453,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                           <th
                             key={span.key}
                             colSpan={span.subjects.length}
-                            className="border border-black text-center font-bold px-0.5 py-0"
+                            className={`${cellBorder} text-center font-bold px-0.5 py-0`}
                             style={{ fontSize: `${headerFontPt}pt`, height: `${groupHeaderMm}mm` }}
                           >
                             {span.group}
@@ -412,7 +462,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                           <th
                             key={span.key}
                             rowSpan={hasAnyGroup ? 2 : 1}
-                            className="border border-black p-0 align-middle"
+                            className={`${cellBorder} p-0 align-middle`}
                             style={{ width: `${subjectColWidthMm}mm` }}
                           >
                             <RotatedHeaderText
@@ -427,7 +477,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
 
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black p-0 align-middle"
+                        className={`${cellBorder} p-0 align-middle`}
                         style={{ width: `${cols.total}mm` }}
                       >
                         <RotatedHeaderText
@@ -439,7 +489,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                       </th>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black p-0 align-middle"
+                        className={`${cellBorder} p-0 align-middle`}
                         style={{ width: `${cols.avg}mm` }}
                       >
                         <RotatedHeaderText
@@ -451,7 +501,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                       </th>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black p-0 align-middle"
+                        className={`${cellBorder} ${isPortrait ? 'bg-[#fde1e1] text-[#c62828]' : ''} p-0 align-middle`}
                         style={{ width: `${cols.rank}mm` }}
                       >
                         <RotatedHeaderText
@@ -463,22 +513,31 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                       </th>
                       <th
                         rowSpan={hasAnyGroup ? 2 : 1}
-                        className="border border-black text-center font-bold px-0.5"
+                        className={`${cellBorder} ${isPortrait ? 'p-0 align-middle' : 'text-center font-bold px-0.5'}`}
                         style={{ width: `${cols.note}mm`, fontSize: `${Math.max(7.0, headerFontPt - 0.2)}pt` }}
                       >
-                        សេចក្ដីផ្សេងៗ
+                        {isPortrait ? (
+                          <RotatedHeaderText
+                            text="សេចក្ដីផ្សេងៗ"
+                            heightMm={hasAnyGroup ? headerHeightMm + groupHeaderMm : headerHeightMm}
+                            widthMm={cols.note - 0.8}
+                            fontSizePt={Math.max(7.0, headerFontPt - 0.2)}
+                          />
+                        ) : (
+                          'សេចក្ដីផ្សេងៗ'
+                        )}
                       </th>
                     </tr>
 
                     {hasAnyGroup && (
-                      <tr className="bg-slate-100">
+                      <tr className={headerCellBg}>
                         {headerSpans
                           .filter((sp) => sp.subjects.length > 1 && sp.group)
                           .flatMap((sp) => sp.subjects)
                           .map((subj) => (
                             <th
                               key={subj.id}
-                              className="border border-black p-0 align-middle"
+                              className={`${cellBorder} p-0 align-middle`}
                               style={{ width: `${subjectColWidthMm}mm` }}
                             >
                               <RotatedHeaderText
@@ -494,22 +553,22 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
 
                     {/* Paper-form subject column numbers: grouped spans share one merged number */}
                     <tr
-                      className="bg-slate-50"
+                      className={colNumRowBg}
                       style={{ height: tierRows > denseRows ? '2.8mm' : '3.4mm', fontSize: `${Math.max(7.0, fontSizePt - 0.5)}pt` }}
                     >
-                      <th colSpan={4} className="border border-black text-center px-1.5 font-medium">
+                      <th colSpan={4} className={`${cellBorder} text-center px-1.5 font-medium`}>
                         លេខរៀងមុខវិជ្ជា
                       </th>
                       {columnNumbers.map((colNum) => (
                         <th
                           key={colNum.key}
                           colSpan={colNum.colSpan}
-                          className="border border-black text-center font-bold"
+                          className={`${cellBorder} text-center font-bold`}
                         >
                           {colNum.columnNumber !== null ? fmt(colNum.columnNumber) : ''}
                         </th>
                       ))}
-                      <th colSpan={4} className="border border-black text-center font-normal">
+                      <th colSpan={4} className={`${cellBorder} text-center font-normal`}>
                         /{fmt(scoreConfig.scale)}
                       </th>
                     </tr>
@@ -530,19 +589,30 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                           key={student.id ?? rowNum}
                           style={{ height: `${rowHeightMm}mm` }}
                         >
-                          <td className="border border-black text-center p-0">
+                          <td className={`${cellBorder} text-center p-0`}>
                             {fmt(rowNum)}
                           </td>
                           <td
-                            className="border border-black text-center font-mono px-0.5 py-0"
+                            className={`${cellBorder} text-center ${isPortrait ? '' : 'font-mono'} px-0.5 py-0`}
                             style={{ fontSize: `${idFontPt}pt` }}
                           >
-                            <FitText text={fmt(student.studentId)} basePt={idFontPt} minPt={6.0} lineHeight={tightCells ? 1.12 : 1.25} />
+                            {isPortrait ? (
+                              <FitText
+                                text={fmt(student.studentId)}
+                                basePt={idFontPt}
+                                minPt={6.0}
+                                wrapMinPt={5.0}
+                                maxLines={1}
+                                lineHeight={1.15}
+                              />
+                            ) : (
+                              <FitText text={fmt(student.studentId)} basePt={idFontPt} minPt={6.0} lineHeight={tightCells ? 1.12 : 1.25} />
+                            )}
                           </td>
-                          <td className="border border-black px-1.5 py-0 font-medium">
+                          <td className={`${cellBorder} px-1.5 py-0 font-medium`}>
                             <FitText text={student.nameKm} basePt={fontSizePt} minPt={6.0} lineHeight={tightCells ? 1.12 : 1.25} />
                           </td>
-                          <td className="border border-black text-center p-0">
+                          <td className={`${cellBorder} text-center p-0`}>
                             {student.gender === 'ប្រុស' ? 'ប' : 'ស'}
                           </td>
 
@@ -551,7 +621,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                             return (
                               <td
                                 key={`${student.id}-${subj.id}`}
-                                className="border border-black text-center p-0"
+                                className={`${cellBorder} text-center p-0`}
                               >
                                 {typeof val === 'number' && !Number.isNaN(val)
                                   ? fmt(
@@ -564,7 +634,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                             );
                           })}
 
-                          <td className="border border-black text-center font-semibold p-0">
+                          <td className={`${cellBorder} text-center font-semibold p-0`}>
                             {ranked?.total !== null && ranked?.total !== undefined
                               ? fmt(
                                   Number.isInteger(ranked.total)
@@ -574,7 +644,7 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                               : ''}
                           </td>
                           <td
-                            className={`border border-black text-center font-semibold ${
+                            className={`${cellBorder} text-center font-semibold ${
                               ranked?.passed === false ? 'text-red-700' : ''
                             }`}
                           >
@@ -582,13 +652,17 @@ export const MonthlyScoreSheet: React.FC<MonthlyScoreSheetProps> = ({
                               ? fmt(formatAverage(ranked.average, scoreConfig.averageDecimalMode))
                               : ''}
                           </td>
-                          <td className="border border-black text-center font-bold">
+                          <td
+                            className={`${cellBorder} text-center font-bold ${
+                              isPortrait ? 'text-[#d32f2f]' : ''
+                            }`}
+                          >
                             {ranked?.rank !== null && ranked?.rank !== undefined
                               ? fmt(ranked.rank)
                               : ''}
                           </td>
                           <td
-                            className="border border-black px-1"
+                            className={`${cellBorder} px-1`}
                             style={{ fontSize: `${idFontPt}pt` }}
                           >
                             <FitText text={note} basePt={idFontPt} minPt={5.5} lineHeight={tightCells ? 1.12 : 1.25} />

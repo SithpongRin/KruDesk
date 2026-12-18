@@ -225,6 +225,69 @@ describe('MonthlyScoreSheet & SemesterSheet active subject filtering and layout'
     expect(firstRowCells.length).toBe(4 + activeSubjects.length + 4);
   });
 
+  it('portrait MonthlyScoreSheet matches the teacher sample: Siemreap title line, single-line IDs, light-blue header, red rank column', () => {
+    const cls = makeClass();
+    const students = makeStudents(39).map((st, idx) => ({
+      ...st,
+      studentId: `K D L -2026-${1161 + idx}`,
+    }));
+
+    const { container } = render(
+      <MonthlyScoreSheet
+        cls={cls}
+        students={students}
+        profile={TEST_PROFILE}
+        scoreConfig={DEFAULT_SCORE_CONFIG}
+        orientation="portrait"
+        sheets={[
+          {
+            id: '2026-12',
+            title: 'បញ្ជីពិន្ទុខែធ្នូ',
+            periodLabel: 'ខែ ធ្នូ ឆ្នាំ 2026',
+            monthKey: '2026-12',
+            scoresByStudent: new Map(),
+          },
+        ]}
+      />
+    );
+
+    const pageEl = container.querySelector('[data-print-page]') as HTMLElement;
+    expect(pageEl.style.fontFamily).toContain('Siemreap');
+
+    // One Moul header line: school · class · month title · academic year, plus the right-hand count box.
+    const text = pageEl.textContent ?? '';
+    expect(text).toContain(TEST_PROFILE.schoolName);
+    expect(text).toContain('ថ្នាក់ទី 8A');
+    expect(text).toContain('បញ្ជីពិន្ទុខែធ្នូ');
+    expect(text).toContain('ឆ្នាំសិក្សា 2026-2027');
+    expect(text).toContain('ប្រុស');
+    expect(text).toContain('ស្រី');
+    expect(text).toContain('សរុប');
+
+    // Score table: dark outer frame, light blue header, red rank header cell.
+    const table = pageEl.querySelector('table.w-full') as HTMLElement;
+    expect(table.style.border).toContain('1.5px solid');
+    const rankTh = Array.from(table.querySelectorAll('thead th')).find((th) =>
+      th.textContent?.includes('ចំណាត់ថ្នាក់')
+    );
+    expect(rankTh?.className).toContain('bg-[#fde1e1]');
+    expect(rankTh?.className).toContain('text-[#c62828]');
+
+    // Body row: full student ID on one line (no monospace), rank number in red.
+    const firstRow = table.querySelectorAll('tbody tr')[0];
+    const cells = firstRow.querySelectorAll('td');
+    expect(cells[1].textContent).toBe('K D L -2026-1161');
+    expect(cells[1].className).not.toContain('font-mono');
+    const rankCell = cells[cells.length - 2];
+    expect(rankCell.className).toContain('text-[#d32f2f]');
+
+    // The note header is rotated in portrait like the sample.
+    const noteTh = Array.from(table.querySelectorAll('thead th')).find((th) =>
+      th.textContent?.includes('សេចក្ដីផ្សេងៗ')
+    );
+    expect(noteTh?.querySelector('div')).toBeTruthy();
+  });
+
   it('AttendanceSheet widens name column (44mm), puts month in title, centers footer label, and places larger signature right below table', () => {
     const cls = makeClass();
     const students = makeStudents(39);

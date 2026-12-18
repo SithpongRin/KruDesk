@@ -7,6 +7,7 @@ import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
 import { toLocalDateKey } from '../../../lib/khmerDate';
 import { ScoresView } from '../ScoresView';
+import * as pdfExportModule from '../../../services/pdfExport';
 import type { Profile, Subject } from '../../../types/domain';
 
 const TEST_PROFILE: Profile = {
@@ -180,5 +181,66 @@ describe('ScoresView Excel paste, validation & persistence', () => {
       expect(screen.queryByRole('button', { name: 'បោះពុម្ព' })).toBeNull();
     });
     printMock.mockRestore();
+  });
+
+  it('downloads the monthly score list as an A4 portrait PDF via the «ទាញយក PDF» button', async () => {
+    let capturedNodes: HTMLElement[] = [];
+    let capturedOptions: Record<string, unknown> = {};
+    const pdfSpy = vi
+      .spyOn(pdfExportModule, 'exportPrintNodesToPdf')
+      .mockImplementation(async (nodes, options) => {
+        capturedNodes = nodes;
+        capturedOptions = options as unknown as Record<string, unknown>;
+        return new Uint8Array([1, 2, 3]);
+      });
+
+    const classId = await db.classes.add({
+      name: '7A',
+      gradeLevel: 7,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects: TEST_SUBJECTS,
+      createdAt: Date.now(),
+    });
+    await db.students.add({
+      classId,
+      order: 1,
+      studentId: 'K D L -2026-1161',
+      nameKm: 'កែវ ម៉ាលី',
+      gender: 'ស្រី',
+      dateOfBirth: '01/01/2013',
+      status: 'active',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+
+    useAppStore.setState({
+      selectedClassId: classId,
+      selectedMonth: '2026-11',
+      useKhmerNumerals: false,
+    });
+
+    render(<ScoresView profile={TEST_PROFILE} />);
+    const pdfBtn = await screen.findByRole('button', { name: 'ទាញយក PDF' }, { timeout: 5000 });
+    await waitFor(() => expect((pdfBtn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(pdfBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/PDF/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'បង្កើតឯកសារ' }));
+
+    await waitFor(() => expect(pdfSpy).toHaveBeenCalledTimes(1));
+    expect(capturedOptions.orientation).toBe('portrait');
+    expect(capturedOptions.pageSize).toBe('A4');
+
+    const pageEl = capturedNodes[0];
+    expect(pageEl.style.width).toBe('210mm');
+    expect(pageEl.style.height).toBe('297mm');
+    expect(pageEl.style.fontFamily).toContain('Siemreap');
+    expect(pageEl.textContent).toContain('បញ្ជីពិន្ទុខែវិច្ឆិកា');
+    expect(pageEl.textContent).toContain('កែវ ម៉ាលី');
+    expect(pageEl.textContent).toContain('K D L -2026-1161');
+
+    pdfSpy.mockRestore();
   });
 });
