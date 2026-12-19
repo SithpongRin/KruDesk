@@ -13,6 +13,7 @@ const PNG =
 const toPngMock = vi.fn(async (_el: HTMLElement, _opts?: { filter?: (n: Node) => boolean }) => PNG);
 vi.mock('html-to-image', () => ({
   toPng: (el: HTMLElement, opts?: { filter?: (n: Node) => boolean }) => toPngMock(el, opts),
+  getFontEmbedCSS: async () => '',
 }));
 // JSDOM has no layout, so the real fit measures scale 1; a test can force a scale here.
 const fitOverride = vi.hoisted(() => ({ scale: null as number | null }));

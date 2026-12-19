@@ -34,6 +34,31 @@ const Dots: React.FC<{ w?: number; children?: React.ReactNode }> = ({ w = 28, ch
   </span>
 );
 
+/** The class / name / birth-date line: the only part of the sheet that changes from student to student. */
+const FillHeaderRow: React.FC<{ cls: SchoolClass; student: Student; fmt: (v: string | number) => string }> = ({
+  cls,
+  student,
+  fmt,
+}) => (
+    <div data-fill-dynamic className="flex items-end justify-between" style={{ marginBottom: '2mm', lineHeight: 1.7 }}>
+      <span>
+        <b>ថ្នាក់ទី៖</b> <Dots w={22}><span data-fill-class>{cls.name}</span></Dots>
+      </span>
+      <span>
+        <b>សិស្សឈ្មោះ៖</b> <Dots w={55}><span data-fill-name>{student.nameKm}</span></Dots>
+      </span>
+      <span>
+        <b>ភេទ៖</b> <Dots w={16} />
+      </span>
+      <span>
+        <b>ថ្ងៃ ខែ ឆ្នាំកំណើត៖</b> <Dots w={34}><span data-fill-dob>{student.dateOfBirth ? fmt(student.dateOfBirth) : ''}</span></Dots>
+      </span>
+      <span>
+        <b>លេខទូរស័ព្ទ៖</b> <Dots w={34} />
+      </span>
+    </div>
+);
+
 const FillPage: React.FC<{ cls: SchoolClass; profile: Profile; student: Student; fmt: (v: string | number) => string }> = ({
   cls,
   profile,
@@ -66,23 +91,7 @@ const FillPage: React.FC<{ cls: SchoolClass; profile: Profile; student: Student;
       <div className="text-center" style={{ fontFamily: MOUL, fontSize: '10.5pt', margin: '1mm 0 2mm' }}>
         ផែនការរៀនសូត្រសិក្សាប្រចាំឆ្នាំ របស់សិស្សម្នាក់ៗ
       </div>
-      <div className="flex items-end justify-between" style={{ marginBottom: '2mm', lineHeight: 1.7 }}>
-        <span>
-          <b>ថ្នាក់ទី៖</b> <Dots w={22}><span data-fill-class>{cls.name}</span></Dots>
-        </span>
-        <span>
-          <b>សិស្សឈ្មោះ៖</b> <Dots w={55}><span data-fill-name>{student.nameKm}</span></Dots>
-        </span>
-        <span>
-          <b>ភេទ៖</b> <Dots w={16} />
-        </span>
-        <span>
-          <b>ថ្ងៃ ខែ ឆ្នាំកំណើត៖</b> <Dots w={34}><span data-fill-dob>{student.dateOfBirth ? fmt(student.dateOfBirth) : ''}</span></Dots>
-        </span>
-        <span>
-          <b>លេខទូរស័ព្ទ៖</b> <Dots w={34} />
-        </span>
-      </div>
+      <FillHeaderRow cls={cls} student={student} fmt={fmt} />
 
       <table data-fill-grid style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '8pt' }}>
         <colgroup>
@@ -170,6 +179,31 @@ const FillPage: React.FC<{ cls: SchoolClass; profile: Profile; student: Student;
           </div>
         </div>
       </div>
+    </div>
+  );
+};
+
+/**
+ * Off-screen helper for the fast PDF export: just the changing header line of every student, same
+ * fonts and width as on the sheet, so the big grid is rasterized once and not once per student.
+ */
+export const StudentFillStrips: React.FC<{ cls: SchoolClass; students: Student[]; useKhmerDigits?: boolean }> = ({
+  cls,
+  students,
+  useKhmerDigits = true,
+}) => {
+  const fmt = (v: string | number) => (useKhmerDigits ? toKhmerNumerals(v) : toArabicNumerals(String(v)));
+  return (
+    <div className="text-black font-battambang">
+      {students.map((s) => (
+        <div
+          key={s.id ?? s.studentId}
+          data-fill-strip
+          style={{ width: '277mm', color: '#000', fontFamily: BATTAMBANG, fontSize: '9pt' }}
+        >
+          <FillHeaderRow cls={cls} student={s} fmt={fmt} />
+        </div>
+      ))}
     </div>
   );
 };

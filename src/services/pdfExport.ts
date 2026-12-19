@@ -423,6 +423,16 @@ export interface PdfExportOptions {
    * already have rendered the sheet in fit mode (`usePrintLayoutStore.fitOnePage = true`).
    */
   defaultFitOnePage?: boolean;
+  /** Called after each page is rasterized (done, total) so a long export can show progress. */
+  onProgress?: (done: number, total: number) => void;
+  /**
+   * Replaces the default page rasterizer (used by sheets with many identical big pages, see
+   * templatePageRender). Receives the pixel ratio and the progress callback.
+   */
+  pageRenderer?: (
+    pageElements: HTMLElement[],
+    ctx: { pixelRatio: number; onProgress?: (done: number, total: number) => void }
+  ) => Promise<string[]>;
 }
 
 /** Rasterizes each print page once (html-to-image, white background). */
@@ -430,13 +440,21 @@ export async function renderPrintNodesToPng(
   pageElements: HTMLElement[],
   pixelRatio = 3,
   omitDirectorSeal = false,
-  omitTeacherSignature = false
+  omitTeacherSignature = false,
+  onProgress?: (done: number, total: number) => void
 ): Promise<string[]> {
   if (pageElements.length === 0) {
     throw new Error('គ្មានទំព័រសម្រាប់បង្កើត PDF ទេ');
   }
   await ensurePrintFontsReady();
-  const { toPng } = await import('html-to-image');
+  const { toPng, getFontEmbedCSS } = await import('html-to-image');
+  // Embedding the web fonts is the slowest part of toPng; do it once and reuse it for every page.
+  let fontEmbedCSS: string | undefined;
+  try {
+    fontEmbedCSS = await getFontEmbedCSS(pageElements[0], { pixelRatio });
+  } catch {
+    fontEmbedCSS = undefined;
+  }
   // The interactive preview draws these on top of the page instead (and pdf-lib embeds them).
   const filter =
     omitDirectorSeal || omitTeacherSignature
@@ -448,15 +466,20 @@ export async function renderPrintNodesToPng(
           )
       : undefined;
   const pages: string[] = [];
+  onProgress?.(0, pageElements.length);
   for (const el of pageElements) {
     pages.push(
       await toPng(el, {
         pixelRatio,
         backgroundColor: '#ffffff',
         skipAutoScale: true,
+        ...(fontEmbedCSS !== undefined ? { fontEmbedCSS } : {}),
         ...(filter ? { filter } : {}),
       })
     );
+    onProgress?.(pages.length, pageElements.length);
+    // Let the browser paint and handle clicks between pages so a big class never freezes the app.
+    if (pageElements.length > 1) await new Promise<void>((r) => setTimeout(r, 0));
   }
   return pages;
 }
@@ -597,12 +620,18 @@ export async function exportPrintNodesToPdf(
     const hasTeacherAnchors = (cap: CapturedSealMetadata | null) =>
       Boolean(cap && cap.teacherAnchors.some((a) => a !== null));
 
-    let activePages = await renderPrintNodesToPng(
-      pageElements,
-      basePixelRatio,
-      usePreview && hasInteractiveAnchors(activeCaptured),
-      usePreview && hasTeacherAnchors(activeCaptured)
-    );
+    let activePages = options.pageRenderer
+      ? await options.pageRenderer(pageElements, {
+          pixelRatio: basePixelRatio,
+          onProgress: options.onProgress,
+        })
+      : await renderPrintNodesToPng(
+          pageElements,
+          basePixelRatio,
+          usePreview && hasInteractiveAnchors(activeCaptured),
+          usePreview && hasTeacherAnchors(activeCaptured),
+          options.onProgress
+        );
 
     let stampOutcome: PdfStampResult | undefined;
     let teacherOutcome: PdfTeacherSignResult | undefined;
