@@ -72,7 +72,7 @@ describe('dutyRoster lib', () => {
   });
 });
 
-import { toggleDutyBullet, continueDutyBulletOnEnter, parseDutyLine } from '../dutyRoster';
+import { convertDutyCodes, toggleDutyBullet, continueDutyBulletOnEnter, parseDutyLine } from '../dutyRoster';
 
 describe('duty bullets', () => {
   it('adds a bullet to the current line and toggles it off again', () => {
@@ -96,5 +96,22 @@ describe('duty bullets', () => {
     expect(r.text).toBe('● ក\n');
     expect(continueDutyBulletOnEnter('ក', 1, 1)).toBeNull();
     expect(parseDutyLine('■ ខ')).toEqual({ bullet: '■', text: 'ខ' });
+  });
+});
+
+describe('convertDutyCodes', () => {
+  it('converts both codes, never confusing the shared \\dot prefix', () => {
+    expect(convertDutyCodes('\\dotc').text).toBe('● ');
+    expect(convertDutyCodes('\\dotsq').text).toBe('■ ');
+    expect(convertDutyCodes('\\dots').text).toBe('\\dots');
+    expect(convertDutyCodes('\\dot').text).toBe('\\dot');
+  });
+  it('converts pasted text, reuses the space after a code and keeps the caret', () => {
+    const r = convertDutyCodes('\\dotc មួយ\n\\dotsq ពីរ', 8);
+    expect(r.text).toBe('● មួយ\n■ ពីរ');
+    expect(r.caret).toBe(r.text.indexOf('ម') + 2);
+  });
+  it('converts codes in saved text on load', () => {
+    expect(normalizeDutyRoster([{ studentId: null, role: '', duty: '\\dotc ក' }], [])[0].duty).toBe('● ក');
   });
 });
