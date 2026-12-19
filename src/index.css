@@ -651,11 +651,11 @@ select optgroup {
     background-color: rgba(255, 255, 255, 0.08);
   }
   /* footers (button area) match the body: transparent, only a thin divider */
-  html[data-ui='glass'] body .ui-modal :is(.bg-\[\#fafafc\], .dark\:bg-\[\#161618\]) {
+  html[data-ui='glass'] body .ui-modal :is(.bg-\[\#fafafc\], .dark\:bg-\[\#161618\], .ui-modal-footer) {
     background-color: transparent;
     border-color: rgba(255, 255, 255, 0.4);
   }
-  html[data-ui='glass'].dark body .ui-modal :is(.bg-\[\#fafafc\], .dark\:bg-\[\#161618\]) {
+  html[data-ui='glass'].dark body .ui-modal :is(.bg-\[\#fafafc\], .dark\:bg-\[\#161618\], .ui-modal-footer) {
     background-color: transparent;
     border-color: rgba(255, 255, 255, 0.1);
   }
