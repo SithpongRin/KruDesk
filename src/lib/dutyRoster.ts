@@ -88,3 +88,97 @@ export function remapDutyRosterStudentIds(
       typeof e.studentId === 'number' ? (studentIdMap.get(e.studentId) ?? e.studentId) : null,
   }));
 }
+
+/** Bullet marks the teacher can put at the start of a duty line. */
+export const DUTY_BULLETS = ['●', '■'] as const;
+export type DutyBullet = (typeof DUTY_BULLETS)[number];
+
+export interface DutyTextEdit {
+  text: string;
+  selStart: number;
+  selEnd: number;
+}
+
+const BULLET_PREFIX = /^([●■]) /;
+
+/** Splits a duty line into its bullet (if any) and the text after it. */
+export function parseDutyLine(line: string): { bullet: DutyBullet | null; text: string } {
+  const m = BULLET_PREFIX.exec(line);
+  return m ? { bullet: m[1] as DutyBullet, text: line.slice(m[0].length) } : { bullet: null, text: line };
+}
+
+/**
+ * Toggles a bullet at the start of the current line, or of every selected line.
+ * If all those lines already have this bullet it is removed; otherwise it is set (replacing the other bullet).
+ */
+export function toggleDutyBullet(
+  text: string,
+  selStart: number,
+  selEnd: number,
+  bullet: DutyBullet
+): DutyTextEdit {
+  const lines = text.split('\n');
+  const starts: number[] = [];
+  let pos = 0;
+  for (const l of lines) {
+    starts.push(pos);
+    pos += l.length + 1;
+  }
+  const lineAt = (offset: number) => {
+    let i = 0;
+    while (i + 1 < starts.length && starts[i + 1] <= offset) i++;
+    return i;
+  };
+  const first = lineAt(selStart);
+  let last = lineAt(selEnd);
+  if (selEnd > selStart && last > first && selEnd === starts[last]) last -= 1;
+
+  const allHave = lines.slice(first, last + 1).every((l) => parseDutyLine(l).bullet === bullet);
+  let delta = 0;
+  let startDelta = 0;
+  const next = lines.map((l, i) => {
+    if (i < first || i > last) return l;
+    const { text: body } = parseDutyLine(l);
+    const out = allHave ? body : `${bullet} ${body}`;
+    const d = out.length - l.length;
+    if (i === first) startDelta = d;
+    delta += d;
+    return out;
+  });
+  const clamp = (n: number) => Math.max(0, n);
+  return {
+    text: next.join('\n'),
+    selStart: clamp(selStart + startDelta),
+    selEnd: clamp(selEnd + delta),
+  };
+}
+
+/**
+ * Enter inside a bulleted line: continue the same bullet on the new line;
+ * Enter on an empty bullet line removes the bullet. Returns null when the browser's normal Enter should run.
+ */
+export function continueDutyBulletOnEnter(
+  text: string,
+  selStart: number,
+  selEnd: number
+): DutyTextEdit | null {
+  if (selStart !== selEnd) return null;
+  const lineStart = text.lastIndexOf('\n', selStart - 1) + 1;
+  const nl = text.indexOf('\n', selStart);
+  const lineEnd = nl === -1 ? text.length : nl;
+  const line = text.slice(lineStart, lineEnd);
+  const { bullet, text: body } = parseDutyLine(line);
+  if (!bullet) return null;
+  const prefixLen = 2;
+  if (body.trim() === '') {
+    return { text: text.slice(0, lineStart) + text.slice(lineEnd), selStart: lineStart, selEnd: lineStart };
+  }
+  if (selStart - lineStart < prefixLen) return null;
+  const insert = `\n${bullet} `;
+  const at = selStart;
+  return {
+    text: text.slice(0, at) + insert + text.slice(at),
+    selStart: at + insert.length,
+    selEnd: at + insert.length,
+  };
+}
