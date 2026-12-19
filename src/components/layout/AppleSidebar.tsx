@@ -72,6 +72,11 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'គណៈកម្មការថ្នាក់',
     icon: <UsersRound size={18} />,
   },
+  {
+    id: 'studentFillSheet',
+    label: 'ផែនការរៀនសូត្រសិស្ស',
+    icon: <FileText size={18} />,
+  },
   { id: 'settings', label: 'ការកំណត់', icon: <Settings size={18} /> },
 ];
 
@@ -111,7 +116,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     items: ['attendance', 'scores', 'subjectScoreEntry', 'monthlyResults', 'reportCards'],
   },
   { id: 'honors', label: 'កិត្តិយស និងរង្វាន់', items: ['honorRoll', 'certificates'] },
-  { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty', 'dutyRoster', 'classCommittee'] },
+  { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty', 'dutyRoster', 'classCommittee', 'studentFillSheet'] },
 ];
 
 export const NAV_BOTTOM_ITEMS: readonly ActiveView[] = ['adminUsers', 'settings'];

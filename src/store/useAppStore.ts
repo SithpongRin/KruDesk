@@ -19,6 +19,7 @@ export type ActiveView =
   | 'cleaningDuty'
   | 'dutyRoster'
   | 'classCommittee'
+  | 'studentFillSheet'
   | 'adminUsers'
   | 'settings';
 
