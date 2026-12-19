@@ -24,6 +24,9 @@ interface StudentFillSheetViewProps {
 }
 
 const ALL = 0;
+const BLANK = -1;
+/** The stand-in student for the blank sheet (nothing of it is printed). */
+const BLANK_STUDENT = { studentId: 'blank', nameKm: '', gender: '', status: 'active', classId: 0, order: 0 } as unknown as Student;
 
 export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ profile }) => {
   const { selectedClassId, setSelectedClassId, useKhmerNumerals, setActiveView, addToast } = useAppStore();
@@ -48,7 +51,12 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
   const [target, setTarget] = useState<number>(ALL);
   useEffect(() => setTarget(ALL), [currentClass?.id]);
   const chosen = useMemo(
-    () => (target === ALL ? activeStudents : activeStudents.filter((s) => s.id === target)),
+    () =>
+      target === BLANK
+        ? [BLANK_STUDENT]
+        : target === ALL
+          ? activeStudents
+          : activeStudents.filter((s) => s.id === target),
     [target, activeStudents]
   );
 
@@ -94,7 +102,12 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
       const pageNodes = Array.from(stage.querySelectorAll<HTMLElement>('[data-print-page]'));
       const stripNodes = Array.from(stage.querySelectorAll<HTMLElement>('[data-fill-strip]'));
       const fileName = buildExportFileName({
-        document: target === ALL ? 'ផែនការរៀនសូត្រសិស្ស' : `ផែនការរៀនសូត្រ ${chosen[0]?.nameKm ?? ''}`.trim(),
+        document:
+          target === ALL
+            ? 'ផែនការរៀនសូត្រសិស្ស'
+            : target === BLANK
+              ? 'ផែនការរៀនសូត្រសិស្ស (សន្លឹកទទេ)'
+              : `ផែនការរៀនសូត្រ ${chosen[0]?.nameKm ?? ''}`.trim(),
         className: currentClass.name,
         year: currentClass.academicYear,
         ext: 'pdf',
@@ -144,6 +157,7 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
 
   const studentOptions = [
     { value: ALL, label: `សិស្សទាំងអស់ក្នុងថ្នាក់ (${fmt(activeStudents.length)} សន្លឹក)` },
+    { value: BLANK, label: 'សន្លឹកទទេ (គ្មានឈ្មោះ)' },
     ...activeStudents.filter((s) => s.id !== undefined).map((s) => ({ value: s.id as number, label: s.nameKm })),
   ];
 
@@ -230,7 +244,7 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
                       profile={profile}
                       students={[chosen[0]]}
                       useKhmerDigits={useKhmerNumerals}
-                    />
+                     blank={target === BLANK}/>
                   )}
                 </div>
               </div>
@@ -244,7 +258,7 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
 
       {mode === 'print' && (
         <PrintPortal>
-          <StudentFillSheet cls={currentClass} profile={profile} students={chosen} useKhmerDigits={useKhmerNumerals} />
+          <StudentFillSheet cls={currentClass} profile={profile} students={chosen} useKhmerDigits={useKhmerNumerals}  blank={target === BLANK}/>
         </PrintPortal>
       )}
       {mode === 'pdf' && (
@@ -254,8 +268,8 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
           style={{ position: 'fixed', left: '-10000px', top: 0, pointerEvents: 'none' }}
         >
           {/* one template page + one small header line per student (the big grid is rasterized once) */}
-          <StudentFillSheet cls={currentClass} profile={profile} students={chosen.slice(0, 1)} useKhmerDigits={useKhmerNumerals} />
-          <StudentFillStrips cls={currentClass} students={chosen} useKhmerDigits={useKhmerNumerals} />
+          <StudentFillSheet cls={currentClass} profile={profile} students={chosen.slice(0, 1)} useKhmerDigits={useKhmerNumerals}  blank={target === BLANK}/>
+          <StudentFillStrips cls={currentClass} students={chosen} useKhmerDigits={useKhmerNumerals} blank={target === BLANK} />
         </div>
       )}
     </div>
