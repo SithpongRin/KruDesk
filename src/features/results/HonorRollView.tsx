@@ -29,6 +29,7 @@ import {
   type DocumentSignOptions,
 } from '../../print/DocumentSignature';
 import { HonorRollSheet } from '../../print/HonorRollSheet';
+import { FramedHonorRollSheet } from '../../print/FramedHonorRollSheet';
 import { ensurePrintFontsReady, exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
 import { printPortalContent } from '../../services/directPrint';
 import { PrintPortal } from '../../components/common/PrintPortal';
@@ -51,6 +52,9 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
   } = useAppStore();
   const honorRollBorder = useDocumentBorder('honorRollBorder');
   const honorRollNameBanner = useDocumentBorder('honorRollNameBanner');
+
+  const layoutRow = useLiveQuery(() => db.settings.get('honorRollLayout'), []);
+  const layout: 'classic' | 'framed' = layoutRow?.value === 'framed' ? 'framed' : 'classic';
 
   const fmt = (val: number | string) =>
     useKhmerNumerals ? toKhmerNumerals(val) : toArabicNumerals(String(val));
@@ -189,6 +193,21 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
     }
   };
 
+  const renderSheet = (opts: DocumentSignOptions) =>
+    layout === 'framed' ? (
+      <FramedHonorRollSheet cls={currentClass!} profile={profile} month={selectedMonth} items={honor.items} signOptions={opts} />
+    ) : (
+      <HonorRollSheet
+        nameBanner={honorRollNameBanner}
+        borderImage={honorRollBorder}
+        cls={currentClass!}
+        profile={profile}
+        month={selectedMonth}
+        items={honor.items}
+        signOptions={opts}
+      />
+    );
+
   if (!classes || classes.length === 0 || !currentClass) {
     return (
       <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto">
@@ -231,8 +250,22 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
               className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
             />
 
-            <DocumentBorderButton borderKey="honorRollBorder" />
-            <DocumentBorderButton borderKey="honorRollNameBanner" label="ស៊ុមឈ្មោះ" />
+            <AppleSelect
+              aria-label="ជ្រើសរើសបែបតារាង"
+              value={layout}
+              options={[
+                { value: 'classic', label: 'បែបធម្មតា' },
+                { value: 'framed', label: 'បែបស៊ុមតុបតែង' },
+              ]}
+              onChange={(v) => void db.settings.put({ key: 'honorRollLayout', value: v })}
+              className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
+            />
+            {layout === 'classic' && (
+              <>
+                <DocumentBorderButton borderKey="honorRollBorder" />
+                <DocumentBorderButton borderKey="honorRollNameBanner" label="ស៊ុមឈ្មោះ" />
+              </>
+            )}
 
             <AppleButton
               variant="secondary"
@@ -268,15 +301,7 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
       ) : (
         <AppleCard className="overflow-x-auto flex justify-center bg-[#f5f5f7] dark:bg-white/[0.02]">
           <div className="shadow-lg origin-top scale-[0.72] sm:scale-[0.85] lg:scale-100">
-            <HonorRollSheet
-              nameBanner={honorRollNameBanner}
-              borderImage={honorRollBorder}
-              cls={currentClass}
-              profile={profile}
-              month={selectedMonth}
-              items={honor.items}
-              signOptions={previewSignOptions}
-            />
+            {renderSheet(previewSignOptions)}
           </div>
         </AppleCard>
       )}
@@ -292,15 +317,7 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
 
       {directPrintSignOptions && (
         <PrintPortal>
-          <HonorRollSheet
-            nameBanner={honorRollNameBanner}
-            borderImage={honorRollBorder}
-            cls={currentClass}
-            profile={profile}
-            month={selectedMonth}
-            items={honor.items}
-            signOptions={directPrintSignOptions}
-          />
+          {renderSheet(directPrintSignOptions)}
         </PrintPortal>
       )}
 
@@ -310,15 +327,7 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
           aria-hidden="true"
           style={{ position: 'fixed', left: '-10000px', top: 0, pointerEvents: 'none' }}
         >
-          <HonorRollSheet
-            nameBanner={honorRollNameBanner}
-            borderImage={honorRollBorder}
-            cls={currentClass}
-            profile={profile}
-            month={selectedMonth}
-            items={honor.items}
-            signOptions={printSignOptions}
-          />
+          {renderSheet(printSignOptions)}
         </div>
       )}
     </div>
