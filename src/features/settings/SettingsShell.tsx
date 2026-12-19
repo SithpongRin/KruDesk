@@ -80,7 +80,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
     <nav
       aria-label={`ផ្នែក${title}`}
       className={clsx(
-        'overflow-y-auto p-3 space-y-1',
+        'ui-settings-menu overflow-y-auto p-3 space-y-1',
         isPhone
           ? 'flex-1'
           : 'w-64 shrink-0 border-r border-black/[0.06] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03]',
@@ -138,7 +138,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
         aria-modal="true"
         aria-label={title}
         className={clsx(
-          'ui-modal relative z-10 flex flex-col overflow-hidden bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_20px_60px_rgba(0,0,0,0.18)]',
+          'ui-modal ui-settings relative z-10 flex flex-col overflow-hidden bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_20px_60px_rgba(0,0,0,0.18)]',
           'w-full h-full sm:h-[min(88vh,760px)] sm:max-w-5xl sm:rounded-3xl',
           closing ? 'motion-pop-out' : 'motion-pop-in',
         )}
