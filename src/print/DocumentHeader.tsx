@@ -91,7 +91,7 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
 }) => {
   return (
     <div
-      className={`${showEmblem ? 'relative mb-[16mm]' : compact ? 'mb-1.5' : spacious ? 'mb-3' : 'mb-2.5'}`}
+      className={`${showEmblem ? 'relative mb-[19mm]' : compact ? 'mb-1.5' : spacious ? 'mb-3' : 'mb-2.5'}`}
       style={{ color }}
     >
       <div className={`text-center ${spacious ? 'leading-relaxed' : 'leading-tight'}`}>
@@ -129,7 +129,7 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
             src={getMoeysEmblemUrl()}
             alt=""
             style={{ height: '20mm', width: 'auto' }}
-            className="mx-auto mb-0.5 object-contain"
+            className="mx-auto mb-[2.5mm] object-contain"
           />
           <OneLineFit widthMm={76} basePt={11}>
             មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}
