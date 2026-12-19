@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useIsPhone } from '../../utils/useIsPhone';
+import { useHoverPill } from '../../components/common/HoverPill';
 
 export interface SettingsMenuItem {
   id: string;
@@ -76,15 +77,17 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
   const showMenu = !isPhone || !detailOpen;
   const showDetail = !isPhone || detailOpen;
 
+  const hoverPill = useHoverPill<HTMLElement>();
   const menu = (
     <nav
       aria-label={`ផ្នែក${title}`}
       className={clsx(
-        'ui-settings-menu overflow-y-auto p-3 space-y-1',
+        'ui-settings-menu relative isolate overflow-y-auto p-3 space-y-1',
         isPhone
           ? 'flex-1'
           : 'w-64 shrink-0 border-r border-black/[0.06] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03]',
       )}
+      {...hoverPill.containerProps}
     >
       {items.map((item) => {
         const active = !isPhone && item.id === current.id;
@@ -92,16 +95,17 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
           <button
             key={item.id}
             type="button"
+            data-hover-item
             aria-current={active ? 'page' : undefined}
             onClick={() => {
               onSelect(item.id);
               setDetailOpen(true);
             }}
             className={clsx(
-              'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left transition-colors',
+              'hover-nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left transition-colors',
               active
                 ? 'bg-[#0071e3] text-white font-semibold shadow-sm'
-                : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]',
+                : 'text-[#1d1d1f] dark:text-[#f5f5f7]',
             )}
           >
             <span className={clsx('shrink-0', active ? 'text-white' : 'text-[#0071e3]')}>{item.icon}</span>
@@ -120,6 +124,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
           </button>
         );
       })}
+      {!isPhone && hoverPill.pill}
     </nav>
   );
 
