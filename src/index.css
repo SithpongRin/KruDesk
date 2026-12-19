@@ -596,26 +596,26 @@ select optgroup {
   html[data-ui='glass'].dark body .ui-backdrop {
     background-color: rgba(0, 0, 0, 0.32);
   }
-  html[data-ui='glass'] body .ui-modal.ui-settings {
+  html[data-ui='glass'] body .ui-modal {
     background-color: rgba(255, 255, 255, 0.34);
     border-color: rgba(255, 255, 255, 0.6);
     -webkit-backdrop-filter: blur(24px) saturate(1.6);
     backdrop-filter: blur(24px) saturate(1.6);
   }
-  html[data-ui='glass'].dark body .ui-modal.ui-settings {
+  html[data-ui='glass'].dark body .ui-modal {
     background-color: rgba(24, 30, 46, 0.42);
     border-color: rgba(255, 255, 255, 0.14);
   }
-  html[data-ui='glass'] body .ui-settings .ui-settings-menu {
+  html[data-ui='glass'] body .ui-modal .ui-settings-menu {
     background-color: rgba(255, 255, 255, 0.16);
     border-color: rgba(255, 255, 255, 0.45);
   }
-  html[data-ui='glass'].dark body .ui-settings .ui-settings-menu {
+  html[data-ui='glass'].dark body .ui-modal .ui-settings-menu {
     background-color: rgba(255, 255, 255, 0.04);
     border-color: rgba(255, 255, 255, 0.1);
   }
-  html[data-ui='glass'] body .ui-settings .ui-card,
-  html[data-ui='glass'] body .ui-settings .ui-card:hover {
+  html[data-ui='glass'] body .ui-modal .ui-card,
+  html[data-ui='glass'] body .ui-modal .ui-card:hover {
     background-color: rgba(255, 255, 255, 0.38);
     background-image: none;
     border: 1px solid rgba(255, 255, 255, 0.55);
@@ -624,11 +624,42 @@ select optgroup {
     backdrop-filter: none;
     transform: none;
   }
-  html[data-ui='glass'].dark body .ui-settings .ui-card,
-  html[data-ui='glass'].dark body .ui-settings .ui-card:hover {
+  html[data-ui='glass'].dark body .ui-modal .ui-card,
+  html[data-ui='glass'].dark body .ui-modal .ui-card:hover {
     background-color: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.1);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  /* All other pop-ups (AppleModal, sync dialogs, AI chat): inner insets are plain translucent
+     layers, never blurred, so text stays crisp. */
+  html[data-ui='glass'] body .ui-modal .bg-\[\#f5f5f7\] {
+    background-color: rgba(255, 255, 255, 0.4);
+    border-color: rgba(255, 255, 255, 0.55);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-ui='glass'].dark body .ui-modal .bg-\[\#f5f5f7\] {
+    background-color: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  html[data-ui='glass'] body .ui-modal :is(table, thead, tbody, tfoot, tr, th, td).bg-\[\#f5f5f7\] {
+    background-color: rgba(240, 242, 247, 0.55);
+  }
+  html[data-ui='glass'].dark body .ui-modal :is(table, thead, tbody, tfoot, tr, th, td).bg-\[\#f5f5f7\] {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+  /* dropdown panels */
+  html[data-ui='glass'] body .kd-select-menu {
+    background-color: rgba(255, 255, 255, 0.55);
+    border-color: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+  }
+  html[data-ui='glass'].dark body .kd-select-menu {
+    background-color: rgba(24, 30, 46, 0.6);
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   html[data-ui='glass'] body .glass-interactive:active {
@@ -671,6 +702,10 @@ select optgroup {
       --g-1-nav-bg: #1c1f27;
       --g-2-bg: #2a2f3b;
       --g-float-bg: #262a36;
+    }
+    html[data-ui='glass'] body .ui-modal,
+    html[data-ui='glass'] body .kd-select-menu {
+      background-color: var(--g-float-bg);
     }
     html[data-ui='glass'] body * {
       -webkit-backdrop-filter: none !important;

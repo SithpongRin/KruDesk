@@ -511,7 +511,7 @@ export const AiAssistant: React.FC = () => {
           aria-label="ជំនួយការ AI"
           className="fixed z-40 right-4 md:right-8 bottom-40 md:bottom-24 w-[min(92vw,400px)] motion-pop-in"
         >
-          <div className="rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.18)] border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1c1c1e] overflow-hidden flex flex-col max-h-[70vh]">
+          <div className="ui-modal rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.18)] border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1c1c1e] overflow-hidden flex flex-col max-h-[70vh]">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#1c1c1e]/90 backdrop-blur-md shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-full bg-[#0071e3]/10 text-[#0071e3] flex items-center justify-center shrink-0">
