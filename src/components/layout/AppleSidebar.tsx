@@ -61,6 +61,11 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'វេនសម្អាតថ្នាក់',
     icon: <Sparkles size={18} />,
   },
+  {
+    id: 'dutyRoster',
+    label: 'បំណែងចែកភារកិច្ច',
+    icon: <ClipboardList size={18} />,
+  },
   { id: 'settings', label: 'ការកំណត់', icon: <Settings size={18} /> },
 ];
 
@@ -100,7 +105,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     items: ['attendance', 'scores', 'subjectScoreEntry', 'monthlyResults', 'reportCards'],
   },
   { id: 'honors', label: 'កិត្តិយស និងរង្វាន់', items: ['honorRoll', 'certificates'] },
-  { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty'] },
+  { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty', 'dutyRoster'] },
 ];
 
 export const NAV_BOTTOM_ITEMS: readonly ActiveView[] = ['adminUsers', 'settings'];

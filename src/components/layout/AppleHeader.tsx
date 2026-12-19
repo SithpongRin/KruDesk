@@ -23,6 +23,7 @@ const VIEW_TITLES: Record<ActiveView, string> = {
   cards: 'កាតសិស្ស',
   branchCommittee: 'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់',
   cleaningDuty: 'វេនសម្អាតថ្នាក់',
+  dutyRoster: 'បំណែងចែកភារកិច្ច',
   adminUsers: 'គ្រប់គ្រងអ្នកប្រើ',
   settings: 'ការកំណត់',
 };

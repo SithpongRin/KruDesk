@@ -9,6 +9,7 @@ import {
 import { normalizeMigratedClassSubjects } from '../db/subjectMigration';
 import { remapBranchCommitteeStudentIds } from '../lib/branchCommittee';
 import { remapCleaningDutyStudentIds } from '../lib/cleaningDuty';
+import { remapDutyRosterStudentIds } from '../lib/dutyRoster';
 import { toLocalDateKey } from '../lib/khmerDate';
 import {
   isInternalSyncSettingKey,
@@ -86,6 +87,12 @@ const CleaningDutyRosterBackupSchema = z.object({
   excludeOfficers: z.boolean(),
 });
 
+const DutyRosterEntryBackupSchema = z.object({
+  studentId: z.number().int().positive().nullable(),
+  role: z.string(),
+  duty: z.string(),
+});
+
 const SchoolClassBackupSchema = z
   .object({
     id: z.number().int().positive().optional(),
@@ -96,6 +103,7 @@ const SchoolClassBackupSchema = z
     subjects: z.array(SubjectSchema),
     branchCommittee: BranchCommitteeBackupSchema.optional(),
     cleaningDuty: CleaningDutyRosterBackupSchema.optional(),
+    dutyRoster: z.array(DutyRosterEntryBackupSchema).optional(),
     createdAt: z.number(),
   })
   .passthrough();
@@ -451,6 +459,7 @@ export async function restoreBackupPayload(
 
         const classesWithBranchCommittee: Array<{ newId: number; branchCommittee: NonNullable<SchoolClass['branchCommittee']> }> = [];
         const classesWithCleaningDuty: Array<{ newId: number; cleaningDuty: NonNullable<SchoolClass['cleaningDuty']> }> = [];
+        const classesWithDutyRoster: Array<{ newId: number; dutyRoster: NonNullable<SchoolClass['dutyRoster']> }> = [];
         for (const cls of data.classes) {
           const oldId = cls.id;
           const record: SchoolClass = { ...cls };
@@ -459,6 +468,9 @@ export async function restoreBackupPayload(
           if (oldId !== undefined) classIdMap.set(oldId, newId);
           if (record.branchCommittee) {
             classesWithBranchCommittee.push({ newId, branchCommittee: record.branchCommittee });
+          }
+          if (record.dutyRoster) {
+            classesWithDutyRoster.push({ newId, dutyRoster: record.dutyRoster });
           }
           if (record.cleaningDuty) {
             classesWithCleaningDuty.push({ newId, cleaningDuty: record.cleaningDuty });
@@ -482,6 +494,11 @@ export async function restoreBackupPayload(
         for (const entry of classesWithBranchCommittee) {
           await targetDb.classes.update(entry.newId, {
             branchCommittee: remapBranchCommitteeStudentIds(entry.branchCommittee, studentIdMap),
+          });
+        }
+        for (const entry of classesWithDutyRoster) {
+          await targetDb.classes.update(entry.newId, {
+            dutyRoster: remapDutyRosterStudentIds(entry.dutyRoster, studentIdMap),
           });
         }
         for (const entry of classesWithCleaningDuty) {
@@ -570,6 +587,7 @@ export async function restoreBackupPayload(
         const existingClasses = await targetDb.classes.toArray();
         const addedClassesWithCommittee: Array<{ newId: number; branchCommittee: NonNullable<SchoolClass['branchCommittee']> }> = [];
         const addedClassesWithCleaningDuty: Array<{ newId: number; cleaningDuty: NonNullable<SchoolClass['cleaningDuty']> }> = [];
+        const addedClassesWithDutyRoster: Array<{ newId: number; dutyRoster: NonNullable<SchoolClass['dutyRoster']> }> = [];
         for (const cls of data.classes) {
           const match = existingClasses.find(
             (c) => c.name === cls.name && c.academicYear === cls.academicYear
@@ -582,6 +600,9 @@ export async function restoreBackupPayload(
             if (oldId !== undefined) classIdMap.set(oldId, newId);
             if (rest.branchCommittee) {
               addedClassesWithCommittee.push({ newId, branchCommittee: rest.branchCommittee });
+            }
+            if (rest.dutyRoster) {
+              addedClassesWithDutyRoster.push({ newId, dutyRoster: rest.dutyRoster });
             }
             if (rest.cleaningDuty) {
               addedClassesWithCleaningDuty.push({ newId, cleaningDuty: rest.cleaningDuty });
@@ -612,6 +633,11 @@ export async function restoreBackupPayload(
         for (const entry of addedClassesWithCommittee) {
           await targetDb.classes.update(entry.newId, {
             branchCommittee: remapBranchCommitteeStudentIds(entry.branchCommittee, studentIdMap),
+          });
+        }
+        for (const entry of addedClassesWithDutyRoster) {
+          await targetDb.classes.update(entry.newId, {
+            dutyRoster: remapDutyRosterStudentIds(entry.dutyRoster, studentIdMap),
           });
         }
         for (const entry of addedClassesWithCleaningDuty) {

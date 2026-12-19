@@ -52,6 +52,15 @@ export interface CleaningDutyRoster {
   excludeOfficers: boolean;
 }
 
+export interface DutyRosterEntry {
+  /** Roster student; name and gender are read live from the student. */
+  studentId: number | null;
+  /** តួនាទី/មុខងារ, e.g. ប្រធាន. */
+  role: string;
+  /** ភារកិច្ចទទួលខុសត្រូវ. */
+  duty: string;
+}
+
 export interface SchoolClass {
   id?: number;
   name: string;
@@ -62,6 +71,8 @@ export interface SchoolClass {
   subjects: Subject[];
   branchCommittee?: BranchCommittee;
   cleaningDuty?: CleaningDutyRoster;
+  /** Class duty roster (បំណែងចែកភារកិច្ចថ្នាក់): one row per chosen student. */
+  dutyRoster?: DutyRosterEntry[];
   createdAt: number;
 }
 

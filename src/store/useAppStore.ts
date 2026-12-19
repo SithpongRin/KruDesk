@@ -17,6 +17,7 @@ export type ActiveView =
   | 'cards'
   | 'branchCommittee'
   | 'cleaningDuty'
+  | 'dutyRoster'
   | 'adminUsers'
   | 'settings';
 
