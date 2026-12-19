@@ -63,6 +63,8 @@ export function applyThemeToHtml(theme: ThemeMode): void {
 interface AppState {
   activeView: ActiveView;
   setActiveView: (view: ActiveView) => void;
+  /** View shown behind the Settings pop-up; closing Settings returns here. */
+  settingsReturnView: ActiveView | null;
 
   selectedClassId: number | null;
   setSelectedClassId: (classId: number | null) => void;
@@ -113,8 +115,14 @@ interface AppState {
 
 export const useAppStore = create<AppState>((set, get) => ({
   activeView: 'dashboard',
+  settingsReturnView: null,
   setActiveView: (view) =>
     set((state) => {
+      // Settings is a pop-up over the current view, which stays mounted underneath (no unsaved-data guard needed).
+      if (view === 'settings') {
+        if (state.activeView === 'settings') return { isMobileSidebarOpen: false };
+        return { activeView: 'settings', settingsReturnView: state.activeView, isMobileSidebarOpen: false };
+      }
       if (state.activeView === 'attendance' && view !== 'attendance' && state.hasUnsavedAttendance) {
         return { pendingViewAfterLeaveConfirm: view, isMobileSidebarOpen: false };
       }

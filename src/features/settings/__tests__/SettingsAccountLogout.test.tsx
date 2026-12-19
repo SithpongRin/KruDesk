@@ -24,9 +24,9 @@ describe('Settings → គណនី Google card (logout moved here from the top 
     render(
       <SettingsView
         profile={{ teacherName: 'គ្រូ', schoolName: 'សាលា', directorName: 'នាយក', academicYear: '2026-2027' }}
+        onClose={() => {}}
       />,
     );
-    fireEvent.click(screen.getByText('គណនី Google ដែលកំពុងប្រើប្រាស់'));
     expect(screen.getByText('teacher@example.com')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'ចាកចេញ' }));
