@@ -46,6 +46,7 @@ import {
 import { buildExportFileName } from '../../lib/exportFilename';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { useIsPhone } from '../../utils/useIsPhone';
+import { AppleDatePicker } from '../../components/common/AppleDatePicker';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
@@ -322,7 +323,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
   const [rollCallDate, setRollCallDate] = useState<string>(todayKey);
   const [rollCallSearch, setRollCallSearch] = useState('');
   const [isExportOpen, setIsExportOpen] = useState(false);
-  const dateInputRef = useRef<HTMLInputElement>(null);
 
   // Consume navigation request from Dashboard ("ហៅឈ្មោះថ្ងៃនេះ")
   useEffect(() => {
@@ -810,34 +810,18 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ profile }) => {
         >
           <ChevronLeft size={compact ? 15 : 16} />
         </button>
-        <div className="relative inline-flex items-center group rounded-xl focus-within:ring-2 focus-within:ring-[#0071e3]">
-          <div
-            data-testid="rollcall-date-label"
-            aria-hidden="true"
-            className={`flex items-center gap-1.5 sm:gap-2 ${
-              compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
-            } rounded-xl font-medium bg-[#f5f5f7] dark:bg-white/[0.08] group-hover:bg-black/[0.08] dark:group-hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] transition-colors pointer-events-none select-none whitespace-nowrap`}
-          >
-            <span>{formatRollCallDateButton(rollCallDate, useKhmerNumerals)}</span>
-            <Calendar size={compact ? 13 : 14} className="text-[#86868b] shrink-0" />
-          </div>
-          <input
-            ref={dateInputRef}
-            type="date"
-            aria-label="ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ"
-            max={todayKey}
-            value={rollCallDate}
-            onChange={(e) => handleRequestDateChange(e.target.value)}
-            onClick={() => {
-              try {
-                dateInputRef.current?.showPicker?.();
-              } catch {
-                // Native click handles opening the date picker when showPicker is unsupported
-              }
-            }}
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          />
-        </div>
+        <AppleDatePicker
+          aria-label="ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ"
+          max={todayKey}
+          value={rollCallDate}
+          onChange={handleRequestDateChange}
+          labelTestId="rollcall-date-label"
+          formatLabel={(iso) => formatRollCallDateButton(iso, useKhmerNumerals)}
+          iconSize={compact ? 13 : 14}
+          className={`flex items-center gap-1.5 sm:gap-2 ${
+            compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+          } rounded-xl font-medium bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.12] transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]`}
+        />
         <button
           type="button"
           disabled={rollCallDate >= todayKey}

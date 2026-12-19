@@ -41,6 +41,7 @@ import {
 } from '../../types/domain';
 import { CAMBODIA_PROVINCES } from '../../lib/provinces';
 import { AppleCard } from '../../components/common/AppleCard';
+import { AppleDatePicker } from '../../components/common/AppleDatePicker';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
@@ -61,6 +62,7 @@ import {
 } from '../../services/backup';
 import {
   formatDateTimeKm,
+  formatKhmerDate,
   daysAgo,
   getKhmerMonthName,
   resolveAcademicMonthKey,
@@ -737,12 +739,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile, onClose }) 
             </div>
 
             <form onSubmit={handleAddHoliday} className="flex flex-wrap gap-2">
-              <input
-                type="date"
+              <AppleDatePicker
                 aria-label="កាលបរិច្ឆេទថ្ងៃបុណ្យ"
                 value={newHolidayDate}
-                onChange={(e) => setNewHolidayDate(e.target.value)}
-                className="px-3 py-2 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+                onChange={setNewHolidayDate}
               />
               <input
                 type="text"
@@ -770,7 +770,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile, onClose }) 
                     key={h.id ?? h.date}
                     className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] text-xs text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.05] dark:border-white/[0.1]"
                   >
-                    <span className="font-mono text-[11px] text-[#0071e3]">{h.date}</span>
+                    <span className="text-[11px] font-semibold text-[#0071e3] dark:text-[#4da3ff]">{formatKhmerDate(h.date)}</span>
                     <span>{h.label}</span>
                     <button
                       type="button"

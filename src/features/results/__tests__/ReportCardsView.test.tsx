@@ -117,8 +117,8 @@ describe('ReportCardsView («សិក្សាបត្រ»)', () => {
 
     // Clear selection -> disables both buttons + shows hint
     fireEvent.click(screen.getByRole('button', { name: 'លុបការជ្រើស' }));
-    const pdfBtn = screen.getByRole('button', { name: 'ទាញយក PDF' }) as HTMLButtonElement;
-    const printBtn = screen.getByRole('button', { name: 'បោះពុម្ព' }) as HTMLButtonElement;
+    const pdfBtn = screen.getByRole('button', { name: 'ទាញយក PDF' }) as HTMLInputElement;
+    const printBtn = screen.getByRole('button', { name: 'បោះពុម្ព' }) as HTMLInputElement;
     expect(pdfBtn.disabled).toBe(true);
     expect(printBtn.disabled).toBe(true);
     expect(screen.getByRole('status').textContent).toContain('សូមជ្រើសរើសសិស្សយ៉ាងហោចណាស់');
@@ -133,8 +133,8 @@ describe('ReportCardsView («សិក្សាបត្រ»)', () => {
     // Download PDF -> goes through DocumentSignDialog with today's date
     fireEvent.click(pdfBtn);
     const dialog = await screen.findByRole('dialog');
-    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLInputElement;
-    expect(dateInput.value).toBe(toLocalDateKey());
+    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLButtonElement;
+    expect(dateInput.dataset.value).toBe(toLocalDateKey());
     fireEvent.click(within(dialog).getByRole('button', { name: 'បង្កើតឯកសារ' }));
 
     await waitFor(() => expect(pdfSpy).toHaveBeenCalledTimes(1));
@@ -159,7 +159,7 @@ describe('ReportCardsView («សិក្សាបត្រ»)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'បោះពុម្ព' }));
     const dialog = await screen.findByRole('dialog');
     expect(
-      (within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLInputElement).value
+      (within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLButtonElement).dataset.value
     ).toBe(toLocalDateKey());
     fireEvent.click(within(dialog).getByRole('button', { name: 'បោះពុម្ព' }));
 

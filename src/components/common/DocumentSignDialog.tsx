@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getSetting, setSetting } from '../../db/database';
+import { AppleDatePicker } from './AppleDatePicker';
 import { formatKhmerMonthYear, toLocalDateKey } from '../../lib/khmerDate';
 import { formatKhmerLunarLine, getKhmerLunarDate } from '../../lib/khmerLunar';
 import type { DocumentSignOptions } from '../../print/DocumentSignature';
@@ -257,19 +258,18 @@ export const DocumentSignDialog: React.FC<DocumentSignDialogProps> = ({
             >
               កាលបរិច្ឆេទសុរិយគតិ
             </label>
-            <input
+            <AppleDatePicker
               id="doc-sign-gregorian"
-              type="date"
+              aria-label="កាលបរិច្ឆេទសុរិយគតិ"
               disabled={handwrittenDate}
               value={gregorianDate}
-              onChange={(e) => {
-                const nextDate = e.target.value;
+              onChange={(nextDate) => {
                 setGregorianDate(nextDate);
                 if (!lunarEditedManually && nextDate) {
                   setLunarDate(computeLunarText(nextDate, handwrittenDate));
                 }
               }}
-              className="disabled:opacity-40 w-full px-3 py-2 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
+              className="disabled:opacity-40 w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs bg-[#f5f5f7] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] cursor-pointer"
             />
           </div>
         </div>
