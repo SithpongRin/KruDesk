@@ -86,6 +86,11 @@ const DutyRosterView = lazy(() =>
     default: m.DutyRosterView,
   }))
 );
+const StudentFillSheetView = lazy(() =>
+  import('../features/studentFillSheet/StudentFillSheetView').then((m) => ({
+    default: m.StudentFillSheetView,
+  }))
+);
 const ClassCommitteeView = lazy(() =>
   import('../features/classCommittee/ClassCommitteeView').then((m) => ({
     default: m.ClassCommitteeView,
@@ -511,6 +516,8 @@ const AppInner: React.FC<{
         return <CleaningDutyView profile={profile} />;
       case 'classCommittee':
         return <ClassCommitteeView profile={profile} />;
+      case 'studentFillSheet':
+        return <StudentFillSheetView profile={profile} />;
       case 'dutyRoster':
         return <DutyRosterView profile={profile} />;
       case 'adminUsers':

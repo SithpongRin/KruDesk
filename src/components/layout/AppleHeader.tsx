@@ -25,6 +25,7 @@ const VIEW_TITLES: Record<ActiveView, string> = {
   cleaningDuty: 'វេនសម្អាតថ្នាក់',
   dutyRoster: 'បំណែងចែកភារកិច្ច',
   classCommittee: 'គណៈកម្មការថ្នាក់',
+  studentFillSheet: 'ផែនការរៀនសូត្រសិស្ស',
   adminUsers: 'គ្រប់គ្រងអ្នកប្រើ',
   settings: 'ការកំណត់',
 };
