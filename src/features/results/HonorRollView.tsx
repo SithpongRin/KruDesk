@@ -52,6 +52,7 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
   } = useAppStore();
   const honorRollBorder = useDocumentBorder('honorRollBorder');
   const honorRollNameBanner = useDocumentBorder('honorRollNameBanner');
+  const honorRollFramedBorder = useDocumentBorder('honorRollFramedBorder');
 
   const layoutRow = useLiveQuery(() => db.settings.get('honorRollLayout'), []);
   const layout: 'classic' | 'framed' = layoutRow?.value === 'framed' ? 'framed' : 'classic';
@@ -195,7 +196,7 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
 
   const renderSheet = (opts: DocumentSignOptions) =>
     layout === 'framed' ? (
-      <FramedHonorRollSheet cls={currentClass!} profile={profile} month={selectedMonth} items={honor.items} signOptions={opts} />
+      <FramedHonorRollSheet cls={currentClass!} profile={profile} month={selectedMonth} items={honor.items} signOptions={opts} frame={honorRollFramedBorder} />
     ) : (
       <HonorRollSheet
         nameBanner={honorRollNameBanner}
@@ -260,6 +261,7 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
               onChange={(v) => void db.settings.put({ key: 'honorRollLayout', value: v })}
               className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
             />
+            {layout === 'framed' && <DocumentBorderButton borderKey="honorRollFramedBorder" label="ស៊ុមឈ្មោះ" />}
             {layout === 'classic' && (
               <>
                 <DocumentBorderButton borderKey="honorRollBorder" />

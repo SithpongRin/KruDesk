@@ -136,6 +136,7 @@ export const SYNCED_SETTING_KEYS = new Set<string>([
   'certificateBorder_5',
   'honorRollBorder',
   'honorRollNameBanner',
+  'honorRollFramedBorder',
   'activeTemplateId',
   'printSettings',
 ]);
