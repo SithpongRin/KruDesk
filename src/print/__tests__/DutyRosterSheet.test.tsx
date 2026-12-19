@@ -54,4 +54,21 @@ describe('DutyRosterSheet', () => {
     expect(text).toContain('គ្រូបន្ទុកថ្នាក់');
     expect(container.querySelectorAll('[data-print-page]')).toHaveLength(1);
   });
+
+  it('shows line breaks and bullets, each bullet line hanging', () => {
+    const { container } = render(
+      <DutyRosterSheet
+        cls={cls}
+        profile={profile}
+        students={students}
+        entries={[{ studentId: 1, role: 'ប្រធាន', duty: 'សេចក្តីផ្តើម\n● មួយ\n■ ពីរ' }]}
+      />
+    );
+    const lines = container.querySelectorAll('tbody [data-duty-line]');
+    expect(lines).toHaveLength(3);
+    expect(lines[0].hasAttribute('data-duty-bullet')).toBe(false);
+    expect(lines[1].getAttribute('data-duty-bullet')).toBe('●');
+    expect(lines[2].getAttribute('data-duty-bullet')).toBe('■');
+    expect(lines[1].textContent).toBe('●មួយ');
+  });
 });

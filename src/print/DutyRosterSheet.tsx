@@ -3,6 +3,7 @@ import type { DutyRosterEntry, Profile, SchoolClass, Student } from '../types/do
 import { toKhmerNumerals } from '../utils/khmerNumerals';
 import { DocumentHeader } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
+import { parseDutyLine } from '../lib/dutyRoster';
 import { KHMER_LINE_HEIGHT, khmerRowHeightMm } from './FitText';
 
 const MOUL = "'Moul', 'Khmer OS Muol Light', serif";
@@ -16,6 +17,31 @@ export interface DutyRosterSheetProps {
   students: Student[];
   signOptions?: DocumentSignOptions;
 }
+
+/** Duty text line by line; a bullet line hangs so wrapped text lines up after the bullet. */
+const DutyLines: React.FC<{ text: string }> = ({ text }) => {
+  if (!text) return <>{' '}</>;
+  return (
+    <>
+      {text.split('\n').map((line, i) => {
+        const { bullet, text: body } = parseDutyLine(line);
+        if (!bullet) {
+          return (
+            <div key={i} data-duty-line="" style={{ minHeight: '1em', whiteSpace: 'pre-wrap' }}>
+              {line}
+            </div>
+          );
+        }
+        return (
+          <div key={i} data-duty-line="" data-duty-bullet={bullet} style={{ display: 'flex', gap: '1.5mm' }}>
+            <span style={{ flex: 'none' }}>{bullet}</span>
+            <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-wrap' }}>{body}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+};
 
 export const DutyRosterSheet: React.FC<DutyRosterSheetProps> = ({
   cls,
@@ -148,7 +174,7 @@ export const DutyRosterSheet: React.FC<DutyRosterSheetProps> = ({
                     <td style={cell}>{st?.nameKm ?? ' '}</td>
                     <td style={{ ...cell, textAlign: 'center' }}>{st?.gender ?? ' '}</td>
                     <td style={{ ...cell, textAlign: 'center' }}>{e.role || ' '}</td>
-                    <td style={{ ...cell, textAlign: 'left' }}>{e.duty || ' '}</td>
+                    <td style={{ ...cell, textAlign: 'left' }}><DutyLines text={e.duty} /></td>
                   </tr>
                 );
               })}
