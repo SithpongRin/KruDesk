@@ -9,6 +9,7 @@ import { toLocalDateKey } from '../../../lib/khmerDate';
 import { PHONE_MEDIA_QUERY } from '../../../utils/useIsPhone';
 import { AttendanceView } from '../AttendanceView';
 import type { Profile } from '../../../types/domain';
+import { pickDate } from '../../../test-utils/pickDate';
 
 const TEST_PROFILE: Profile = {
   teacherName: 'លោកគ្រូ សុខ ដារ៉ា',
@@ -375,8 +376,8 @@ describe('AttendanceView Roll Call & Session workflow', () => {
     });
 
     // Changing the underlying native date input updates the Khmer month label
-    const dateInput = screen.getByLabelText('ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ') as HTMLInputElement;
-    fireEvent.change(dateInput, { target: { value: '2026-11-02' } });
+    const dateInput = screen.getByLabelText('ជ្រើសរើសកាលបរិច្ឆេទហៅឈ្មោះ') as HTMLButtonElement;
+    pickDate(dateInput, '2026-11-02');
     await waitFor(() => {
       expect(screen.getByTestId('rollcall-date-label').textContent).toBe('2 វិច្ឆិកា 2026');
     });
@@ -514,12 +515,12 @@ describe('AttendanceView Roll Call & Session workflow', () => {
 
     render(<AttendanceView profile={TEST_PROFILE} />);
     const printBtn = await screen.findByRole('button', { name: 'បោះពុម្ព' }, { timeout: 5000 });
-    await waitFor(() => expect((printBtn as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((printBtn as HTMLInputElement).disabled).toBe(false));
     fireEvent.click(printBtn);
 
     const dialog = await screen.findByRole('dialog');
-    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLInputElement;
-    expect(dateInput.value).toBe(toLocalDateKey());
+    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLButtonElement;
+    expect(dateInput.dataset.value).toBe(toLocalDateKey());
     fireEvent.change(within(dialog).getByLabelText('ទីកន្លែង'), { target: { value: 'ភ្នំពេញ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'បោះពុម្ព' }));
 

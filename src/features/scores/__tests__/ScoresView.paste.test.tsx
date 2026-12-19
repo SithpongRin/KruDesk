@@ -152,12 +152,12 @@ describe('ScoresView Excel paste, validation & persistence', () => {
 
     render(<ScoresView profile={TEST_PROFILE} />);
     const printBtn = await screen.findByRole('button', { name: 'បោះពុម្ព' }, { timeout: 5000 });
-    await waitFor(() => expect((printBtn as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((printBtn as HTMLInputElement).disabled).toBe(false));
     fireEvent.click(printBtn);
 
     const dialog = await screen.findByRole('dialog');
-    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLInputElement;
-    expect(dateInput.value).toBe(toLocalDateKey());
+    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLButtonElement;
+    expect(dateInput.dataset.value).toBe(toLocalDateKey());
     fireEvent.change(within(dialog).getByLabelText('ទីកន្លែង'), { target: { value: 'ភ្នំពេញ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'បោះពុម្ព' }));
 
@@ -222,7 +222,7 @@ describe('ScoresView Excel paste, validation & persistence', () => {
 
     render(<ScoresView profile={TEST_PROFILE} />);
     const pdfBtn = await screen.findByRole('button', { name: 'ទាញយក PDF' }, { timeout: 5000 });
-    await waitFor(() => expect((pdfBtn as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((pdfBtn as HTMLInputElement).disabled).toBe(false));
     fireEvent.click(pdfBtn);
 
     const dialog = await screen.findByRole('dialog');

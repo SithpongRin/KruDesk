@@ -7,6 +7,7 @@ import { db, clearAllAppData, setSetting } from '../../../db/database';
 import { toLocalDateKey } from '../../../lib/khmerDate';
 import { formatKhmerLunarLine, getKhmerLunarDate } from '../../../lib/khmerLunar';
 import { DocumentSignDialog } from '../DocumentSignDialog';
+import { pickDate } from '../../../test-utils/pickDate';
 
 describe('DocumentSignDialog', () => {
   beforeEach(async () => {
@@ -39,7 +40,7 @@ describe('DocumentSignDialog', () => {
       />
     );
 
-    const dateInput = (await screen.findByLabelText('កាលបរិច្ឆេទសុរិយគតិ')) as HTMLInputElement;
+    const dateInput = (await screen.findByLabelText('កាលបរិច្ឆេទសុរិយគតិ')) as HTMLButtonElement;
     const lunarInput = screen.getByLabelText('ថ្ងៃខែចន្ទគតិ') as HTMLInputElement;
     const handwrittenCheckbox = screen.getByLabelText(/ទុកថ្ងៃទី និងខែទទេ/) as HTMLInputElement;
 
@@ -47,14 +48,14 @@ describe('DocumentSignDialog', () => {
       expect(screen.getByLabelText<HTMLInputElement>('ទីកន្លែង').value).toBe('ភ្នំពេញ');
     });
 
-    expect(dateInput.value).toBe(today);
+    expect(dateInput.dataset.value).toBe(today);
     expect(dateInput.disabled).toBe(false);
     expect(handwrittenCheckbox.checked).toBe(false);
     expect(lunarInput.value).toBe(expectedTodayLunar);
     expect(lunarInput.value).not.toContain('ចាស់-ហួសសម័យ');
 
     // Change Gregorian date -> lunar auto-updates
-    fireEvent.change(dateInput, { target: { value: '2026-11-24' } });
+    pickDate(dateInput, '2026-11-24');
     expect(lunarInput.value).toBe(expectedNov24Lunar);
     expect(lunarInput.value).toContain('១៥កើត ខែកត្តិក');
 
@@ -83,11 +84,11 @@ describe('DocumentSignDialog', () => {
       />
     );
 
-    const dateInput = (await screen.findByLabelText('កាលបរិច្ឆេទសុរិយគតិ')) as HTMLInputElement;
+    const dateInput = (await screen.findByLabelText('កាលបរិច្ឆេទសុរិយគតិ')) as HTMLButtonElement;
     const lunarInput = screen.getByLabelText('ថ្ងៃខែចន្ទគតិ') as HTMLInputElement;
 
     fireEvent.change(lunarInput, { target: { value: 'ថ្ងៃពិសេសផ្ទាល់ខ្លួន' } });
-    fireEvent.change(dateInput, { target: { value: '2026-12-06' } });
+    pickDate(dateInput, '2026-12-06');
     expect(lunarInput.value).toBe('ថ្ងៃពិសេសផ្ទាល់ខ្លួន');
 
     fireEvent.click(screen.getByRole('button', { name: 'គណនាឡើងវិញ' }));
@@ -107,11 +108,11 @@ describe('DocumentSignDialog', () => {
       />
     );
 
-    const dateInput = (await screen.findByLabelText('កាលបរិច្ឆេទសុរិយគតិ')) as HTMLInputElement;
+    const dateInput = (await screen.findByLabelText('កាលបរិច្ឆេទសុរិយគតិ')) as HTMLButtonElement;
     const lunarInput = screen.getByLabelText('ថ្ងៃខែចន្ទគតិ') as HTMLInputElement;
     const handwrittenCheckbox = screen.getByLabelText(/ទុកថ្ងៃទី និងខែទទេ/) as HTMLInputElement;
 
-    fireEvent.change(dateInput, { target: { value: '2026-12-06' } });
+    pickDate(dateInput, '2026-12-06');
     fireEvent.click(handwrittenCheckbox);
     expect(handwrittenCheckbox.checked).toBe(true);
     expect(dateInput.disabled).toBe(true);
@@ -147,12 +148,12 @@ describe('DocumentSignDialog', () => {
     );
 
     const today = toLocalDateKey();
-    const reopenedDate = screen.getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLInputElement;
+    const reopenedDate = screen.getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLButtonElement;
     const reopenedLunar = screen.getByLabelText('ថ្ងៃខែចន្ទគតិ') as HTMLInputElement;
     const reopenedCheckbox = screen.getByLabelText(/ទុកថ្ងៃទី និងខែទទេ/) as HTMLInputElement;
     expect(reopenedCheckbox.checked).toBe(false);
     expect(reopenedDate.disabled).toBe(false);
-    expect(reopenedDate.value).toBe(today);
+    expect(reopenedDate.dataset.value).toBe(today);
     expect(reopenedLunar.value).toBe(formatKhmerLunarLine(getKhmerLunarDate(today)));
   });
 });

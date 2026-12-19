@@ -165,8 +165,8 @@ describe('RosterView («បញ្ជីហៅឈ្មោះ»)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'បោះពុម្ព' }));
 
     const dialog = await screen.findByRole('dialog');
-    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLInputElement;
-    expect(dateInput.value).toBe(toLocalDateKey());
+    const dateInput = within(dialog).getByLabelText('កាលបរិច្ឆេទសុរិយគតិ') as HTMLButtonElement;
+    expect(dateInput.dataset.value).toBe(toLocalDateKey());
     fireEvent.change(within(dialog).getByLabelText('ទីកន្លែង'), { target: { value: 'ភ្នំពេញ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'បោះពុម្ព' }));
 
