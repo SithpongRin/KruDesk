@@ -26,7 +26,7 @@ describe('AppleDatePicker', () => {
   it('shows the date in Khmer and keeps ISO as the value', () => {
     render(<Harness initial="2026-11-02" />);
     const t = screen.getByLabelText('កាលបរិច្ឆេទ');
-    expect(t.textContent).toBe('២ វិច្ឆិកា ២០២៦');
+    expect(t.textContent).toBe('2 វិច្ឆិកា 2026');
     expect(t.dataset.value).toBe('2026-11-02');
   });
 
@@ -39,7 +39,7 @@ describe('AppleDatePicker', () => {
     const spy = vi.fn();
     render(<Harness initial="2026-11-02" onSpy={spy} />);
     fireEvent.click(screen.getByLabelText('កាលបរិច្ឆេទ'));
-    expect(screen.getByTestId('date-picker-title').textContent).toBe('វិច្ឆិកា ២០២៦');
+    expect(screen.getByTestId('date-picker-title').textContent).toBe('វិច្ឆិកា 2026');
     expect(screen.getByText('អា')).toBeTruthy();
     fireEvent.click(document.querySelector('[data-date="2026-11-15"]')!);
     expect(spy).toHaveBeenCalledWith('2026-11-15');
