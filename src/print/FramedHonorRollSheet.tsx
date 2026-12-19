@@ -2,11 +2,12 @@ import React from 'react';
 import type { Profile, SchoolClass } from '../types/domain';
 import { getKhmerMonthName, parseYearMonth } from '../lib/khmerDate';
 import type { MonthlyResultRow } from '../lib/monthlyResults';
-import { resolveDocumentBorder, type DocumentBorderImage } from '../utils/documentBorder';
+import { PLATE_INNER, resolveDocumentBorder, type DocumentBorderImage } from '../utils/documentBorder';
 import { toKhmerNumerals } from '../utils/khmerNumerals';
 import { DocumentHeader } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
 import { FitText } from './FitText';
+import { FrameImage } from './FrameImage';
 
 interface Props {
   cls: SchoolClass;
@@ -14,16 +15,16 @@ interface Props {
   month: string;
   items: MonthlyResultRow[];
   signOptions: DocumentSignOptions;
-  /** Khmer frame drawn around each name (the teacher's choice); the gold kbach frame if absent. */
+  /** Name plate drawn behind each name (the teacher's choice); the gold plate if absent. */
   frame?: DocumentBorderImage;
 }
 
 /** Every frame has the same size, so the rows line up. */
-const FRAME_W = 72;
-const FRAME_H = 49.5;
-const ROW_GAP = 4;
-const COL_GAP = 14;
-const RANK_H = 8;
+const FRAME_W = 86;
+const FRAME_H = 24.5;
+const ROW_GAP = 20;
+const COL_GAP = 8;
+const RANK_H = 9;
 const MOUL = "'Moul', 'Khmer OS Muol Light', serif";
 
 /** Which ranks (0-based) sit on each row: 1 / 2 3 / 4 5. */
@@ -34,24 +35,18 @@ const FramedCard: React.FC<{ item: MonthlyResultRow; slot: number; frame: Docume
   slot,
   frame,
 }) => {
-  const inner = frame.inner ?? { top: 0.1, right: 0.08, bottom: 0.1, left: 0.08 };
+  const inner = frame.inner ?? PLATE_INNER;
   return (
     <div data-framed-card className="flex flex-col items-center" style={{ width: `${FRAME_W}mm` }}>
       <div
         data-framed-rank
         className="text-[#dc2626] leading-none flex items-center justify-center"
-        style={{ fontFamily: MOUL, fontSize: '18pt', height: `${RANK_H}mm` }}
+        style={{ fontFamily: MOUL, fontSize: '20pt', height: `${RANK_H}mm` }}
       >
         {toKhmerNumerals(item.rank ?? slot + 1)}
       </div>
       <div className="relative" style={{ width: `${FRAME_W}mm`, height: `${FRAME_H}mm` }}>
-        <img
-          data-framed-image
-          src={frame.dataUrl}
-          alt=""
-          className="absolute inset-0 w-full h-full pointer-events-none select-none"
-          style={{ objectFit: 'fill' }}
-        />
+        <FrameImage image={frame} pageWidthMm={FRAME_W} pageHeightMm={FRAME_H} />
         <div
           className="absolute flex items-center justify-center text-center"
           style={{
@@ -64,7 +59,7 @@ const FramedCard: React.FC<{ item: MonthlyResultRow; slot: number; frame: Docume
           }}
         >
           <div style={{ width: '100%' }}>
-            <FitText text={item.student.nameKm} basePt={18} minPt={10} wrapMinPt={10} lineHeight={1.5} maxLines={2} />
+            <FitText text={item.student.nameKm} basePt={20} minPt={10} wrapMinPt={10} lineHeight={1.5} maxLines={2} />
           </div>
         </div>
       </div>
@@ -86,7 +81,7 @@ export const FramedHonorRollSheet: React.FC<Props> = ({ cls, profile, month, ite
         style={{
           width: '210mm',
           height: '297mm',
-          padding: '12mm 17mm 10mm',
+          padding: '12mm 14mm 10mm',
           boxSizing: 'border-box',
           backgroundColor: '#ffffff',
           color: '#1e3a8a',
@@ -94,7 +89,7 @@ export const FramedHonorRollSheet: React.FC<Props> = ({ cls, profile, month, ite
         }}
       >
         <DocumentHeader profile={profile} color="#1e3a8a" />
-        <div className="text-center leading-relaxed" style={{ marginTop: '-9mm', marginBottom: '3mm' }}>
+        <div className="text-center leading-relaxed" style={{ marginTop: '3mm', marginBottom: '6mm' }}>
           <div style={{ fontFamily: MOUL, fontSize: '15pt', color: '#2563a8' }}>តារាងកិត្តិយស</div>
           <div style={{ fontFamily: MOUL, fontSize: '12pt', color: '#6b3fa0' }}>
             ប្រចាំខែ {getKhmerMonthName(monthNum)} ថ្នាក់ទី {cls.name}
@@ -115,7 +110,7 @@ export const FramedHonorRollSheet: React.FC<Props> = ({ cls, profile, month, ite
           })}
         </div>
 
-        <div style={{ marginTop: '4mm' }}>
+        <div style={{ marginTop: '10mm' }}>
           <DocumentSignature profile={profile} signOptions={signOptions} color="#1e3a8a" gapMm={20} fontSizePt={9.5} />
         </div>
       </div>

@@ -74,6 +74,9 @@ export interface BuiltInFrame {
   inner: FrameInset;
 }
 
+/** The app's own drawn kbach frames (scripts/gen-kbach-frames.mjs): innermost line at 150 of 2048 x 1448. */
+const KBACH_INNER: FrameInset = { top: 0.104, right: 0.073, bottom: 0.104, left: 0.073 };
+
 /** Page frames (landscape images; turned for portrait pages). */
 export const BUILT_IN_PAGE_FRAMES: BuiltInFrame[] = [
   {
@@ -132,6 +135,93 @@ export const BUILT_IN_PAGE_FRAMES: BuiltInFrame[] = [
     height: 1448,
     inner: { top: 0.095, right: 0.064, bottom: 0.095, left: 0.063 },
   },
+  {
+    id: 'kbach-red',
+    label: 'ក្បាច់ក្រហម',
+    path: 'images/frames/kbach-red.svg',
+    width: 2048,
+    height: 1448,
+    inner: KBACH_INNER,
+  },
+  {
+    id: 'kbach-navy',
+    label: 'ក្បាច់ខៀវចាស់',
+    path: 'images/frames/kbach-navy.svg',
+    width: 2048,
+    height: 1448,
+    inner: KBACH_INNER,
+  },
+  {
+    id: 'kbach-green',
+    label: 'ក្បាច់បៃតង',
+    path: 'images/frames/kbach-green.svg',
+    width: 2048,
+    height: 1448,
+    inner: KBACH_INNER,
+  },
+  {
+    id: 'kbach-purple',
+    label: 'ក្បាច់ស្វាយ',
+    path: 'images/frames/kbach-purple.svg',
+    width: 2048,
+    height: 1448,
+    inner: KBACH_INNER,
+  },
+  {
+    id: 'kbach-gold',
+    label: 'ក្បាច់មាសលំអ',
+    path: 'images/frames/kbach-gold.svg',
+    width: 2048,
+    height: 1448,
+    inner: KBACH_INNER,
+  },
+];
+
+/** Clear area of the drawn name plates (scripts/gen-kbach-frames.mjs): the light centre panel. */
+export const PLATE_INNER: FrameInset = { top: 0.3, right: 0.14, bottom: 0.3, left: 0.14 };
+
+/** Wide, low name plates (about 3.5:1, kbach flame ends) for the framed honor roll; drawn for KruDesk. */
+export const BUILT_IN_NAME_PLATES: BuiltInFrame[] = [
+  {
+    id: 'plate-gold',
+    label: 'ផ្ទាំងឈ្មោះមាស',
+    path: 'images/frames/plate-gold.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-blue',
+    label: 'ផ្ទាំងឈ្មោះខៀវ',
+    path: 'images/frames/plate-blue.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-red',
+    label: 'ផ្ទាំងឈ្មោះក្រហម',
+    path: 'images/frames/plate-red.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-green',
+    label: 'ផ្ទាំងឈ្មោះបៃតង',
+    path: 'images/frames/plate-green.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-orange',
+    label: 'ផ្ទាំងឈ្មោះទឹកក្រូច',
+    path: 'images/frames/plate-orange.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
 ];
 
 /** Name plaques for the honor roll (transparent PNG). */
@@ -159,8 +249,8 @@ export const DOCUMENT_FRAME_CHOICES: Record<
     defaultId: null,
   },
   honorRollNameBanner: { frames: BUILT_IN_NAME_PLAQUES, defaultId: 'plaque-gold' },
-  // Name frames of the framed top-5 layout: the same Khmer page frames, drawn small around a name.
-  honorRollFramedBorder: { frames: BUILT_IN_PAGE_FRAMES, defaultId: 'frame-gold' },
+  // Name plates of the framed top-5 layout (a PNG/SVG with a transparent background can be uploaded).
+  honorRollFramedBorder: { frames: BUILT_IN_NAME_PLATES, defaultId: 'plate-gold' },
 };
 
 /** What is stored in settings: an uploaded image, or the id of a built-in frame (or of none). */
@@ -185,7 +275,7 @@ export const DOCUMENT_BORDER_FORMAT: Record<
   certificateBorder: { transparent: false, maxLongSide: 2400 },
   honorRollBorder: { transparent: false, maxLongSide: 2400 },
   honorRollNameBanner: { transparent: true, maxLongSide: 1200 },
-  honorRollFramedBorder: { transparent: false, maxLongSide: 1600 },
+  honorRollFramedBorder: { transparent: true, maxLongSide: 1600 },
 };
 
 export function builtInFrameImage(
@@ -270,11 +360,61 @@ export function isDocumentBorderImage(value: unknown): value is DocumentBorderIm
   );
 }
 
+export const FRAME_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+export const FRAME_SVG_MAX_BYTES = 600 * 1024;
+/** Stored frames stay below this so the settings row syncs (a Firestore doc is capped at 900 KB). */
+const FRAME_STORED_MAX_CHARS = 700 * 1024;
+const FRAME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+
+export type FrameUploadErrorCode = 'type' | 'size' | 'decode';
+
+/** Why an uploaded frame was refused; `message` is Khmer, ready for a toast. */
+export class FrameUploadError extends Error {
+  code: FrameUploadErrorCode;
+  constructor(code: FrameUploadErrorCode) {
+    super(
+      code === 'type'
+        ? 'ប្រភេទឯកសារមិនត្រឹមត្រូវ សូមជ្រើស PNG, JPG ឬ SVG។'
+        : code === 'size'
+          ? 'ឯកសារធំពេក។ រូបភាពមិនលើស ៥ MB ហើយ SVG មិនលើស ៦០០ KB។'
+          : 'មិនអាចអានរូបនេះបានទេ សូមសាកល្បងរូបផ្សេង។'
+    );
+    this.code = code;
+  }
+}
+
+/** Returns the reason a file cannot be a frame, or null when it is acceptable. */
+export function validateFrameFile(file: Pick<File, 'type' | 'size' | 'name'>): FrameUploadError | null {
+  const type = file.type || (/\.svg$/i.test(file.name) ? 'image/svg+xml' : '');
+  if (!FRAME_TYPES.includes(type)) return new FrameUploadError('type');
+  if (file.size > FRAME_UPLOAD_MAX_BYTES) return new FrameUploadError('size');
+  if (type === 'image/svg+xml' && file.size > FRAME_SVG_MAX_BYTES) return new FrameUploadError('size');
+  return null;
+}
+
+const readAsDataUrl = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Cannot read image file'));
+    reader.readAsDataURL(file);
+  });
+
+const loadImage = (src: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Cannot decode image'));
+    el.src = src;
+  });
+
 /**
  * Reads an image file, turns it 90° when its orientation does not match the page
  * (a landscape frame becomes a portrait frame), scales the long side down to `maxLongSide`
  * and re-encodes it as JPEG on a white background (keeps backups small), or as PNG when
- * `transparent` is set (name banners laid over photos).
+ * `transparent` is set (name banners laid over photos). An SVG is kept as vector (sharp at any
+ * size) and drawn turned (`rotate`) when needed. Throws `FrameUploadError` for a wrong or
+ * oversized file.
  */
 export async function prepareDocumentBorderImage(
   file: File,
@@ -283,66 +423,93 @@ export async function prepareDocumentBorderImage(
   quality = 0.9,
   transparent = false
 ): Promise<DocumentBorderImage> {
-  const srcUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(reader.error || new Error('Cannot read image file'));
-    reader.readAsDataURL(file);
-  });
+  const invalid = validateFrameFile(file);
+  if (invalid) throw invalid;
+  const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
 
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error('Cannot decode image'));
-    el.src = srcUrl;
-  });
+  let srcUrl: string;
+  if (isSvg) {
+    const text = await file.text();
+    if (!/<svg[\s>]/i.test(text)) throw new FrameUploadError('decode');
+    srcUrl = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(text)))}`;
+  } else {
+    srcUrl = await readAsDataUrl(file);
+  }
 
-  const srcW = img.naturalWidth || img.width;
-  const srcH = img.naturalHeight || img.height;
-  if (!srcW || !srcH) throw new Error('Invalid image dimensions');
+  let img: HTMLImageElement;
+  try {
+    img = await loadImage(srcUrl);
+  } catch {
+    throw new FrameUploadError('decode');
+  }
+
+  // An SVG without width/height has no natural size: assume A4-landscape proportions.
+  const srcW = img.naturalWidth || img.width || (isSvg ? 2000 : 0);
+  const srcH = img.naturalHeight || img.height || (isSvg ? 1414 : 0);
+  if (!srcW || !srcH) throw new FrameUploadError('decode');
 
   const srcIsLandscape = srcW >= srcH;
   const rotate = srcIsLandscape !== (orientation === 'landscape');
-  const scale = Math.min(1, maxLongSide / Math.max(srcW, srcH));
-  const drawW = Math.max(1, Math.round(srcW * scale));
-  const drawH = Math.max(1, Math.round(srcH * scale));
-  const outW = rotate ? drawH : drawW;
-  const outH = rotate ? drawW : drawH;
+  const scale = Math.min(1, (isSvg ? 1200 : maxLongSide) / Math.max(srcW, srcH));
 
-  const canvas = document.createElement('canvas');
-  canvas.width = outW;
-  canvas.height = outH;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D context unavailable');
-
-  if (!transparent) {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, outW, outH);
-  }
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  if (rotate) {
-    ctx.translate(outW, 0);
-    ctx.rotate(Math.PI / 2);
-  }
-  ctx.drawImage(img, 0, 0, drawW, drawH);
-
-  let inner: FrameInset | undefined;
-  if (!transparent) {
-    try {
-      inner = measureFrameInset(ctx.getImageData(0, 0, outW, outH));
-    } catch {
-      inner = undefined;
+  const render = (sc: number, flat: boolean) => {
+    const drawW = Math.max(1, Math.round(srcW * sc));
+    const drawH = Math.max(1, Math.round(srcH * sc));
+    const outW = rotate ? drawH : drawW;
+    const outH = rotate ? drawW : drawH;
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    if (flat) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
     }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (rotate) {
+      ctx.translate(outW, 0);
+      ctx.rotate(Math.PI / 2);
+    }
+    ctx.drawImage(img, 0, 0, drawW, drawH);
+    return { canvas, ctx, outW, outH };
+  };
+
+  const measure = (ctx: CanvasRenderingContext2D, w: number, h: number): FrameInset | undefined => {
+    try {
+      return measureFrameInset(ctx.getImageData(0, 0, w, h));
+    } catch {
+      return undefined;
+    }
+  };
+
+  if (isSvg) {
+    // Measure on a white raster; the stored image stays the vector file.
+    const { ctx, outW, outH } = render(scale, true);
+    const inner = !transparent ? measure(ctx, outW, outH) : undefined;
+    return {
+      dataUrl: srcUrl,
+      width: srcW,
+      height: srcH,
+      fileName: file.name,
+      ...(rotate ? { rotate: true } : {}),
+      ...(inner ? { inner } : {}),
+    };
   }
 
-  return {
-    dataUrl: transparent ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality),
-    width: outW,
-    height: outH,
-    fileName: file.name,
-    ...(inner ? { inner } : {}),
-  };
+  let sc = scale;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const { canvas, ctx, outW, outH } = render(sc, !transparent);
+    const inner = !transparent ? measure(ctx, outW, outH) : undefined;
+    const q = Math.max(0.6, quality - attempt * 0.1);
+    const dataUrl = transparent ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', q);
+    if (dataUrl.length <= FRAME_STORED_MAX_CHARS || attempt === 5) {
+      return { dataUrl, width: outW, height: outH, fileName: file.name, ...(inner ? { inner } : {}) };
+    }
+    sc *= 0.8;
+  }
+  throw new FrameUploadError('size');
 }
 
 /**

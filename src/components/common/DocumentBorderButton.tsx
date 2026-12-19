@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Frame, RotateCcw, Upload } from 'lucide-react';
+import { Check, Frame, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { db, setSetting } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
 import {
@@ -11,6 +11,7 @@ import {
   DOCUMENT_BORDER_ORIENTATION,
   DOCUMENT_FRAME_CHOICES,
   documentBorderSelection,
+  FrameUploadError,
   isDocumentBorderImage,
   prepareDocumentBorderImage,
   resolveCertificateRankBorder,
@@ -128,7 +129,7 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
     : [];
 
   const { frames, defaultId } = DOCUMENT_FRAME_CHOICES[borderKey];
-  const isPlaque = borderKey === 'honorRollNameBanner';
+  const isPlaque = borderKey === 'honorRollNameBanner' || borderKey === 'honorRollFramedBorder';
   const portrait = DOCUMENT_BORDER_ORIENTATION[borderKey] === 'portrait';
 
   const choose = async (presetId: string | null) => {
@@ -150,6 +151,15 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
       type: 'success',
       title: 'ប្រើស៊ុមដូចគ្នាទាំងអស់',
       message: 'ប័ណ្ណសរសើរលេខ ១–៥ ប្រើស៊ុមទូទៅដូចគ្នាវិញហើយ។',
+    });
+  };
+
+  const deleteUpload = async () => {
+    await db.settings.delete(activeSettingKey);
+    addToast({
+      type: 'success',
+      title: 'បានលុបរូបស៊ុម',
+      message: 'រូបរបស់អ្នកត្រូវបានលុប ហើយត្រឡប់ទៅស៊ុមដើមវិញ។',
     });
   };
 
@@ -177,11 +187,12 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
             : 'បានប្ដូរស៊ុម',
         message: 'រូបរបស់អ្នករក្សាទុកក្នុងកម្មវិធីនេះ (និងក្នុង Backup)។',
       });
-    } catch {
+    } catch (err) {
       addToast({
         type: 'error',
         title: 'មិនអាចប្រើរូបនេះបានទេ',
-        message: 'សូមជ្រើសរូបភាព JPG ឬ PNG។',
+        message:
+          err instanceof FrameUploadError ? err.message : 'សូមជ្រើសរូបភាព PNG, JPG ឬ SVG។',
       });
     } finally {
       setBusy(false);
@@ -259,7 +270,7 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
         className="hidden"
         aria-label="បញ្ចូលរូបខ្លួនឯង"
         onChange={(e) => void handleFile(e.target.files?.[0])}
@@ -301,6 +312,9 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
         }
       >
         <div className="space-y-3">
+          <p className="text-[11px] text-[#6e6e73]">
+            បញ្ចូលរូបខ្លួនឯងបាន៖ PNG, JPG ឬ SVG (ល្អបំផុតគឺកណ្ដាលថ្លា) មិនលើស ៥ MB។
+          </p>
           {allowPerRank && (
             <div className="space-y-2">
               <div
@@ -411,16 +425,27 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
                   : f.label
               )
             )}
-            {uploaded &&
-              tile(
-                'upload',
-                selection === 'upload',
-                () => {
-                  if (!allowPerRank || target === 'all') setOpen(false);
-                },
-                renderThumb(uploaded.dataUrl, false),
-                uploaded.fileName ? `រូបរបស់អ្នក · ${uploaded.fileName}` : 'រូបរបស់អ្នក'
-              )}
+            {uploaded && (
+              <div key="upload" data-frame-upload className="flex flex-col gap-1">
+                {tile(
+                  'upload',
+                  selection === 'upload',
+                  () => {
+                    if (!allowPerRank || target === 'all') setOpen(false);
+                  },
+                  renderThumb(uploaded.dataUrl, !!uploaded.rotate),
+                  uploaded.fileName ? `រូបរបស់អ្នក · ${uploaded.fileName}` : 'រូបរបស់អ្នក'
+                )}
+                <button
+                  type="button"
+                  onClick={() => void deleteUpload()}
+                  className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-[#d70015] hover:underline"
+                >
+                  <Trash2 size={12} />
+                  <span>លុបរូបនេះ</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </AppleModal>

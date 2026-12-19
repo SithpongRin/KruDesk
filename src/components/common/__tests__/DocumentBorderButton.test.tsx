@@ -85,3 +85,24 @@ describe('DocumentBorderButton per-rank default', () => {
     );
   });
 });
+
+describe('DocumentBorderButton uploaded frame', () => {
+  beforeEach(async () => {
+    await db.open();
+    await clearAllAppData();
+  });
+  afterEach(() => cleanup());
+
+  it('shows the uploaded frame with a delete button that removes it', async () => {
+    await db.settings.put({
+      key: 'honorRollFramedBorder',
+      value: { dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+', width: 2000, height: 1414, fileName: 'mine.svg' },
+    });
+    render(<DocumentBorderButton borderKey="honorRollFramedBorder" label="ស៊ុមឈ្មោះ" />);
+    fireEvent.click(screen.getByRole('button', { name: 'ស៊ុមឈ្មោះ' }));
+    expect(await screen.findByText(/mine\.svg/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /លុបរូបនេះ/ }));
+    await waitFor(async () => expect(await db.settings.get('honorRollFramedBorder')).toBeUndefined());
+    expect(screen.queryByText(/mine\.svg/)).toBeNull();
+  });
+});
