@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { Profile } from '../types/domain';
 import { getAssetUrl, getMoeysEmblemUrl } from '../utils/assets';
 import { toKhmerNumerals } from '../utils/khmerNumerals';
@@ -29,6 +29,48 @@ export const AcademicYearLine: React.FC<{ academicYear: string; className?: stri
     ឆ្នាំសិក្សា {formatAcademicYearKm(academicYear)}
   </div>
 );
+
+/** One header line that never wraps: shrinks its font (never below `minPt`) until it fits `widthMm`. */
+export const OneLineFit: React.FC<{
+  children: React.ReactNode;
+  widthMm: number;
+  basePt: number;
+  minPt?: number;
+  className?: string;
+}> = ({ children, widthMm, basePt, minPt = 6, className }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pt, setPt] = useState(basePt);
+  const fit = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.fontSize = `${basePt}pt`;
+    const avail = el.clientWidth;
+    const need = el.scrollWidth;
+    let next = basePt;
+    if (avail > 0 && need > avail) next = Math.max(minPt, Math.floor(basePt * (avail / need) * 20) / 20);
+    el.style.fontSize = `${next}pt`;
+    setPt(next);
+  };
+  useLayoutEffect(() => {
+    fit();
+    let cancelled = false;
+    document.fonts?.ready.then(() => !cancelled && fit());
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [children, widthMm, basePt]);
+  return (
+    <div
+      ref={ref}
+      data-oneline
+      className={className}
+      style={{ width: `${widthMm}mm`, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', fontSize: `${pt}pt` }}
+    >
+      {children}
+    </div>
+  );
+};
 
 interface DocumentHeaderProps {
   profile: Profile;
@@ -79,8 +121,8 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
       {/* Ministry + school in Moul, like the school's documents (samples 01, 02, 05). */}
       {showEmblem ? (
         <div
-          className="absolute left-0 top-0 text-center leading-normal text-[11pt]"
-          style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif", width: '68mm' }}
+          className="absolute left-0 top-0 text-center leading-normal"
+          style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif", width: '76mm' }}
         >
           <img
             data-moeys-emblem
@@ -89,8 +131,12 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
             style={{ height: '20mm', width: 'auto' }}
             className="mx-auto mb-0.5 object-contain"
           />
-          <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
-          <div>{profile.schoolName}</div>
+          <OneLineFit widthMm={76} basePt={11}>
+            មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}
+          </OneLineFit>
+          <OneLineFit widthMm={76} basePt={11}>
+            {profile.schoolName}
+          </OneLineFit>
         </div>
       ) : (
         <div
@@ -99,8 +145,12 @@ export const DocumentHeader: React.FC<DocumentHeaderProps> = ({
           }`}
           style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
         >
-          <div>មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}</div>
-          <div>{profile.schoolName}</div>
+          <OneLineFit widthMm={80} basePt={compact ? 9.5 : 10}>
+            មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}
+          </OneLineFit>
+          <OneLineFit widthMm={80} basePt={compact ? 9.5 : 10}>
+            {profile.schoolName}
+          </OneLineFit>
         </div>
       )}
     </div>
