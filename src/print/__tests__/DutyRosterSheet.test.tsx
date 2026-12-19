@@ -32,7 +32,7 @@ describe('DutyRosterSheet', () => {
         students={students}
         entries={[
           { studentId: 1, role: 'ប្រធាន', duty: 'គ្រប់គ្រងថ្នាក់' },
-          { studentId: 2, role: 'ហិរញ្ញឹក', duty: 'កត់ត្រាថវិកា' },
+          { studentId: 2, role: 'ហិរញ្ញិក', duty: 'កត់ត្រាថវិកា' },
         ]}
       />
     );
