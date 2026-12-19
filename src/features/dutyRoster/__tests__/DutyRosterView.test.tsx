@@ -85,4 +85,13 @@ describe('DutyRosterView', () => {
     fireEvent.change(box, { target: { value: '\\dotsq' } });
     await waitFor(() => expect(box.value).toBe('■ '));
   });
+
+  it('the one info button opens a help pop-up that closes with Esc', async () => {
+    render(<DutyRosterView profile={profile} />);
+    fireEvent.click(await screen.findByRole('button', { name: /បន្ថែមជួរ/ }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'របៀបសរសេរភារកិច្ច' }));
+    expect(await screen.findByText(/ចំណុចមូល ●/)).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByText(/ចំណុចមូល ●/)).toBeNull());
+  });
 });

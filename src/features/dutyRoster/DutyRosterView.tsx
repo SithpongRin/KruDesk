@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ClipboardList, Download, Eye, Plus, Printer, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ClipboardList, Download, Eye, Info, Plus, Printer, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
 import type { DutyRosterEntry, Profile, SchoolClass, Student } from '../../types/domain';
@@ -19,6 +19,7 @@ import {
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { SuggestInput } from '../../components/common/SuggestInput';
 import { AppleSelect } from '../../components/common/AppleSelect';
+import { AppleModal } from '../../components/common/AppleModal';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
@@ -137,6 +138,8 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
       applyDutyEdit(idx, edit);
     }
   };
+
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const pickedIds = new Set(draft.map((e) => e.studentId).filter((id): id is number => id !== null));
 
@@ -342,7 +345,18 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                   <span>ឈ្មោះ</span>
                   <span className="text-center">ភេទ</span>
                   <span>តួនាទី/មុខងារ</span>
-                  <span>ភារកិច្ចទទួលខុសត្រូវ</span>
+                  <span className="inline-flex items-center gap-1">
+                    ភារកិច្ចទទួលខុសត្រូវ
+                    <button
+                      type="button"
+                      aria-label="របៀបសរសេរភារកិច្ច"
+                      title="របៀបសរសេរភារកិច្ច"
+                      onClick={() => setHelpOpen(true)}
+                      className="p-0.5 rounded-full text-[#86868b] hover:text-[#007aff] transition-colors"
+                    >
+                      <Info size={13} />
+                    </button>
+                  </span>
                   <span />
                 </div>
                 {draft.map((entry, idx) => {
@@ -419,6 +433,19 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                 })}
               </div>
             )}
+
+            <AppleModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} title="របៀបសរសេរភារកិច្ច" maxWidth="md">
+              <ul className="space-y-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7] list-disc pl-5">
+                <li>ចុច Enter ដើម្បីចុះបន្ទាត់ថ្មីក្នុងប្រអប់ដដែល។</li>
+                <li>វាយ <b>\dotc</b> ដើម្បីបានចំណុចមូល ●</li>
+                <li>វាយ <b>\dotsq</b> ដើម្បីបានចំណុចការ៉េ ■</li>
+                <li>ចុច Enter លើបន្ទាត់ដែលមានចំណុច នឹងបន្តចំណុចដដែលនៅបន្ទាត់ក្រោម។</li>
+                <li>ចុច Enter លើបន្ទាត់ចំណុចទទេ នឹងលុបចំណុចនោះចេញ។</li>
+              </ul>
+              <p className="mt-4 mb-1 text-xs font-bold text-[#86868b]">ឧទាហរណ៍</p>
+              <pre className="rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] p-3 text-sm whitespace-pre-wrap font-sans">{'\\dotc រៀបចំអនាម័យថ្នាក់\n● ចាត់ចែងសម្អាតសួនច្បារ\n■ ថែរក្សាសម្ភារៈ'}</pre>
+              <p className="mt-2 text-xs text-[#86868b]">លទ្ធផល៖ ● រៀបចំអនាម័យថ្នាក់ · ● ចាត់ចែងសម្អាតសួនច្បារ · ■ ថែរក្សាសម្ភារៈ</p>
+            </AppleModal>
 
             <div className="mt-4">
               <AppleButton
