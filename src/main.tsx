@@ -39,22 +39,13 @@ if (typeof caches !== 'undefined') {
 
 let updateSW: (reloadPage?: boolean) => Promise<void> = async () => {};
 
-let updateToastShown = false;
-
 updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
+    // The centered UpdatePrompt pop-up shows itself from this flag (and again on every return).
     const store = useAppStore.getState();
+    store.setAppUpdateDismissed(false);
     store.setAppUpdateReady(true);
-    if (updateToastShown) return;
-    updateToastShown = true;
-    store.addToast({
-      type: 'info',
-      title: 'មានកំណែថ្មី — ចុចដើម្បីធ្វើបច្ចុប្បន្នភាព',
-      duration: 0,
-      actionLabel: 'ធ្វើបច្ចុប្បន្នភាព',
-      onAction: () => void applyAppUpdate(),
-    });
   },
   onRegisteredSW(_swUrl, registration) {
     setUpdateRegistration(registration);

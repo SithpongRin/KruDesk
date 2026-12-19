@@ -103,6 +103,9 @@ interface AppState {
   /** A new app version has been downloaded and is waiting to be applied. */
   appUpdateReady: boolean;
   setAppUpdateReady: (ready: boolean) => void;
+  /** The teacher closed the update pop-up (X / Later); it comes back when the app is reopened or shown again. */
+  appUpdateDismissed: boolean;
+  setAppUpdateDismissed: (dismissed: boolean) => void;
 
   hasUnsavedAttendance: boolean;
   setHasUnsavedAttendance: (dirty: boolean) => void;
@@ -204,6 +207,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   appUpdateReady: false,
   setAppUpdateReady: (ready) => set({ appUpdateReady: ready }),
+  appUpdateDismissed: false,
+  setAppUpdateDismissed: (dismissed) => set({ appUpdateDismissed: dismissed }),
 
   hasUnsavedAttendance: false,
   setHasUnsavedAttendance: (dirty) => set({ hasUnsavedAttendance: dirty }),
