@@ -71,3 +71,30 @@ describe('dutyRoster lib', () => {
     expect(normalizeDutyRoster(dup, [1, 2]).map((e) => e.studentId)).toEqual([1, null, 2, null]);
   });
 });
+
+import { toggleDutyBullet, continueDutyBulletOnEnter, parseDutyLine } from '../dutyRoster';
+
+describe('duty bullets', () => {
+  it('adds a bullet to the current line and toggles it off again', () => {
+    const a = toggleDutyBullet('ក\nខ', 3, 3, '●');
+    expect(a.text).toBe('ក\n● ខ');
+    const b = toggleDutyBullet(a.text, a.selStart, a.selEnd, '●');
+    expect(b.text).toBe('ក\nខ');
+  });
+
+  it('bullets every selected line and swaps ● for ■', () => {
+    const a = toggleDutyBullet('ក\nខ\nគ', 0, 4, '■');
+    expect(a.text).toBe('■ ក\n■ ខ\nគ');
+    expect(toggleDutyBullet(a.text, 0, 6, '●').text).toBe('● ក\n● ខ\nគ');
+  });
+
+  it('Enter continues the bullet, and on an empty bullet line removes it', () => {
+    const t = '● ក';
+    const e = continueDutyBulletOnEnter(t, t.length, t.length)!;
+    expect(e.text).toBe('● ក\n● ');
+    const r = continueDutyBulletOnEnter(e.text, e.text.length, e.text.length)!;
+    expect(r.text).toBe('● ក\n');
+    expect(continueDutyBulletOnEnter('ក', 1, 1)).toBeNull();
+    expect(parseDutyLine('■ ខ')).toEqual({ bullet: '■', text: 'ខ' });
+  });
+});

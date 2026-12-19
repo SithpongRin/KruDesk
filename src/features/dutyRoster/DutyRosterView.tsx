@@ -7,7 +7,11 @@ import type { DutyRosterEntry, Profile, SchoolClass, Student } from '../../types
 import { getActiveStudentsOrdered } from '../../lib/attendance';
 import { buildExportFileName } from '../../lib/exportFilename';
 import {
+  DUTY_BULLETS,
   DUTY_ROLE_SUGGESTIONS,
+  continueDutyBulletOnEnter,
+  toggleDutyBullet,
+  type DutyBullet,
   addDutyEntry,
   applyRoleSuggestion,
   normalizeDutyRoster,
@@ -39,9 +43,16 @@ type ViewTab = 'edit' | 'preview';
 const inputClass =
   'w-full px-2.5 py-1.5 rounded-lg text-xs bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-transparent focus:outline-none focus:ring-2 focus:ring-[#0071e3]';
 
+function autoGrow(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
+}
+
 const roleSuggestions = DUTY_ROLE_SUGGESTIONS.map((s) => s.role);
 
 export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
+  const dutyRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
   const { selectedClassId, setSelectedClassId, selectedMonth, useKhmerNumerals, setActiveView, addToast } =
     useAppStore();
 
@@ -105,6 +116,37 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
     lastWrittenRef.current = JSON.stringify(next);
     const run = () => db.classes.update(classId, { dutyRoster: next });
     saveQueueRef.current = saveQueueRef.current.then(run, run);
+  };
+
+  const applyDutyEdit = (idx: number, edit: { text: string; selStart: number; selEnd: number }) => {
+    commit(updateDutyEntry(draft, idx, { duty: edit.text }));
+    const el = dutyRefs.current[idx];
+    if (el) {
+      el.value = edit.text;
+      el.setSelectionRange(edit.selStart, edit.selEnd);
+      autoGrow(el);
+    }
+  };
+
+  const applyBullet = (idx: number, bullet: DutyBullet) => {
+    const el = dutyRefs.current[idx];
+    const text = draft[idx]?.duty ?? '';
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    applyDutyEdit(idx, toggleDutyBullet(text, start, end, bullet));
+    el?.focus();
+  };
+
+  // Enter always stays inside the box (new line); in a bulleted line it carries the bullet on.
+  const onDutyKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, idx: number) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.stopPropagation();
+    const t = e.currentTarget;
+    const edit = continueDutyBulletOnEnter(t.value, t.selectionStart, t.selectionEnd);
+    if (edit) {
+      e.preventDefault();
+      applyDutyEdit(idx, edit);
+    }
   };
 
   const pickedIds = new Set(draft.map((e) => e.studentId).filter((id): id is number => id !== null));
@@ -350,14 +392,39 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                         onChange={(v) => commit(applyRoleSuggestion(draft, idx, v))}
                         className={inputClass}
                       />
-                      <textarea
-                        aria-label={`ភារកិច្ចជួរទី ${idx + 1}`}
-                        value={entry.duty}
-                        rows={2}
-                        placeholder="ភារកិច្ចទទួលខុសត្រូវ"
-                        onChange={(e) => commit(updateDutyEntry(draft, idx, { duty: e.target.value }))}
-                        className={`${inputClass} resize-y min-h-[2.4rem]`}
-                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1 mb-1">
+                          {DUTY_BULLETS.map((b) => (
+                            <button
+                              key={b}
+                              type="button"
+                              title={b === '●' ? 'ចំណុចមូល' : 'ចំណុចការ៉េ'}
+                              aria-label={`${b === '●' ? 'ចំណុចមូល' : 'ចំណុចការ៉េ'} ជួរទី ${idx + 1}`}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => applyBullet(idx, b)}
+                              className="w-7 h-6 rounded-md text-[11px] leading-none bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.07] dark:hover:bg-white/[0.16] transition-colors"
+                            >
+                              {b}
+                            </button>
+                          ))}
+                        </div>
+                        <textarea
+                          ref={(el) => {
+                            dutyRefs.current[idx] = el;
+                            autoGrow(el);
+                          }}
+                          aria-label={`ភារកិច្ចជួរទី ${idx + 1}`}
+                          value={entry.duty}
+                          rows={2}
+                          placeholder="ភារកិច្ចទទួលខុសត្រូវ"
+                          onChange={(e) => {
+                            autoGrow(e.target);
+                            commit(updateDutyEntry(draft, idx, { duty: e.target.value }));
+                          }}
+                          onKeyDown={(e) => onDutyKeyDown(e, idx)}
+                          className={`${inputClass} resize-none min-h-[2.4rem] overflow-hidden whitespace-pre-wrap`}
+                        />
+                      </div>
                       <button
                         type="button"
                         aria-label={`លុបជួរទី ${idx + 1}`}
