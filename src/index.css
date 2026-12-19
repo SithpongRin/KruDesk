@@ -200,6 +200,32 @@ select optgroup {
   animation: krudesk-pop-in 200ms ease-out both;
 }
 
+/* Exit animations (Settings pop-up close) */
+@keyframes krudesk-pop-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+}
+@keyframes krudesk-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.motion-pop-out {
+  animation: krudesk-pop-out 150ms ease-in both;
+}
+.motion-fade-out {
+  animation: krudesk-fade-out 150ms ease-in both;
+}
+
 /* Typing / loading indicator dots (AI assistant) */
 .motion-typing-dot {
   display: inline-block;

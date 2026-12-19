@@ -18,6 +18,12 @@ import {
   ShieldCheck,
   ShieldAlert,
   LogOut,
+  UserRound,
+  Stamp,
+  Bot,
+  Palette,
+  Database,
+  Info,
 } from 'lucide-react';
 import { db, clearAllAppData, saveProfile, setSetting } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
@@ -42,7 +48,7 @@ import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { BackupRestoreModal } from '../../components/common/BackupRestoreModal';
 import { AboutAppCard } from './AboutAppCard';
 import { getUiStyle, setUiStyle, type UiStyle } from '../../lib/uiStyle';
-import { PageHeader } from '../../components/layout/PageHeader';
+import { SettingsShell, type SettingsMenuItem } from './SettingsShell';
 import { DirectorSealCard } from './DirectorSealCard';
 import { InstallAppCard } from './InstallAppCard';
 import { AiAssistantCard } from './AiAssistantCard';
@@ -64,9 +70,11 @@ import { toKhmerNumerals } from '../../utils/khmerNumerals';
 
 interface SettingsViewProps {
   profile: Profile;
+  /** Close the Settings pop-up. */
+  onClose: () => void;
 }
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
+export const SettingsView: React.FC<SettingsViewProps> = ({ profile, onClose }) => {
   const {
     theme,
     setTheme,
@@ -78,6 +86,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
   } = useAppStore();
   const { user, isAdmin, signOut } = useAuthStore();
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const menuItems: SettingsMenuItem[] = [
+    ...(user ? [{ id: 'google', label: 'គណនី Google', icon: <UserRound size={17} /> }] : []),
+    { id: 'teacher', label: 'ព័ត៌មានគ្រូ និងសាលា', icon: <UserCheck size={17} /> },
+    { id: 'seal', label: 'ត្រា និងហត្ថលេខា', icon: <Stamp size={17} /> },
+    { id: 'ai', label: 'ជំនួយការ AI', icon: <Bot size={17} /> },
+    { id: 'display', label: 'បង្ហាញ', icon: <Palette size={17} /> },
+    { id: 'holidays', label: 'វត្តមាន និងថ្ងៃឈប់', icon: <CalendarOff size={17} /> },
+    { id: 'scoring', label: 'ពិន្ទុ និងឆមាស', icon: <Calculator size={17} /> },
+    { id: 'backup', label: 'បម្រុងទុក និងស្ដារទិន្នន័យ', icon: <Database size={17} /> },
+    { id: 'app', label: 'កម្មវិធី', icon: <Info size={17} /> },
+    { id: 'danger', label: 'លុបទិន្នន័យ', icon: <AlertTriangle size={17} /> },
+  ];
+  const [section, setSection] = useState(menuItems[0].id);
   const syncEnabled = useSyncStore((s) => s.enabled);
 
   const [uiStyle, setUiStyleState] = useState<UiStyle>(getUiStyle);
@@ -341,16 +362,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-5">
-      <PageHeader
-        title="ការកំណត់"
-        subtitle="គ្រប់គ្រងព័ត៌មានគ្រូ និងសាលា រូបរាងបង្ហាញ និងការបម្រុងទុកទិន្នន័យ"
-      />
+    <>
+      <SettingsShell items={menuItems} section={section} onSelect={setSection} onClose={onClose}>
+        <div className="space-y-5">
 
       {/* Signed-in Google Account Card (§4.6) */}
-      {user && (
+      {section === 'google' && user && (
         <AppleCard
-          collapsible
           title="គណនី Google ដែលកំពុងប្រើប្រាស់"
           subtitle="គណនីដែលបានភ្ជាប់សម្រាប់ចូលប្រើប្រាស់ប្រព័ន្ធ KruDesk"
         >
@@ -398,8 +416,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
       )}
 
       {/* Section 1: ព័ត៌មានគ្រូ និងសាលា */}
+      {section === 'teacher' && (
       <AppleCard
-        collapsible
         title={
           <span className="flex items-center gap-2">
             <UserCheck size={17} className="text-[#0071e3]" />
@@ -578,14 +596,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
           </div>
         </form>
       </AppleCard>
+      )}
 
+      {section === 'seal' && (
       <DirectorSealCard />
+      )}
 
       {/* Section 1c: ជំនួយការ AI (provider + API key, local only) */}
+      {section === 'ai' && (
       <AiAssistantCard />
+      )}
 
       {/* Section 2: បង្ហាញ (Theme & Khmer Numerals) */}
-      <AppleCard collapsible title="បង្ហាញ" subtitle="កំណត់រូបរាងអេក្រង់ និងទម្រង់លេខ">
+      {section === 'display' && (
+      <AppleCard title="បង្ហាញ" subtitle="កំណត់រូបរាងអេក្រង់ និងទម្រង់លេខ">
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -668,10 +692,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
           </div>
         </div>
       </AppleCard>
+      )}
 
       {/* Section 2b: វត្តមាន (Rest weekdays & Holidays) */}
+      {section === 'holidays' && (
       <AppleCard
-        collapsible
         title={
           <span className="flex items-center gap-2">
             <CalendarOff size={17} className="text-[#0071e3]" />
@@ -764,10 +789,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
           </div>
         </div>
       </AppleCard>
+      )}
 
       {/* Section 2c: ពិន្ទុ និងការគណនាឆមាស */}
+      {section === 'scoring' && (
       <AppleCard
-        collapsible
         title={
           <span className="flex items-center gap-2">
             <Calculator size={17} className="text-[#0071e3]" />
@@ -1012,10 +1038,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
           </div>
         </div>
       </AppleCard>
+      )}
 
       {/* Section 3: Backup & Restore */}
+      {section === 'backup' && (
       <AppleCard
-        collapsible
         title="Backup & Restore (.json)"
         subtitle={
           syncEnabled
@@ -1134,14 +1161,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
           />
         </div>
       </AppleCard>
+      )}
 
       {/* Section 3c: Install PWA App (shown only when not installed) */}
-      <InstallAppCard />
-
-      {/* Section 4: About / app updates */}
-      <AboutAppCard />
+      {section === 'app' && (
+        <div className="space-y-5">
+          <InstallAppCard />
+          <AboutAppCard />
+        </div>
+      )}
 
       {/* Section 5: Danger Zone */}
+      {section === 'danger' && (
       <div className="p-6 rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50/50 dark:bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h4 className="text-sm font-semibold text-red-900 dark:text-red-200 flex items-center gap-2">
@@ -1162,6 +1193,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
           លុបទិន្នន័យទាំងអស់
         </AppleButton>
       </div>
+      )}
+
+        </div>
+      </SettingsShell>
 
       {/* Restore Preview Modal */}
       <BackupRestoreModal
@@ -1207,6 +1242,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
         variant="danger"
         isLoading={isWiping}
       />
-    </div>
+    </>
   );
 };

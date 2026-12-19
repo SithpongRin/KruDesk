@@ -376,6 +376,7 @@ const AppInner: React.FC<{
     pendingViewAfterLeaveConfirm,
     confirmLeaveUnsavedAttendance,
     cancelLeaveUnsavedAttendance,
+    settingsReturnView,
   } = useAppStore();
 
   const guardedView =
@@ -463,8 +464,12 @@ const AppInner: React.FC<{
     );
   }
 
+  // Settings is a pop-up: the view it was opened from stays rendered underneath.
+  const baseView =
+    guardedView === 'settings' ? (settingsReturnView ?? 'dashboard') : guardedView;
+
   const renderActiveView = () => {
-    switch (guardedView) {
+    switch (baseView) {
       case 'dashboard':
         return <DashboardView profile={profile} />;
       case 'students':
@@ -494,7 +499,7 @@ const AppInner: React.FC<{
       case 'adminUsers':
         return isAdmin ? <AdminUsersView /> : <DashboardView profile={profile} />;
       case 'settings':
-        return <SettingsView profile={profile} />;
+        return <DashboardView profile={profile} />;
       default:
         return <DashboardView profile={profile} />;
     }
@@ -527,7 +532,7 @@ const AppInner: React.FC<{
               <div className="p-8 text-center text-xs text-[#86868b]">កំពុងផ្ទុក...</div>
             }
           >
-            <div key={guardedView} className="motion-page">
+            <div key={baseView} className="motion-page">
               {renderActiveView()}
             </div>
           </Suspense>
@@ -536,6 +541,11 @@ const AppInner: React.FC<{
 
       <MobileBottomNav />
       <AiAssistant />
+      {guardedView === 'settings' && (
+        <Suspense fallback={null}>
+          <SettingsView profile={profile} onClose={() => setActiveView(settingsReturnView ?? 'dashboard')} />
+        </Suspense>
+      )}
       {toastPortal}
       <PdfPreviewModal />
 
