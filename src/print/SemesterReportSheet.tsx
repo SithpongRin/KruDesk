@@ -246,7 +246,7 @@ export const SemesterReportSheet: React.FC<SemesterReportSheetProps> = ({
                       {row.rank !== null ? fmt(row.rank) : '—'}
                     </td>
                     <td className="border border-black px-1.5 py-0.5 text-center text-[8pt]">
-                      បណ្ណសរសើរ
+                      ប័ណ្ណសរសើរ
                     </td>
                     <td className="border border-black px-1.5 py-0.5 text-center text-[8pt]">
                       លិខិតសរសើរ

@@ -287,7 +287,7 @@ PLAN.md            original plan (Khmer) · GEMINI_PROMPT.md original build brie
       unexcused > 30, the ministry also drops candidates with unexcused + excused > 40 or many
       excused absences (counted until 7 June 2027), and students missing semester-exam subjects.
       The app only has one absence limit. Ask the teacher before adding.
-- [ ] Ask the teacher how the school counts «បណ្ណសរសើរ» / «លិខិតសរសើរ» on the semester report
+- [ ] Ask the teacher how the school counts «ប័ណ្ណសរសើរ» / «លិខិតសរសើរ» on the semester report
       (app counts months with a certificate; the school sample shows 0 / 0).
 - [x] **PDF preview «មើលមុន» (2026-11-20):** `exportPrintNodesToPdf` renders each page to PNG once
       (`renderPrintNodesToPng`), shows those PNGs in `PdfPreviewModal` (`usePdfPreviewStore`, mounted
@@ -338,5 +338,5 @@ PLAN.md            original plan (Khmer) · GEMINI_PROMPT.md original build brie
 1. ~~Upper-secondary presets per grade (10, 11 science / social, 12 science / social) from §3 and §5 of the ministry PDF~~ — **done** (plus grades 7–8 switched to MoEYS §4.1 14 subjects / 750).
 2. Per-grade semester calendars if the teacher wants grade 9 / 12 to differ from grades 7–8.
 3. The grade 9 / 12 absence and missing-exam rules (open item above).
-4. «បណ្ណសរសើរ» / «លិខិតសរសើរ» counting on the semester report (open item above).
+4. «ប័ណ្ណសរសើរ» / «លិខិតសរសើរ» counting on the semester report (open item above).
 5. Results tables (samples 02, 06, 07) still use slightly smaller fonts than the samples.
