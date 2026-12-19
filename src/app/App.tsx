@@ -81,6 +81,11 @@ const CleaningDutyView = lazy(() =>
     default: m.CleaningDutyView,
   }))
 );
+const DutyRosterView = lazy(() =>
+  import('../features/dutyRoster/DutyRosterView').then((m) => ({
+    default: m.DutyRosterView,
+  }))
+);
 const AdminUsersView = lazy(() =>
   import('../features/auth/AdminUsersView').then((m) => ({ default: m.AdminUsersView }))
 );
@@ -499,6 +504,8 @@ const AppInner: React.FC<{
         return <BranchCommitteeView profile={profile} />;
       case 'cleaningDuty':
         return <CleaningDutyView profile={profile} />;
+      case 'dutyRoster':
+        return <DutyRosterView profile={profile} />;
       case 'adminUsers':
         return <DashboardView profile={profile} />;
       case 'settings':

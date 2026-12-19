@@ -1,0 +1,56 @@
+import { describe, it, expect } from 'vitest';
+import {
+  DUTY_ROLE_SUGGESTIONS,
+  addDutyEntry,
+  applyRoleSuggestion,
+  normalizeDutyRoster,
+  remapDutyRosterStudentIds,
+  removeDutyEntry,
+  updateDutyEntry,
+} from '../dutyRoster';
+
+describe('dutyRoster lib', () => {
+  it('offers the five common roles', () => {
+    expect(DUTY_ROLE_SUGGESTIONS.map((s) => s.role)).toEqual([
+      'ប្រធាន',
+      'អនុប្រធានទី១',
+      'អនុប្រធានទី២',
+      'ហិរញ្ញឹក',
+      'ប្រធានផ្នែកអនាម័យ',
+    ]);
+  });
+
+  it('adds, updates and removes rows', () => {
+    let rows = addDutyEntry([], 3);
+    rows = addDutyEntry(rows);
+    expect(rows).toHaveLength(2);
+    rows = updateDutyEntry(rows, 1, { studentId: 5, role: 'x' });
+    expect(rows[1]).toMatchObject({ studentId: 5, role: 'x' });
+    rows = removeDutyEntry(rows, 0);
+    expect(rows).toEqual([{ studentId: 5, role: 'x', duty: '' }]);
+  });
+
+  it('fills the duty from a suggested role only when the duty is empty', () => {
+    const rows = [
+      { studentId: 1, role: '', duty: '' },
+      { studentId: 2, role: '', duty: 'ការងារខ្ញុំ' },
+    ];
+    expect(applyRoleSuggestion(rows, 0, 'ប្រធាន')[0].duty).toBe(DUTY_ROLE_SUGGESTIONS[0].duty);
+    expect(applyRoleSuggestion(rows, 1, 'ប្រធាន')[1].duty).toBe('ការងារខ្ញុំ');
+    expect(applyRoleSuggestion(rows, 0, 'ផ្សេង')[0]).toMatchObject({ role: 'ផ្សេង', duty: '' });
+  });
+
+  it('empties rows whose student left the class', () => {
+    const out = normalizeDutyRoster([{ studentId: 9, role: 'a', duty: 'b' }], [1, 2]);
+    expect(out).toEqual([{ studentId: null, role: 'a', duty: 'b' }]);
+    expect(normalizeDutyRoster(undefined, [1])).toEqual([]);
+  });
+
+  it('remaps student ids for backup restore', () => {
+    const out = remapDutyRosterStudentIds(
+      [{ studentId: 1, role: '', duty: '' }, { studentId: null, role: '', duty: '' }],
+      new Map([[1, 10]])
+    );
+    expect(out.map((e) => e.studentId)).toEqual([10, null]);
+  });
+});
