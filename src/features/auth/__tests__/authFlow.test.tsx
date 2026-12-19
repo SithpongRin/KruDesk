@@ -334,7 +334,7 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
             academicYear: '2026-2027',
           }}
         />
-        <AdminUsersView />
+        <AdminUsersView onClose={() => {}} />
       </>
     );
     expect(screen.queryByText('គ្រប់គ្រងអ្នកប្រើ')).toBeNull();
@@ -405,7 +405,7 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
             academicYear: '2026-2027',
           }}
         />
-        <AdminUsersView />
+        <AdminUsersView onClose={() => {}} />
       </>
     );
 
@@ -421,12 +421,12 @@ describe('Auth & Admin UI and offline cache (§4)', () => {
 
     // Switch to «បានអនុញ្ញាត» tab: both Admin Teacher and គ្រូ អនុញ្ញាត are listed,
     // but only 1 «ផ្អាក» button is rendered (Admin's own row has no «ផ្អាក» button!)
-    fireEvent.click(screen.getByRole('tab', { name: /បានអនុញ្ញាត/ }));
+    fireEvent.click(screen.getByRole('button', { name: /បានអនុញ្ញាត/ }));
     expect(screen.getByText('គ្រូ អនុញ្ញាត')).toBeTruthy();
     expect(screen.getAllByText('ផ្អាក').length).toBe(1);
 
     // Switch to «បានបដិសេធ/ផ្អាក» tab: shows «បើកវិញ»
-    fireEvent.click(screen.getByRole('tab', { name: /បានបដិសេធ\/ផ្អាក/ }));
+    fireEvent.click(screen.getByRole('button', { name: /បានបដិសេធ\/ផ្អាក/ }));
     expect(screen.getByText('គ្រូ ផ្អាក')).toBeTruthy();
     expect(screen.getByText('បើកវិញ')).toBeTruthy();
   });

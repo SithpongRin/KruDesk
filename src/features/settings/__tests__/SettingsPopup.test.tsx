@@ -101,3 +101,12 @@ describe('store: Settings opens over the current view', () => {
     expect(useAppStore.getState().pendingViewAfterLeaveConfirm).toBeNull();
   });
 });
+
+describe('store: user panel is a pop-up too', () => {
+  it('opens over the current view and remembers where it came from', () => {
+    useAppStore.setState({ activeView: 'students', settingsReturnView: null, hasUnsavedAttendance: false });
+    useAppStore.getState().setActiveView('adminUsers');
+    expect(useAppStore.getState().activeView).toBe('adminUsers');
+    expect(useAppStore.getState().settingsReturnView).toBe('students');
+  });
+});

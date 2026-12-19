@@ -466,7 +466,9 @@ const AppInner: React.FC<{
 
   // Settings is a pop-up: the view it was opened from stays rendered underneath.
   const baseView =
-    guardedView === 'settings' ? (settingsReturnView ?? 'dashboard') : guardedView;
+    guardedView === 'settings' || (guardedView === 'adminUsers' && isAdmin)
+      ? (settingsReturnView ?? 'dashboard')
+      : guardedView;
 
   const renderActiveView = () => {
     switch (baseView) {
@@ -497,7 +499,7 @@ const AppInner: React.FC<{
       case 'cleaningDuty':
         return <CleaningDutyView profile={profile} />;
       case 'adminUsers':
-        return isAdmin ? <AdminUsersView /> : <DashboardView profile={profile} />;
+        return <DashboardView profile={profile} />;
       case 'settings':
         return <DashboardView profile={profile} />;
       default:
@@ -541,6 +543,11 @@ const AppInner: React.FC<{
 
       <MobileBottomNav />
       <AiAssistant />
+      {guardedView === 'adminUsers' && isAdmin && (
+        <Suspense fallback={null}>
+          <AdminUsersView onClose={() => setActiveView(settingsReturnView ?? 'dashboard')} />
+        </Suspense>
+      )}
       {guardedView === 'settings' && (
         <Suspense fallback={null}>
           <SettingsView profile={profile} onClose={() => setActiveView(settingsReturnView ?? 'dashboard')} />
