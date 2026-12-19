@@ -27,6 +27,7 @@ import { useAppStore, type ActiveView } from '../../store/useAppStore';
 import { useAuthStore } from '../../features/auth/useAuthStore';
 import type { Profile } from '../../types/domain';
 import { toKhmerNumerals } from '../../utils/khmerNumerals';
+import { useHoverPill } from '../common/HoverPill';
 
 interface AppleSidebarProps {
   profile: Profile;
@@ -199,6 +200,7 @@ export function getPhoneNavItems(isAdmin: boolean): NavItem[] {
 }
 
 export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
+  const hoverPill = useHoverPill<HTMLElement>();
   const {
     activeView,
     setActiveView,
@@ -245,12 +247,14 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
         key={item.id}
         type="button"
         tabIndex={tabIndex}
+        data-hover-item
+        aria-current={isActive ? 'page' : undefined}
         onClick={() => setActiveView(item.id)}
         className={clsx(
-          'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all duration-150 motion-reduce:transition-none group text-left active:scale-[0.98]',
+          'hover-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all duration-150 motion-reduce:transition-none group text-left active:scale-[0.98]',
           isActive
             ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.25)]'
-            : 'text-[#1d1d1f] dark:text-[#e5e5ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+            : 'text-[#1d1d1f] dark:text-[#e5e5ea]'
         )}
       >
         <span
@@ -313,7 +317,7 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
           </div>
         </div>
 
-        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1" data-testid="sidebar-nav">
+        <nav className="relative isolate flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1" data-testid="sidebar-nav" {...hoverPill.containerProps}>
           {renderItems(NAV_TOP_ITEMS)}
           {NAV_SECTIONS.map((section) => {
             const expanded = openSection === section.id;
@@ -369,6 +373,7 @@ export const AppleSidebar: React.FC<AppleSidebarProps> = ({ profile }) => {
               </div>
             );
           })}
+        {hoverPill.pill}
         </nav>
         <div
           className="ui-sidebar-actions px-3 py-2 flex items-center justify-center gap-2 border-t border-black/[0.06] dark:border-white/[0.08]"
