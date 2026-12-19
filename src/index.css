@@ -276,15 +276,15 @@ select optgroup {
 @media screen {
   html[data-ui='glass'] {
     --glass-blur: 30px;
-    --glass-panel: rgba(255, 255, 255, 0.42);
-    --glass-panel-strong: rgba(255, 255, 255, 0.56);
+    --glass-panel: rgba(244, 246, 249, 0.46);
+    --glass-panel-strong: rgba(244, 246, 249, 0.6);
     --glass-border: rgba(255, 255, 255, 0.55);
     --glass-highlight: linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.02) 100%);
     --glass-shadow: 0 10px 40px rgba(31, 38, 135, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
   }
   html[data-ui='glass'].dark {
-    --glass-panel: rgba(40, 42, 54, 0.42);
-    --glass-panel-strong: rgba(30, 32, 44, 0.58);
+    --glass-panel: rgba(36, 40, 52, 0.46);
+    --glass-panel-strong: rgba(30, 34, 46, 0.6);
     --glass-border: rgba(255, 255, 255, 0.16);
     --glass-highlight: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0) 100%);
     --glass-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
@@ -370,12 +370,12 @@ select optgroup {
   /* No blur support, or the system asks for less transparency / reduced data: solid panels */
   @media (prefers-reduced-transparency: reduce) {
     html[data-ui='glass'] {
-      --glass-panel: #ffffff;
-      --glass-panel-strong: #ffffff;
+      --glass-panel: #f6f7f9;
+      --glass-panel-strong: #f6f7f9;
     }
     html[data-ui='glass'].dark {
-      --glass-panel: #1c1c1e;
-      --glass-panel-strong: #1c1c1e;
+      --glass-panel: #212530;
+      --glass-panel-strong: #212530;
     }
     html[data-ui='glass'] .ui-card,
     html[data-ui='glass'] .ui-header,
@@ -391,13 +391,111 @@ select optgroup {
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     html[data-ui='glass'] {
-      --glass-panel: rgba(255, 255, 255, 0.94);
-      --glass-panel-strong: rgba(255, 255, 255, 0.97);
+      --glass-panel: rgba(246, 247, 249, 0.95);
+      --glass-panel-strong: rgba(246, 247, 249, 0.97);
     }
     html[data-ui='glass'].dark {
       --glass-panel: rgba(34, 34, 38, 0.95);
       --glass-panel-strong: rgba(28, 28, 30, 0.97);
     }
+  }
+}
+
+/* ---------- Soft light-gray palette (screen only; both glass and classic) ----------
+ * The app uses fixed hex utility classes, so they are re-pointed here instead of editing every file.
+ * Light: soft gray page, off-white cards, dark-gray text, grey borders, slightly softer blue accent.
+ * Dark: gray-blue instead of near-black. Red/green status colours are not touched. */
+@media screen {
+  :root {
+    --soft-page: #e9ecf0;
+    --soft-card: #f6f7f9;
+    --soft-inset: #eceff3;
+    --soft-text: #2d3139;
+    --soft-text-2: #5b616c;
+    --soft-text-3: #767c87;
+    --soft-line: rgba(70, 78, 92, 0.14);
+    --soft-blue: #2f80d8;
+    --soft-blue-text: #2672c4;
+  }
+  html body {
+    background-color: var(--soft-page);
+    color: var(--soft-text);
+  }
+  html.dark body {
+    background-color: #181b22;
+    color: #e6e8ec;
+  }
+  html .bg-white {
+    background-color: var(--soft-card);
+  }
+  html .bg-\[\#f5f5f7\] {
+    background-color: var(--soft-inset);
+  }
+  html .text-\[\#1d1d1f\] {
+    color: var(--soft-text);
+  }
+  html .text-\[\#6e6e73\] {
+    color: var(--soft-text-2);
+  }
+  html .text-\[\#86868b\] {
+    color: var(--soft-text-3);
+  }
+  html .bg-\[\#0071e3\] {
+    background-color: var(--soft-blue);
+  }
+  html .text-\[\#0071e3\] {
+    color: var(--soft-blue-text);
+  }
+  html .border-\[\#0071e3\] {
+    border-color: var(--soft-blue);
+  }
+  html .border-black\/\[0\.04\],
+  html .border-black\/\[0\.05\],
+  html .border-black\/\[0\.06\],
+  html .border-black\/\[0\.08\] {
+    border-color: var(--soft-line);
+  }
+  html select option,
+  html select optgroup {
+    background-color: var(--soft-card);
+    color: var(--soft-text);
+  }
+  html.dark select option,
+  html.dark select optgroup {
+    background-color: #262a34;
+    color: #e6e8ec;
+  }
+  html.dark .dark\:bg-\[\#1c1c1e\] {
+    background-color: #212530;
+  }
+  html.dark .dark\:bg-\[\#2c2c2e\] {
+    background-color: #2a2f3b;
+  }
+  html.dark .dark\:bg-\[\#242426\] {
+    background-color: #262a35;
+  }
+  html.dark .dark\:bg-\[\#161618\] {
+    background-color: #1c1f27;
+  }
+  html.dark .dark\:bg-\[\#111214\] {
+    background-color: #181b22;
+  }
+  html.dark .dark\:text-\[\#f5f5f7\] {
+    color: #e6e8ec;
+  }
+  html.dark .dark\:text-\[\#98989d\] {
+    color: #a0a5b0;
+  }
+  html.dark .text-\[\#0071e3\] {
+    color: #5aa0ec;
+  }
+
+  /* Glass body base takes the same gray tint */
+  html[data-ui='glass'] body {
+    background-color: #dde2ea;
+  }
+  html[data-ui='glass'].dark body {
+    background-color: #151821;
   }
 }
 
