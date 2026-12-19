@@ -14,7 +14,8 @@ import { AppleBadge } from '../../components/common/AppleBadge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { PrintPortal } from '../../components/common/PrintPortal';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { StudentFillSheet } from '../../print/StudentFillSheet';
+import { StudentFillSheet, StudentFillStrips } from '../../print/StudentFillSheet';
+import { renderTemplatedPagesToPng } from '../../services/templatePageRender';
 import { ensurePrintFontsReady, exportPrintNodesToPdf, nextPaint } from '../../services/pdfExport';
 import { printPortalContent } from '../../services/directPrint';
 
@@ -52,6 +53,7 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
   );
 
   const [mode, setMode] = useState<'print' | 'pdf' | null>(null);
+  const [pdfProgress, setPdfProgress] = useState<{ done: number; total: number } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const previewWrapRef = useRef<HTMLDivElement>(null);
   const [previewScale, setPreviewScale] = useState(0.6);
@@ -90,6 +92,7 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
       const stage = stageRef.current;
       if (!stage) return;
       const pageNodes = Array.from(stage.querySelectorAll<HTMLElement>('[data-print-page]'));
+      const stripNodes = Array.from(stage.querySelectorAll<HTMLElement>('[data-fill-strip]'));
       const fileName = buildExportFileName({
         document: target === ALL ? 'ផែនការរៀនសូត្រសិស្ស' : `ផែនការរៀនសូត្រ ${chosen[0]?.nameKm ?? ''}`.trim(),
         className: currentClass.name,
@@ -97,7 +100,20 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
         ext: 'pdf',
         useKhmerDigits: useKhmerNumerals,
       });
-      const exported = await exportPrintNodesToPdf(pageNodes, { fileName, orientation: 'landscape', pixelRatio: 3 });
+      const exported = await exportPrintNodesToPdf(pageNodes, {
+        fileName,
+        orientation: 'landscape',
+        // A whole class is up to ~40 big pages: 2× (≈190 dpi) keeps print quality and the memory sane.
+        pixelRatio: stripNodes.length > 4 ? 2 : 3,
+        onProgress: (done, total) => setPdfProgress({ done, total }),
+        // every page is the same big table; only the name/date strip changes
+        pageRenderer: (nodes, { pixelRatio, onProgress }) =>
+          renderTemplatedPagesToPng(nodes[0], stripNodes, {
+            dynamicSelector: '[data-fill-dynamic]',
+            pixelRatio,
+            onProgress,
+          }),
+      });
       if (exported) addToast({ type: 'success', title: 'នាំចេញ PDF ជោគជ័យ!', message: fileName });
     } catch (err) {
       console.error('StudentFillSheet export failed:', err);
@@ -108,6 +124,7 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
       });
     } finally {
       setMode(null);
+      setPdfProgress(null);
     }
   };
 
@@ -166,7 +183,7 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
                 variant="secondary"
                 size="sm"
                 icon={<Printer size={14} />}
-                disabled={chosen.length === 0}
+                disabled={chosen.length === 0 || mode !== null}
                 onClick={handlePrint}
               >
                 បោះពុម្ព
@@ -176,10 +193,14 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
                 variant="primary"
                 size="sm"
                 icon={<Download size={14} />}
-                disabled={chosen.length === 0}
+                disabled={chosen.length === 0 || mode !== null}
                 onClick={handlePdf}
               >
-                នាំចេញ PDF
+                {mode === 'pdf'
+                  ? pdfProgress && pdfProgress.total > 1
+                    ? `កំពុងនាំចេញ ${fmt(pdfProgress.done)}/${fmt(pdfProgress.total)}…`
+                    : 'កំពុងនាំចេញ…'
+                  : 'នាំចេញ PDF'}
               </AppleButton>
             </>
           }
@@ -232,7 +253,9 @@ export const StudentFillSheetView: React.FC<StudentFillSheetViewProps> = ({ prof
           aria-hidden="true"
           style={{ position: 'fixed', left: '-10000px', top: 0, pointerEvents: 'none' }}
         >
-          <StudentFillSheet cls={currentClass} profile={profile} students={chosen} useKhmerDigits={useKhmerNumerals} />
+          {/* one template page + one small header line per student (the big grid is rasterized once) */}
+          <StudentFillSheet cls={currentClass} profile={profile} students={chosen.slice(0, 1)} useKhmerDigits={useKhmerNumerals} />
+          <StudentFillStrips cls={currentClass} students={chosen} useKhmerDigits={useKhmerNumerals} />
         </div>
       )}
     </div>

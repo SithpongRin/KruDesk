@@ -730,6 +730,8 @@ export const PdfPreviewModal: React.FC = () => {
                   src={src}
                   alt={`ទំព័រ ${idx + 1}`}
                   draggable={false}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-auto block"
                 />
 
