@@ -219,7 +219,7 @@ export const CertificatesView: React.FC<CertificatesViewProps> = ({ profile }) =
               ext: 'pdf',
               useKhmerDigits: useKhmerNumerals,
             })
-          : `${target.rank === 1 ? 'បណ្ណសរសើរ' : 'លិខិតសរសើរ'}_${target.student.nameKm}_${selectedMonth}.pdf`;
+          : `${target.rank === 1 ? 'ប័ណ្ណសរសើរ' : 'លិខិតសរសើរ'}_${target.student.nameKm}_${selectedMonth}.pdf`;
 
       const exported = await exportPrintNodesToPdf(pageNodes, {
         fileName,

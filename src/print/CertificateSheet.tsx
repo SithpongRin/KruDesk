@@ -114,7 +114,7 @@ const CertificatePage: React.FC<{
             style={{ fontFamily: "'Moul', 'Khmer OS Muol Light', serif" }}
             className="text-[28pt] font-normal text-[#dc2626] leading-snug"
           >
-            {item.rank === 1 ? 'បណ្ណសរសើរ' : 'លិខិតសរសើរ'}
+            {item.rank === 1 ? 'ប័ណ្ណសរសើរ' : 'លិខិតសរសើរ'}
           </h2>
           <div className="flex justify-center mt-0.5">
             <img
