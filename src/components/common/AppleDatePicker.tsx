@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatDateKey, formatKhmerDate, getKhmerMonthName, toLocalDateKey } from '../../lib/khmerDate';
-import { toKhmerNumerals } from '../../utils/khmerNumerals';
+import { formatDateKey, getKhmerMonthName, toLocalDateKey } from '../../lib/khmerDate';
 
 export const DATE_PICKER_TEXT = {
   placeholder: 'ជ្រើសរើសកាលបរិច្ឆេទ',
@@ -24,7 +23,7 @@ interface Props {
   placeholder?: string;
   /** Classes for the trigger button (replaces the default field look when given). */
   className?: string;
-  /** Custom text for the trigger (default: Khmer date like «២ វិច្ឆិកា ២០២៦»). */
+  /** Custom text for the trigger (default: Khmer date like «2 វិច្ឆិកា 2026»). */
   formatLabel?: (iso: string) => string;
   labelTestId?: string;
   /** Hide the calendar icon in the trigger. */
@@ -34,6 +33,14 @@ interface Props {
   id?: string;
 }
 
+/** Khmer month name with Western digits, e.g. «2 វិច្ឆិកា 2027». */
+export function formatPickerDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${getKhmerMonthName(m)} ${y}`;
+}
+
+const POP_W = 304;
+const POP_H = 392;
 const isIso = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 function parse(iso: string): { y: number; m: number; d: number } | null {
@@ -75,7 +82,7 @@ export const AppleDatePicker: React.FC<Props> = ({
   const todayKey = toLocalDateKey();
   const [open, setOpen] = useState(false);
   const [focusDate, setFocusDate] = useState(todayKey);
-  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const gridId = useId();
@@ -85,14 +92,20 @@ export const AppleDatePicker: React.FC<Props> = ({
   const place = useCallback(() => {
     const r = btnRef.current?.getBoundingClientRect();
     if (!r) return;
-    const below = window.innerHeight - r.bottom;
-    const flip = below < 360 && r.top > below;
-    setPos({
-      ...(flip ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }),
-      left: Math.max(8, Math.min(r.left, window.innerWidth - 296)),
-      right: Math.max(8, window.innerWidth - r.right),
-    });
-  }, []);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const h = Math.min(popRef.current?.offsetHeight || POP_H, vh - 16);
+    const w = Math.min(POP_W, vw - 16);
+    const below = vh - r.bottom - 14;
+    const above = r.top - 14;
+    let top: number;
+    if (h <= below) top = r.bottom + 6;
+    else if (h <= above) top = r.top - 6 - h;
+    else top = below >= above ? r.bottom + 6 : r.top - 6 - h;
+    top = Math.max(8, Math.min(top, vh - h - 8));
+    const preferred = align === 'right' ? r.right - w : r.left;
+    setPos({ top, left: Math.max(8, Math.min(preferred, vw - w - 8)) });
+  }, [align]);
 
   const openPicker = () => {
     if (disabled) return;
@@ -130,6 +143,11 @@ export const AppleDatePicker: React.FC<Props> = ({
       window.removeEventListener('scroll', onMove, true);
     };
   }, [open, place]);
+
+  // re-measure once the pop-over is rendered so it always fits inside the window
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place, focusDate]);
 
   // keep real DOM focus on the highlighted day so keyboard users (and screen readers) follow along
   useLayoutEffect(() => {
@@ -188,7 +206,7 @@ export const AppleDatePicker: React.FC<Props> = ({
     }
   };
 
-  const label = value && isIso(value) ? (formatLabel ? formatLabel(value) : formatKhmerDate(value)) : '';
+  const label = value && isIso(value) ? (formatLabel ? formatLabel(value) : formatPickerDate(value)) : '';
   const prevDisabled = !!min && formatDateKey(view.y, view.m, 1) <= min;
   const nextDisabled = !!max && formatDateKey(view.m === 12 ? view.y + 1 : view.y, view.m === 12 ? 1 : view.m + 1, 1) > max;
 
@@ -226,44 +244,43 @@ export const AppleDatePicker: React.FC<Props> = ({
             style={{
               position: 'fixed',
               top: pos.top,
-              bottom: pos.bottom,
-              ...(align === 'right' ? { right: pos.right } : { left: pos.left }),
-              width: 288,
+              left: pos.left,
+              width: POP_W,
               maxWidth: 'calc(100vw - 16px)',
             }}
-            className="kd-select-menu kd-date-popover motion-pop-in z-[1000] p-3 rounded-2xl border border-black/[0.06] dark:border-white/[0.12] bg-white/95 dark:bg-[#2c2c2e]/95 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.16)]"
+            className="kd-select-menu kd-date-popover motion-pop-in z-[1000] p-4 rounded-3xl border border-black/[0.06] dark:border-white/[0.12] bg-white/95 dark:bg-[#2c2c2e]/95 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.16)]"
           >
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-3">
               <button
                 type="button"
                 aria-label={DATE_PICKER_TEXT.prevMonth}
                 disabled={prevDisabled}
                 onClick={() => move(addMonths(focusDate, -1))}
-                className="kd-date-nav w-8 h-8 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] disabled:opacity-30 transition-colors"
+                className="kd-date-nav w-9 h-9 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] disabled:opacity-30 transition-colors"
               >
-                <ChevronLeft size={16} />
+                <ChevronLeft size={18} />
               </button>
-              <div className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]" aria-live="polite" data-testid="date-picker-title">
-                {getKhmerMonthName(view.m)} {toKhmerNumerals(view.y)}
+              <div className="text-base font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]" aria-live="polite" data-testid="date-picker-title">
+                {getKhmerMonthName(view.m)} {view.y}
               </div>
               <button
                 type="button"
                 aria-label={DATE_PICKER_TEXT.nextMonth}
                 disabled={nextDisabled}
                 onClick={() => move(addMonths(focusDate, 1))}
-                className="kd-date-nav w-8 h-8 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] disabled:opacity-30 transition-colors"
+                className="kd-date-nav w-9 h-9 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] disabled:opacity-30 transition-colors"
               >
-                <ChevronRight size={16} />
+                <ChevronRight size={18} />
               </button>
             </div>
-            <div className="grid grid-cols-7 mb-1">
+            <div className="grid grid-cols-7 mb-1.5">
               {DATE_PICKER_TEXT.weekdays.map((w) => (
-                <div key={w} className="text-center text-[11px] font-medium text-[#86868b] py-1">
+                <div key={w} className="text-center text-xs font-semibold text-[#6e6e73] dark:text-[#a1a1a6] py-1.5">
                   {w}
                 </div>
               ))}
             </div>
-            <div id={gridId} role="grid" className="grid grid-cols-7 gap-y-0.5" onKeyDown={onGridKey}>
+            <div id={gridId} role="grid" className="grid grid-cols-7 gap-y-1" onKeyDown={onGridKey}>
               {cells.map((iso, i) => {
                 if (!iso) return <div key={`b${i}`} />;
                 const selected = iso === value;
@@ -282,25 +299,25 @@ export const AppleDatePicker: React.FC<Props> = ({
                     disabled={dis}
                     tabIndex={iso === focusDate ? 0 : -1}
                     onClick={() => choose(iso)}
-                    className={`kd-date-day mx-auto w-9 h-9 rounded-full text-xs flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/60 disabled:opacity-30 disabled:cursor-not-allowed ${
+                    className={`kd-date-day mx-auto w-10 h-10 rounded-full text-sm flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/60 disabled:opacity-30 disabled:cursor-not-allowed ${
                       selected
                         ? 'bg-[#0071e3] text-white font-semibold shadow-[0_2px_8px_rgba(0,113,227,0.35)]'
                         : isToday
-                          ? 'bg-[#0071e3]/[0.12] text-[#0071e3] dark:text-[#4da3ff] font-semibold hover:bg-[#0071e3]/20'
+                          ? 'ring-2 ring-inset ring-[#0071e3] text-[#0071e3] dark:text-[#4da3ff] dark:ring-[#4da3ff] font-semibold hover:bg-[#0071e3]/10'
                           : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
                     }`}
                   >
-                    {toKhmerNumerals(day)}
+                    {day}
                   </button>
                 );
               })}
             </div>
-            <div className="flex justify-center mt-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.1]">
+            <div className="flex justify-center mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.1]">
               <button
                 type="button"
                 disabled={outOfRange(todayKey)}
                 onClick={() => choose(todayKey)}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold text-[#0071e3] dark:text-[#4da3ff] hover:bg-[#0071e3]/10 disabled:opacity-30 transition-colors"
+                className="px-5 py-2 rounded-full text-sm font-semibold text-[#0071e3] dark:text-[#4da3ff] hover:bg-[#0071e3]/10 disabled:opacity-30 transition-colors"
               >
                 {DATE_PICKER_TEXT.today}
               </button>

@@ -41,7 +41,7 @@ import {
 } from '../../types/domain';
 import { CAMBODIA_PROVINCES } from '../../lib/provinces';
 import { AppleCard } from '../../components/common/AppleCard';
-import { AppleDatePicker } from '../../components/common/AppleDatePicker';
+import { AppleDatePicker, formatPickerDate } from '../../components/common/AppleDatePicker';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { AppleSegmentedControl } from '../../components/common/AppleSegmentedControl';
@@ -62,7 +62,6 @@ import {
 } from '../../services/backup';
 import {
   formatDateTimeKm,
-  formatKhmerDate,
   daysAgo,
   getKhmerMonthName,
   resolveAcademicMonthKey,
@@ -770,7 +769,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile, onClose }) 
                     key={h.id ?? h.date}
                     className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] text-xs text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.05] dark:border-white/[0.1]"
                   >
-                    <span className="text-[11px] font-semibold text-[#0071e3] dark:text-[#4da3ff]">{formatKhmerDate(h.date)}</span>
+                    <span className="text-[11px] font-semibold text-[#0071e3] dark:text-[#4da3ff]">{formatPickerDate(h.date)}</span>
                     <span>{h.label}</span>
                     <button
                       type="button"
