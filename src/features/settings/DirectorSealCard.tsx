@@ -167,7 +167,6 @@ const SealSlot: React.FC<{ slot: (typeof SLOTS)[number] }> = ({ slot }) => {
 /** Settings → «ត្រា និងហត្ថលេខា» (optional): director's stamp and signature, teacher's signature. */
 export const DirectorSealCard: React.FC = () => (
   <AppleCard
-    collapsible
     title={
       <span className="flex items-center gap-2">
         <Stamp size={17} className="text-[#dc2626]" />
