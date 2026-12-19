@@ -108,6 +108,7 @@ export const AiAssistantCard: React.FC = () => {
 
   return (
     <AppleCard
+      collapseKey="ai"
       title={
         <span className="flex items-center gap-2">
           <Bot size={17} className="text-[#0071e3]" />

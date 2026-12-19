@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { clearAllAppData, db, getSetting, setSetting } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
@@ -18,8 +18,20 @@ import {
   type AiAssistantConfig,
 } from '../AiAssistantCard';
 
+function stubStorage() {
+  const m = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+    setItem: (k: string, v: string) => void m.set(k, String(v)),
+    removeItem: (k: string) => void m.delete(k),
+    clear: () => m.clear(),
+  });
+}
+
 describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   beforeEach(async () => {
+    stubStorage();
+    localStorage.setItem('krudesk.card.ai', '1');
     await db.open();
     await clearAllAppData(db);
     useAppStore.setState({ toasts: [] });

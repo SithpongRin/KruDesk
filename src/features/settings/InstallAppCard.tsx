@@ -41,6 +41,7 @@ export const InstallAppCard: React.FC = () => {
 
   return (
     <AppleCard
+      collapseKey="install"
       title="ដំឡើងកម្មវិធី (Install App)"
       subtitle="ដំឡើង KruDesk លើឧបករណ៍របស់អ្នក ដើម្បីបើកប្រើលឿន និងប្រើបានពេលអស់អ៊ីនធឺណិត"
     >

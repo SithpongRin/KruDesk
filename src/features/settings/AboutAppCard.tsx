@@ -57,6 +57,7 @@ export const AboutAppCard: React.FC = () => {
 
   return (
     <AppleCard
+      collapseKey="about"
       title="អំពីកម្មវិធី"
       subtitle="កំណែដែលកំពុងប្រើ និងការពិនិត្យរកកំណែថ្មី"
       headerAction={
