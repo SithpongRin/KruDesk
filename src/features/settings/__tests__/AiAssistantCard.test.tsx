@@ -18,6 +18,13 @@ import {
   type AiAssistantConfig,
 } from '../AiAssistantCard';
 
+// The card starts closed; open it through its header (the first button).
+function renderOpen() {
+  const r = render(<AiAssistantCard />);
+  fireEvent.click(screen.getAllByRole('button')[0]);
+  return r;
+}
+
 describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   beforeEach(async () => {
     await db.open();
@@ -31,7 +38,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('saves provider + API key locally, then masks the key (never shows it again)', async () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.change(screen.getByLabelText('អ្នកផ្ដល់សេវា AI'), {
       target: { value: 'deepseek' },
@@ -66,7 +73,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
       apiKey: 'sk-live-abcdef123456',
     });
 
-    render(<AiAssistantCard />);
+    renderOpen();
 
     await waitFor(() => {
       expect(screen.getByText('••••••••3456')).toBeInTheDocument();
@@ -76,7 +83,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('rejects an empty key and does not overwrite a saved config', async () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.click(screen.getByRole('button', { name: 'រក្សាទុក' }));
 
@@ -103,14 +110,14 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('shows the provider default model in the picker', () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     expect(screen.getByLabelText('អ្នកផ្ដល់សេវា AI')).toHaveValue('gemini');
     expect(screen.getByLabelText('ម៉ូដែល AI')).toHaveValue('gemini-3.8-flash');
   });
 
   it('switches model options when the provider changes', () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.change(screen.getByLabelText('អ្នកផ្ដល់សេវា AI'), {
       target: { value: 'deepseek' },
@@ -125,7 +132,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('saves the chosen model with the config and shows it in the saved view', async () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.change(screen.getByLabelText('ម៉ូដែល AI'), {
       target: { value: 'gemini-3.6-flash' },

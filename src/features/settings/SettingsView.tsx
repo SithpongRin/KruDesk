@@ -349,6 +349,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
       {/* Signed-in Google Account Card (§4.6) */}
       {user && (
         <AppleCard
+          collapsible
           title="គណនី Google ដែលកំពុងប្រើប្រាស់"
           subtitle="គណនីដែលបានភ្ជាប់សម្រាប់ចូលប្រើប្រាស់ប្រព័ន្ធ KruDesk"
         >
@@ -397,6 +398,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
 
       {/* Section 1: ព័ត៌មានគ្រូ និងសាលា */}
       <AppleCard
+        collapsible
         title={
           <span className="flex items-center gap-2">
             <UserCheck size={17} className="text-[#0071e3]" />
@@ -582,7 +584,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
       <AiAssistantCard />
 
       {/* Section 2: បង្ហាញ (Theme & Khmer Numerals) */}
-      <AppleCard title="បង្ហាញ" subtitle="កំណត់រូបរាងអេក្រង់ និងទម្រង់លេខ">
+      <AppleCard collapsible title="បង្ហាញ" subtitle="កំណត់រូបរាងអេក្រង់ និងទម្រង់លេខ">
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -668,6 +670,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
 
       {/* Section 2b: វត្តមាន (Rest weekdays & Holidays) */}
       <AppleCard
+        collapsible
         title={
           <span className="flex items-center gap-2">
             <CalendarOff size={17} className="text-[#0071e3]" />
@@ -763,6 +766,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
 
       {/* Section 2c: ពិន្ទុ និងការគណនាឆមាស */}
       <AppleCard
+        collapsible
         title={
           <span className="flex items-center gap-2">
             <Calculator size={17} className="text-[#0071e3]" />
@@ -1010,6 +1014,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
 
       {/* Section 3: Backup & Restore */}
       <AppleCard
+        collapsible
         title="Backup & Restore (.json)"
         subtitle={
           syncEnabled
