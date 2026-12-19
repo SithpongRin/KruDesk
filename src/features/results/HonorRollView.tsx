@@ -255,8 +255,8 @@ export const HonorRollView: React.FC<HonorRollViewProps> = ({ profile }) => {
               aria-label="ជ្រើសរើសបែបតារាង"
               value={layout}
               options={[
-                { value: 'classic', label: 'បែបធម្មតា' },
-                { value: 'framed', label: 'បែបស៊ុមតុបតែង' },
+                { value: 'classic', label: 'គម្រូទី១' },
+                { value: 'framed', label: 'គម្រូទី២' },
               ]}
               onChange={(v) => void db.settings.put({ key: 'honorRollLayout', value: v })}
               className="text-xs px-3 py-1.5 bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12]"
