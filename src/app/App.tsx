@@ -15,6 +15,7 @@ import { OnboardingView } from '../components/layout/OnboardingView';
 import { AppleModal } from '../components/common/AppleModal';
 import { AppleButton } from '../components/common/AppleButton';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { UpdatePrompt } from '../components/common/UpdatePrompt';
 import { PdfPreviewModal } from '../components/common/PdfPreviewModal';
 import { AuthStatusScreen } from '../features/auth/AuthStatusScreen';
 import { LoginScreen } from '../features/auth/LoginScreen';
@@ -615,6 +616,8 @@ const AppInner: React.FC<{
         cancelLabel="ត្រឡប់ក្រោយ"
         variant="danger"
       />
+
+      <UpdatePrompt />
     </div>
   );
 };
