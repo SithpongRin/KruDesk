@@ -7,6 +7,7 @@ import { toKhmerNumerals } from '../utils/khmerNumerals';
 import { DocumentHeader } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
 import { FitText } from './FitText';
+import { FrameImage } from './FrameImage';
 
 interface Props {
   cls: SchoolClass;
@@ -45,13 +46,7 @@ const FramedCard: React.FC<{ item: MonthlyResultRow; slot: number; frame: Docume
         {toKhmerNumerals(item.rank ?? slot + 1)}
       </div>
       <div className="relative" style={{ width: `${FRAME_W}mm`, height: `${FRAME_H}mm` }}>
-        <img
-          data-framed-image
-          src={frame.dataUrl}
-          alt=""
-          className="absolute inset-0 w-full h-full pointer-events-none select-none"
-          style={{ objectFit: 'fill' }}
-        />
+        <FrameImage image={frame} pageWidthMm={FRAME_W} pageHeightMm={FRAME_H} />
         <div
           className="absolute flex items-center justify-center text-center"
           style={{

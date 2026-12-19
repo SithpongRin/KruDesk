@@ -27,7 +27,7 @@ describe('FramedHonorRollSheet', () => {
     expect(container.textContent).toContain('ប្រចាំខែ ធ្នូ ថ្នាក់ទី ៧ ខ');
     expect(container.querySelectorAll('[data-print-page]').length).toBe(1);
     expect(container.querySelectorAll('[data-framed-card]').length).toBe(5);
-    expect(container.querySelectorAll('[data-framed-image]').length).toBe(5);
+    expect(container.querySelectorAll('[data-framed-card] img').length).toBe(5);
     expect(Array.from(container.querySelectorAll('[data-framed-rank]')).map((e) => e.textContent)).toEqual(['១', '២', '៣', '៤', '៥']);
     expect(container.textContent).toContain('សិស្ស 3');
   });
@@ -37,7 +37,7 @@ describe('FramedHonorRollSheet', () => {
     const { container } = mount(5);
     const rows = Array.from(container.querySelectorAll('[data-framed-row]'));
     expect(rows.map((r) => r.querySelectorAll('[data-framed-card]').length)).toEqual([1, 2, 2]);
-    const srcs = new Set(Array.from(container.querySelectorAll('[data-framed-image]')).map((i) => i.getAttribute('src')));
+    const srcs = new Set(Array.from(container.querySelectorAll('[data-framed-card] img')).map((i) => i.getAttribute('src')));
     expect(srcs.size).toBe(1);
     expect(container.querySelector('[data-ornate-frame]')).toBeNull();
   });
