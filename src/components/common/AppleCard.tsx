@@ -10,21 +10,8 @@ interface AppleCardProps {
   headerAction?: React.ReactNode;
   variant?: 'elevated' | 'glass' | 'flat';
   noPadding?: boolean;
-  /** When set, the card folds/unfolds from its header and remembers its state in localStorage under this key. */
-  collapseKey?: string;
-  /** Initial state when nothing is stored yet (default: closed). */
-  defaultOpen?: boolean;
-}
-
-const COLLAPSE_PREFIX = 'krudesk.card.';
-
-function readOpen(key: string, fallback: boolean): boolean {
-  try {
-    const v = localStorage.getItem(COLLAPSE_PREFIX + key);
-    return v === null ? fallback : v === '1';
-  } catch {
-    return fallback;
-  }
+  /** When set, the card folds/unfolds from its header. It always starts closed (state is not remembered). */
+  collapsible?: boolean;
 }
 
 export const AppleCard: React.FC<AppleCardProps> = ({
@@ -35,20 +22,10 @@ export const AppleCard: React.FC<AppleCardProps> = ({
   headerAction,
   variant = 'elevated',
   noPadding = false,
-  collapseKey,
-  defaultOpen = false,
+  collapsible = false,
 }) => {
-  const [open, setOpen] = useState(() => (collapseKey ? readOpen(collapseKey, defaultOpen) : true));
-  const collapsible = !!collapseKey;
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    try {
-      localStorage.setItem(COLLAPSE_PREFIX + collapseKey!, next ? '1' : '0');
-    } catch {
-      /* storage unavailable: state just isn't remembered */
-    }
-  };
+  const [open, setOpen] = useState(!collapsible);
+  const toggle = () => setOpen((o) => !o);
   const variantClasses = {
     elevated:
       'bg-white border border-black/[0.06] shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_6px_24px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 transition-[transform,box-shadow] duration-200 dark:bg-[#1c1c1e] dark:border-white/[0.08]',

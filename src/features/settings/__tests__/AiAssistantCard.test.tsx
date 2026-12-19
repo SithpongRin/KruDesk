@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { clearAllAppData, db, getSetting, setSetting } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
@@ -18,20 +18,15 @@ import {
   type AiAssistantConfig,
 } from '../AiAssistantCard';
 
-function stubStorage() {
-  const m = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
-    setItem: (k: string, v: string) => void m.set(k, String(v)),
-    removeItem: (k: string) => void m.delete(k),
-    clear: () => m.clear(),
-  });
+// The card starts closed; open it through its header (the first button).
+function renderOpen() {
+  const r = render(<AiAssistantCard />);
+  fireEvent.click(screen.getAllByRole('button')[0]);
+  return r;
 }
 
 describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   beforeEach(async () => {
-    stubStorage();
-    localStorage.setItem('krudesk.card.ai', '1');
     await db.open();
     await clearAllAppData(db);
     useAppStore.setState({ toasts: [] });
@@ -43,7 +38,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('saves provider + API key locally, then masks the key (never shows it again)', async () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.change(screen.getByLabelText('អ្នកផ្ដល់សេវា AI'), {
       target: { value: 'deepseek' },
@@ -78,7 +73,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
       apiKey: 'sk-live-abcdef123456',
     });
 
-    render(<AiAssistantCard />);
+    renderOpen();
 
     await waitFor(() => {
       expect(screen.getByText('••••••••3456')).toBeInTheDocument();
@@ -88,7 +83,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('rejects an empty key and does not overwrite a saved config', async () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.click(screen.getByRole('button', { name: 'រក្សាទុក' }));
 
@@ -115,14 +110,14 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('shows the provider default model in the picker', () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     expect(screen.getByLabelText('អ្នកផ្ដល់សេវា AI')).toHaveValue('gemini');
     expect(screen.getByLabelText('ម៉ូដែល AI')).toHaveValue('gemini-3.8-flash');
   });
 
   it('switches model options when the provider changes', () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.change(screen.getByLabelText('អ្នកផ្ដល់សេវា AI'), {
       target: { value: 'deepseek' },
@@ -137,7 +132,7 @@ describe('AiAssistantCard (Settings → ជំនួយការ AI)', () => {
   });
 
   it('saves the chosen model with the config and shows it in the saved view', async () => {
-    render(<AiAssistantCard />);
+    renderOpen();
 
     fireEvent.change(screen.getByLabelText('ម៉ូដែល AI'), {
       target: { value: 'gemini-3.6-flash' },
