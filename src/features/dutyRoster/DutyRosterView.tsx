@@ -19,6 +19,7 @@ import {
   updateDutyEntry,
 } from '../../lib/dutyRoster';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
+import { SuggestInput } from '../../components/common/SuggestInput';
 import { AppleSelect } from '../../components/common/AppleSelect';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
@@ -47,6 +48,8 @@ function autoGrow(el: HTMLTextAreaElement | null) {
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
 }
+
+const roleSuggestions = DUTY_ROLE_SUGGESTIONS.map((s) => s.role);
 
 export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
   const dutyRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
@@ -338,11 +341,6 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
           </AppleCard>
         ) : (
           <section className={sectionClass}>
-            <datalist id="duty-role-suggestions">
-              {DUTY_ROLE_SUGGESTIONS.map((s) => (
-                <option key={s.role} value={s.role} />
-              ))}
-            </datalist>
 
             {draft.length === 0 ? (
               <p className="text-xs text-[#86868b] py-6 text-center">
@@ -386,13 +384,12 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                       >
                         {st?.gender ?? '—'}
                       </span>
-                      <input
-                        type="text"
-                        list="duty-role-suggestions"
+                      <SuggestInput
                         aria-label={`តួនាទីជួរទី ${idx + 1}`}
                         value={entry.role}
                         placeholder="តួនាទី"
-                        onChange={(e) => commit(applyRoleSuggestion(draft, idx, e.target.value))}
+                        suggestions={roleSuggestions}
+                        onChange={(v) => commit(applyRoleSuggestion(draft, idx, v))}
                         className={inputClass}
                       />
                       <div className="min-w-0">
