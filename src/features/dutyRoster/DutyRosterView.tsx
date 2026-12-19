@@ -450,35 +450,55 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
               </div>
             )}
 
-            <AppleModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} title="របៀបសរសេរភារកិច្ច" maxWidth="md">
-              <ul className="space-y-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7] list-disc pl-5">
-                <li>ចុច Enter ដើម្បីចុះបន្ទាត់ថ្មីក្នុងប្រអប់ដដែល។</li>
-                <li>វាយកូដខាងក្រោម ហើយវានឹងប្តូរជានិមិត្តសញ្ញាភ្លាមៗ។ ឬចុចប៊ូតុងចម្លង រួចបិទភ្ជាប់។</li>
-                <li>ចុច Enter លើបន្ទាត់ដែលមានចំណុច នឹងបន្តចំណុចដដែលនៅបន្ទាត់ក្រោម។</li>
-                <li>ចុច Enter លើបន្ទាត់ចំណុចទទេ នឹងលុបចំណុចនោះចេញ។</li>
-              </ul>
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {DUTY_SYMBOL_CODES.map((c) => (
-                  <div key={c.code} className="flex items-center gap-2 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] px-3 py-1.5 text-sm">
-                    <b className="w-16 shrink-0 font-mono text-xs">{c.code}</b>
-                    <span className="text-base" aria-hidden="true">{c.symbol}</span>
-                    <span className="flex-1 min-w-0 truncate text-xs text-[#86868b]">{c.label}</span>
-                    <button
-                      type="button"
-                      aria-label={`ចម្លង ${c.symbol}`}
-                      title="ចម្លង"
-                      onClick={() => void copySymbol(c.symbol)}
-                      className="p-1 rounded-md text-[#86868b] hover:text-[#007aff] transition-colors"
-                    >
-                      {copiedSymbol === c.symbol ? <Check size={14} /> : <Copy size={14} />}
-                    </button>
-                    {copiedSymbol === c.symbol && <span role="status" className="text-[11px] text-[#34c759]">បានចម្លង</span>}
+            <AppleModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} title="របៀបសរសេរភារកិច្ច" maxWidth="wide">
+              <div className="grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-6 md:gap-8">
+                <div className="min-w-0">
+                  <ul className="space-y-3 text-sm leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] list-disc pl-5">
+                    <li>ចុច Enter ដើម្បីចុះបន្ទាត់ថ្មីក្នុងប្រអប់ដដែល។</li>
+                    <li>វាយកូដនៅខាងស្តាំ ហើយវានឹងប្តូរជានិមិត្តសញ្ញាភ្លាមៗ។ ឬចុចប៊ូតុងចម្លង រួចបិទភ្ជាប់។</li>
+                    <li>ចុច Enter លើបន្ទាត់ដែលមានចំណុច នឹងបន្តចំណុចដដែលនៅបន្ទាត់ក្រោម។</li>
+                    <li>ចុច Enter លើបន្ទាត់ចំណុចទទេ នឹងលុបចំណុចនោះចេញ។</li>
+                  </ul>
+                  <p className="mt-5 mb-2 text-xs font-bold text-[#6e6e73] dark:text-[#98989d]">ឧទាហរណ៍</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div>
+                      <p className="mb-1 text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">វាយ</p>
+                      <pre className="h-full rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] p-3 text-sm leading-relaxed whitespace-pre-wrap font-sans">{'\\dotc រៀបចំអនាម័យថ្នាក់\n● ចាត់ចែងសម្អាតសួនច្បារ\n■ ថែរក្សាសម្ភារៈ'}</pre>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">លទ្ធផល</p>
+                      <pre className="h-full rounded-xl border border-[#34c759]/40 bg-[#34c759]/10 p-3 text-sm leading-relaxed whitespace-pre-wrap font-sans text-[#1d1d1f] dark:text-[#f5f5f7]">{'● រៀបចំអនាម័យថ្នាក់\n● ចាត់ចែងសម្អាតសួនច្បារ\n■ ថែរក្សាសម្ភារៈ'}</pre>
+                    </div>
                   </div>
-                ))}
+                </div>
+                <div className="min-w-0">
+                  <p className="mb-2 text-xs font-bold text-[#6e6e73] dark:text-[#98989d]">កូដនិមិត្តសញ្ញា</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {DUTY_SYMBOL_CODES.map((c) => (
+                      <div key={c.code} className="flex items-center gap-2 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] px-3 py-3 text-sm">
+                        <div className="flex-1 min-w-0">
+                          <b className="block font-mono text-xs">{c.code}</b>
+                          {copiedSymbol === c.symbol ? (
+                            <span role="status" className="block mt-0.5 text-xs text-[#248a3d] dark:text-[#34c759]">បានចម្លង</span>
+                          ) : (
+                            <span className="block mt-0.5 truncate text-xs text-[#6e6e73] dark:text-[#98989d]">{c.label}</span>
+                          )}
+                        </div>
+                        <span className="text-2xl leading-none" aria-hidden="true">{c.symbol}</span>
+                        <button
+                          type="button"
+                          aria-label={`ចម្លង ${c.symbol}`}
+                          title="ចម្លង"
+                          onClick={() => void copySymbol(c.symbol)}
+                          className="p-1.5 rounded-md text-[#6e6e73] hover:text-[#007aff] hover:bg-black/[0.05] dark:hover:bg-white/[0.1] transition-colors"
+                        >
+                          {copiedSymbol === c.symbol ? <Check size={15} /> : <Copy size={15} />}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <p className="mt-4 mb-1 text-xs font-bold text-[#86868b]">ឧទាហរណ៍</p>
-              <pre className="rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] p-3 text-sm whitespace-pre-wrap font-sans">{'\\dotc រៀបចំអនាម័យថ្នាក់\n● ចាត់ចែងសម្អាតសួនច្បារ\n■ ថែរក្សាសម្ភារៈ'}</pre>
-              <p className="mt-2 text-xs text-[#86868b]">លទ្ធផល៖ ● រៀបចំអនាម័យថ្នាក់ · ● ចាត់ចែងសម្អាតសួនច្បារ · ■ ថែរក្សាសម្ភារៈ</p>
             </AppleModal>
 
             <div className="mt-4">
