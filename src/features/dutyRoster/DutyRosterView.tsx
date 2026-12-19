@@ -15,6 +15,7 @@ import {
   updateDutyEntry,
 } from '../../lib/dutyRoster';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
+import { SuggestInput } from '../../components/common/SuggestInput';
 import { AppleSelect } from '../../components/common/AppleSelect';
 import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
@@ -37,6 +38,8 @@ type ViewTab = 'edit' | 'preview';
 
 const inputClass =
   'w-full px-2.5 py-1.5 rounded-lg text-xs bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] border border-transparent focus:outline-none focus:ring-2 focus:ring-[#0071e3]';
+
+const roleSuggestions = DUTY_ROLE_SUGGESTIONS.map((s) => s.role);
 
 export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
   const { selectedClassId, setSelectedClassId, selectedMonth, useKhmerNumerals, setActiveView, addToast } =
@@ -296,11 +299,6 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
           </AppleCard>
         ) : (
           <section className={sectionClass}>
-            <datalist id="duty-role-suggestions">
-              {DUTY_ROLE_SUGGESTIONS.map((s) => (
-                <option key={s.role} value={s.role} />
-              ))}
-            </datalist>
 
             {draft.length === 0 ? (
               <p className="text-xs text-[#86868b] py-6 text-center">
@@ -344,13 +342,12 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                       >
                         {st?.gender ?? '—'}
                       </span>
-                      <input
-                        type="text"
-                        list="duty-role-suggestions"
+                      <SuggestInput
                         aria-label={`តួនាទីជួរទី ${idx + 1}`}
                         value={entry.role}
                         placeholder="តួនាទី"
-                        onChange={(e) => commit(applyRoleSuggestion(draft, idx, e.target.value))}
+                        suggestions={roleSuggestions}
+                        onChange={(v) => commit(applyRoleSuggestion(draft, idx, v))}
                         className={inputClass}
                       />
                       <textarea
