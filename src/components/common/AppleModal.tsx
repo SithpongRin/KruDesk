@@ -91,7 +91,7 @@ export const AppleModal: React.FC<AppleModalProps> = ({
         <div className="p-6 overflow-y-auto flex-1">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#fafafc] dark:bg-[#161618] shrink-0">
+          <div className="ui-modal-footer flex items-center justify-end gap-3 px-6 py-4 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#fafafc] dark:bg-[#161618] shrink-0">
             {footer}
           </div>
         )}
