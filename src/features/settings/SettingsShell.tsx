@@ -8,6 +8,8 @@ export interface SettingsMenuItem {
   id: string;
   label: string;
   icon: React.ReactNode;
+  /** Small count shown at the end of the item (e.g. pending users). */
+  badge?: string;
 }
 
 interface SettingsShellProps {
@@ -15,6 +17,8 @@ interface SettingsShellProps {
   section: string;
   onSelect: (id: string) => void;
   onClose: () => void;
+  /** Window title and menu label (default: ការកំណត់). */
+  title?: string;
   children: React.ReactNode;
 }
 
@@ -29,6 +33,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
   section,
   onSelect,
   onClose,
+  title = 'ការកំណត់',
   children,
 }) => {
   const isPhone = useIsPhone();
@@ -73,7 +78,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
 
   const menu = (
     <nav
-      aria-label="ផ្នែកការកំណត់"
+      aria-label={`ផ្នែក${title}`}
       className={clsx(
         'overflow-y-auto p-3 space-y-1',
         isPhone
@@ -101,6 +106,16 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
           >
             <span className={clsx('shrink-0', active ? 'text-white' : 'text-[#0071e3]')}>{item.icon}</span>
             <span className="flex-1 min-w-0 truncate">{item.label}</span>
+            {item.badge && (
+              <span
+                className={clsx(
+                  'shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold',
+                  active ? 'bg-white/25 text-white' : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6e6e73] dark:text-[#98989d]',
+                )}
+              >
+                {item.badge}
+              </span>
+            )}
             {isPhone && <ChevronRight size={16} className="shrink-0 text-[#86868b]" />}
           </button>
         );
@@ -121,7 +136,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="ការកំណត់"
+        aria-label={title}
         className={clsx(
           'ui-modal relative z-10 flex flex-col overflow-hidden bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_20px_60px_rgba(0,0,0,0.18)]',
           'w-full h-full sm:h-[min(88vh,760px)] sm:max-w-5xl sm:rounded-3xl',
@@ -140,7 +155,7 @@ export const SettingsShell: React.FC<SettingsShellProps> = ({
             </button>
           )}
           <h2 className="flex-1 min-w-0 truncate text-lg font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
-            {isPhone && detailOpen ? current.label : 'ការកំណត់'}
+            {isPhone && detailOpen ? current.label : title}
           </h2>
           <button
             type="button"

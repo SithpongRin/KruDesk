@@ -118,10 +118,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   settingsReturnView: null,
   setActiveView: (view) =>
     set((state) => {
-      // Settings is a pop-up over the current view, which stays mounted underneath (no unsaved-data guard needed).
-      if (view === 'settings') {
-        if (state.activeView === 'settings') return { isMobileSidebarOpen: false };
-        return { activeView: 'settings', settingsReturnView: state.activeView, isMobileSidebarOpen: false };
+      // Settings and the user panel are pop-ups over the current view, which stays mounted underneath
+      // (no unsaved-data guard needed).
+      const isPopupView = (v: ActiveView) => v === 'settings' || v === 'adminUsers';
+      if (isPopupView(view)) {
+        if (state.activeView === view) return { isMobileSidebarOpen: false };
+        if (isPopupView(state.activeView)) return { activeView: view, isMobileSidebarOpen: false };
+        return { activeView: view, settingsReturnView: state.activeView, isMobileSidebarOpen: false };
       }
       if (state.activeView === 'attendance' && view !== 'attendance' && state.hasUnsavedAttendance) {
         return { pendingViewAfterLeaveConfirm: view, isMobileSidebarOpen: false };

@@ -10,12 +10,18 @@ import type { UserApprovalStatus } from './authCache';
 import { updateUserApprovalStatus, type ManagedUserRecord } from './authService';
 import { useAuthStore } from './useAuthStore';
 
-type AdminTab = 'pending' | 'approved' | 'blocked';
+export type AdminTab = 'pending' | 'approved' | 'blocked';
 
-export const AdminUsersCard: React.FC = () => {
+interface AdminUsersCardProps {
+  /** When set, this tab is shown and the card's own tab bar is hidden (the pop-up side menu picks it). */
+  tab?: AdminTab;
+}
+
+export const AdminUsersCard: React.FC<AdminUsersCardProps> = ({ tab }) => {
   const { isAdmin, user, managedUsers } = useAuthStore();
   const { addToast, useKhmerNumerals } = useAppStore();
-  const [activeTab, setActiveTab] = useState<AdminTab>('pending');
+  const [ownTab, setActiveTab] = useState<AdminTab>('pending');
+  const activeTab = tab ?? ownTab;
   const [busyUid, setBusyUid] = useState<string | null>(null);
 
   if (!isAdmin || !user) {
@@ -97,6 +103,7 @@ export const AdminUsersCard: React.FC = () => {
     >
       <div className="space-y-4">
         {/* Tabs: «រង់ចាំ» · «បានអនុញ្ញាត» · «បានបដិសេធ/ផ្អាក» */}
+        {!tab && (
         <div
           role="tablist"
           aria-label="ផ្ទាំងគ្រប់គ្រងអ្នកប្រើ"
@@ -137,6 +144,7 @@ export const AdminUsersCard: React.FC = () => {
             );
           })}
         </div>
+        )}
 
         {/* User rows */}
         {visibleUsers.length === 0 ? (
