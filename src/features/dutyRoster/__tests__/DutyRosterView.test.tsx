@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import React from 'react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { db, clearAllAppData } from '../../../db/database';
 import { useAppStore } from '../../../store/useAppStore';
@@ -88,10 +88,15 @@ describe('DutyRosterView', () => {
     expect(screen.queryByRole('button', { name: /ចំណុចមូល/ })).toBeNull();
     fireEvent.change(box, { target: { value: '\\dotc' } });
     await waitFor(() => expect(box.value).toBe('● '));
+    await waitFor(async () => expect((await db.classes.get(classId))!.dutyRoster![0].duty).toBe('● '));
     fireEvent.change(box, { target: { value: '● មួយ' } });
+    await waitFor(async () => expect((await db.classes.get(classId))!.dutyRoster![0].duty).toBe('● មួយ'));
+    // let the live query echo the saved text back before Enter (typing is never this fast for a person)
+    await new Promise((r) => setTimeout(r, 300));
     box.setSelectionRange(box.value.length, box.value.length);
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(box.value).toBe('● មួយ\n● '));
+    await waitFor(async () => expect((await db.classes.get(classId))!.dutyRoster![0].duty).toBe('● មួយ\n● '));
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(box.value).toBe('● មួយ\n'));
     await waitFor(async () => {
@@ -114,8 +119,22 @@ describe('DutyRosterView', () => {
     render(<DutyRosterView profile={profile} />);
     fireEvent.click(await screen.findByRole('button', { name: /បន្ថែមជួរ/ }, { timeout: 4000 }));
     fireEvent.click(await screen.findByRole('button', { name: 'របៀបសរសេរភារកិច្ច' }));
-    expect(await screen.findByText(/ចំណុចមូល ●/)).toBeTruthy();
+    expect(await screen.findByText(/ដើម្បីចុះបន្ទាត់ថ្មី/)).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByText(/ចំណុចមូល ●/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/ដើម្បីចុះបន្ទាត់ថ្មី/)).toBeNull());
+  });
+
+  it('the help pop-up lists every code with a copy button that copies the symbol', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<DutyRosterView profile={profile} />);
+    fireEvent.click(await screen.findByRole('button', { name: /បន្ថែមជួរ/ }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'របៀបសរសេរភារកិច្ច' }));
+    for (const code of ['\\hand', '\\check', '\\star', '\\arrow', '\\diam', '\\circ', '\\sq']) {
+      expect(await screen.findByText(code)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'ចម្លង ☞' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('☞'));
+    expect(await screen.findByText('បានចម្លង')).toBeTruthy();
   });
 });

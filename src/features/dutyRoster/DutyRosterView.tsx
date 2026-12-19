@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ClipboardList, Download, Eye, Info, Plus, Printer, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ClipboardList, Copy, Check, Download, Eye, Info, Plus, Printer, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore } from '../../store/useAppStore';
 import type { DutyRosterEntry, Profile, SchoolClass, Student } from '../../types/domain';
@@ -8,6 +8,7 @@ import { getActiveStudentsOrdered } from '../../lib/attendance';
 import { buildExportFileName } from '../../lib/exportFilename';
 import {
   convertDutyCodes,
+  DUTY_SYMBOL_CODES,
   DUTY_ROLE_SUGGESTIONS,
   continueDutyBulletOnEnter,
   addDutyEntry,
@@ -140,6 +141,21 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
   };
 
   const [helpOpen, setHelpOpen] = useState(false);
+  const [copiedSymbol, setCopiedSymbol] = useState<string | null>(null);
+  const copySymbol = async (symbol: string) => {
+    try {
+      await navigator.clipboard.writeText(symbol);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = symbol;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setCopiedSymbol(symbol);
+    window.setTimeout(() => setCopiedSymbol((c) => (c === symbol ? null : c)), 1500);
+  };
 
   const pickedIds = new Set(draft.map((e) => e.studentId).filter((id): id is number => id !== null));
 
@@ -437,11 +453,29 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
             <AppleModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} title="របៀបសរសេរភារកិច្ច" maxWidth="md">
               <ul className="space-y-2 text-sm text-[#1d1d1f] dark:text-[#f5f5f7] list-disc pl-5">
                 <li>ចុច Enter ដើម្បីចុះបន្ទាត់ថ្មីក្នុងប្រអប់ដដែល។</li>
-                <li>វាយ <b>\dotc</b> ដើម្បីបានចំណុចមូល ●</li>
-                <li>វាយ <b>\dotsq</b> ដើម្បីបានចំណុចការ៉េ ■</li>
+                <li>វាយកូដខាងក្រោម ហើយវានឹងប្តូរជានិមិត្តសញ្ញាភ្លាមៗ។ ឬចុចប៊ូតុងចម្លង រួចបិទភ្ជាប់។</li>
                 <li>ចុច Enter លើបន្ទាត់ដែលមានចំណុច នឹងបន្តចំណុចដដែលនៅបន្ទាត់ក្រោម។</li>
                 <li>ចុច Enter លើបន្ទាត់ចំណុចទទេ នឹងលុបចំណុចនោះចេញ។</li>
               </ul>
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {DUTY_SYMBOL_CODES.map((c) => (
+                  <div key={c.code} className="flex items-center gap-2 rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] px-3 py-1.5 text-sm">
+                    <b className="w-16 shrink-0 font-mono text-xs">{c.code}</b>
+                    <span className="text-base" aria-hidden="true">{c.symbol}</span>
+                    <span className="flex-1 min-w-0 truncate text-xs text-[#86868b]">{c.label}</span>
+                    <button
+                      type="button"
+                      aria-label={`ចម្លង ${c.symbol}`}
+                      title="ចម្លង"
+                      onClick={() => void copySymbol(c.symbol)}
+                      className="p-1 rounded-md text-[#86868b] hover:text-[#007aff] transition-colors"
+                    >
+                      {copiedSymbol === c.symbol ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                    {copiedSymbol === c.symbol && <span role="status" className="text-[11px] text-[#34c759]">បានចម្លង</span>}
+                  </div>
+                ))}
+              </div>
               <p className="mt-4 mb-1 text-xs font-bold text-[#86868b]">ឧទាហរណ៍</p>
               <pre className="rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] p-3 text-sm whitespace-pre-wrap font-sans">{'\\dotc រៀបចំអនាម័យថ្នាក់\n● ចាត់ចែងសម្អាតសួនច្បារ\n■ ថែរក្សាសម្ភារៈ'}</pre>
               <p className="mt-2 text-xs text-[#86868b]">លទ្ធផល៖ ● រៀបចំអនាម័យថ្នាក់ · ● ចាត់ចែងសម្អាតសួនច្បារ · ■ ថែរក្សាសម្ភារៈ</p>
