@@ -72,7 +72,7 @@ describe('dutyRoster lib', () => {
   });
 });
 
-import { convertDutyCodes, toggleDutyBullet, continueDutyBulletOnEnter, parseDutyLine } from '../dutyRoster';
+import { DUTY_SYMBOL_CODES, convertDutyCodes, toggleDutyBullet, continueDutyBulletOnEnter, parseDutyLine } from '../dutyRoster';
 
 describe('duty bullets', () => {
   it('adds a bullet to the current line and toggles it off again', () => {
@@ -113,5 +113,23 @@ describe('convertDutyCodes', () => {
   });
   it('converts codes in saved text on load', () => {
     expect(normalizeDutyRoster([{ studentId: null, role: '', duty: '\\dotc ក' }], [])[0].duty).toBe('● ក');
+  });
+});
+
+describe('all duty symbol codes', () => {
+  it('converts every code to its symbol', () => {
+    for (const { code, symbol } of DUTY_SYMBOL_CODES) {
+      expect(convertDutyCodes(code).text).toBe(`${symbol} `);
+      expect(convertDutyCodes(`ក ${code} ខ`).text).toBe(`ក ${symbol} ខ`);
+    }
+    expect(DUTY_SYMBOL_CODES.map((c) => c.symbol).join('')).toBe('●■☞✓★➤◆○□');
+  });
+  it('no code is the start of another, and half-typed codes stay as typed', () => {
+    for (const a of DUTY_SYMBOL_CODES) {
+      for (const b of DUTY_SYMBOL_CODES) {
+        if (a !== b) expect(b.code.startsWith(a.code)).toBe(false);
+      }
+      expect(convertDutyCodes(a.code.slice(0, -1)).text).toBe(a.code.slice(0, -1));
+    }
   });
 });

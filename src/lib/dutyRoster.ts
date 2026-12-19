@@ -118,18 +118,37 @@ export interface DutyTextEdit {
 const BULLET_PREFIX = /^([●■]) /;
 
 /**
- * Turns typed codes into bullets: \dotc → ● and \dotsq → ■ (plus one space; a space already after the code is reused).
+ * Turns typed codes into symbols (see DUTY_SYMBOL_CODES, e.g. \dotc → ●) (plus one space; a space already after the code is reused).
  * The codes never overlap (\dotc vs \dots…), so each converts the moment its last letter is typed.
  * `caret` is moved to stay in the same place in the new text.
  */
+/** Typed codes the teacher can use in the duties box. No code is the start of another, so each converts at its last letter. */
+export const DUTY_SYMBOL_CODES = [
+  { code: '\\dotc', symbol: '●', label: 'ចំណុចមូល' },
+  { code: '\\dotsq', symbol: '■', label: 'ចំណុចការ៉េ' },
+  { code: '\\hand', symbol: '☞', label: 'ដៃចង្អុល' },
+  { code: '\\check', symbol: '✓', label: 'ធីក' },
+  { code: '\\star', symbol: '★', label: 'ផ្កាយ' },
+  { code: '\\arrow', symbol: '➤', label: 'ព្រួញ' },
+  { code: '\\diam', symbol: '◆', label: 'ពេជ្រ' },
+  { code: '\\circ', symbol: '○', label: 'រង្វង់ទទេ' },
+  { code: '\\sq', symbol: '□', label: 'ការ៉េទទេ' },
+] as const;
+
+const CODE_SYMBOL = new Map<string, string>(DUTY_SYMBOL_CODES.map((c) => [c.code, c.symbol]));
+const CODE_RE = new RegExp(
+  `(${[...DUTY_SYMBOL_CODES].map((c) => c.code.replace('\\', '\\\\')).sort((a, b) => b.length - a.length).join('|')}) ?`,
+  'g'
+);
+
 export function convertDutyCodes(text: string, caret = text.length): { text: string; caret: number } {
   let out = '';
   let newCaret = caret;
   let last = 0;
-  const re = /\\dot(c|sq) ?/g;
+  const re = new RegExp(CODE_RE.source, 'g');
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
-    const sym = m[1] === 'c' ? '● ' : '■ ';
+    const sym = `${CODE_SYMBOL.get(m[1])} `;
     out += text.slice(last, m.index) + sym;
     last = m.index + m[0].length;
     if (caret >= last) newCaret += sym.length - m[0].length;
