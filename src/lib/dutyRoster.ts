@@ -38,7 +38,7 @@ export function normalizeDutyRoster(
   return raw.map((e) => ({
     studentId: typeof e?.studentId === 'number' && valid.has(e.studentId) ? e.studentId : null,
     role: typeof e?.role === 'string' ? e.role : '',
-    duty: typeof e?.duty === 'string' ? e.duty : '',
+    duty: typeof e?.duty === 'string' ? convertDutyCodes(e.duty).text : '',
   }));
 }
 
@@ -100,6 +100,27 @@ export interface DutyTextEdit {
 }
 
 const BULLET_PREFIX = /^([●■]) /;
+
+/**
+ * Turns typed codes into bullets: \dotc → ● and \dotsq → ■ (plus one space; a space already after the code is reused).
+ * The codes never overlap (\dotc vs \dots…), so each converts the moment its last letter is typed.
+ * `caret` is moved to stay in the same place in the new text.
+ */
+export function convertDutyCodes(text: string, caret = text.length): { text: string; caret: number } {
+  let out = '';
+  let newCaret = caret;
+  let last = 0;
+  const re = /\\dot(c|sq) ?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const sym = m[1] === 'c' ? '● ' : '■ ';
+    out += text.slice(last, m.index) + sym;
+    last = m.index + m[0].length;
+    if (caret >= last) newCaret += sym.length - m[0].length;
+    else if (caret > m.index) newCaret = out.length;
+  }
+  return { text: out + text.slice(last), caret: newCaret };
+}
 
 /** Splits a duty line into its bullet (if any) and the text after it. */
 export function parseDutyLine(line: string): { bullet: DutyBullet | null; text: string } {

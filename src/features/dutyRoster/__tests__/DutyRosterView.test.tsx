@@ -57,14 +57,14 @@ describe('DutyRosterView', () => {
     await waitFor(async () => expect((await db.classes.get(classId))?.dutyRoster).toEqual([]));
   });
 
-  it('Enter keeps a new line in the duties box and the bullet buttons carry on the bullet', async () => {
+  it('Enter keeps a new line in the duties box and typed \\dotc / \\dotsq codes become bullets that carry on', async () => {
     render(<DutyRosterView profile={profile} />);
     fireEvent.click(await screen.findByRole('button', { name: /បន្ថែមជួរ/ }, { timeout: 4000 }));
     const box = (await screen.findByLabelText('ភារកិច្ចជួរទី 1')) as HTMLTextAreaElement;
-    fireEvent.change(box, { target: { value: 'មួយ' } });
-    box.setSelectionRange(0, 0);
-    fireEvent.click(screen.getByRole('button', { name: 'ចំណុចមូល ជួរទី 1' }));
-    await waitFor(() => expect(box.value).toBe('● មួយ'));
+    expect(screen.queryByRole('button', { name: /ចំណុចមូល/ })).toBeNull();
+    fireEvent.change(box, { target: { value: '\\dotc' } });
+    await waitFor(() => expect(box.value).toBe('● '));
+    fireEvent.change(box, { target: { value: '● មួយ' } });
     box.setSelectionRange(box.value.length, box.value.length);
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(box.value).toBe('● មួយ\n● '));
@@ -74,5 +74,15 @@ describe('DutyRosterView', () => {
       const cls = await db.classes.get(classId);
       expect(cls!.dutyRoster![0].duty).toBe('● មួយ\n');
     });
+  });
+
+  it('\\dotsq gives ■ and \\dots does not fire early', async () => {
+    render(<DutyRosterView profile={profile} />);
+    fireEvent.click(await screen.findByRole('button', { name: /បន្ថែមជួរ/ }, { timeout: 4000 }));
+    const box = (await screen.findByLabelText('ភារកិច្ចជួរទី 1')) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: '\\dots' } });
+    expect(box.value).toBe('\\dots');
+    fireEvent.change(box, { target: { value: '\\dotsq' } });
+    await waitFor(() => expect(box.value).toBe('■ '));
   });
 });

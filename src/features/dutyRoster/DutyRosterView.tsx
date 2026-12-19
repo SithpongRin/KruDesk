@@ -7,11 +7,9 @@ import type { DutyRosterEntry, Profile, SchoolClass, Student } from '../../types
 import { getActiveStudentsOrdered } from '../../lib/attendance';
 import { buildExportFileName } from '../../lib/exportFilename';
 import {
-  DUTY_BULLETS,
+  convertDutyCodes,
   DUTY_ROLE_SUGGESTIONS,
   continueDutyBulletOnEnter,
-  toggleDutyBullet,
-  type DutyBullet,
   addDutyEntry,
   applyRoleSuggestion,
   normalizeDutyRoster,
@@ -126,15 +124,6 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
       el.setSelectionRange(edit.selStart, edit.selEnd);
       autoGrow(el);
     }
-  };
-
-  const applyBullet = (idx: number, bullet: DutyBullet) => {
-    const el = dutyRefs.current[idx];
-    const text = draft[idx]?.duty ?? '';
-    const start = el?.selectionStart ?? text.length;
-    const end = el?.selectionEnd ?? text.length;
-    applyDutyEdit(idx, toggleDutyBullet(text, start, end, bullet));
-    el?.focus();
   };
 
   // Enter always stays inside the box (new line); in a bulleted line it carries the bullet on.
@@ -393,21 +382,6 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                         className={inputClass}
                       />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1 mb-1">
-                          {DUTY_BULLETS.map((b) => (
-                            <button
-                              key={b}
-                              type="button"
-                              title={b === '●' ? 'ចំណុចមូល' : 'ចំណុចការ៉េ'}
-                              aria-label={`${b === '●' ? 'ចំណុចមូល' : 'ចំណុចការ៉េ'} ជួរទី ${idx + 1}`}
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => applyBullet(idx, b)}
-                              className="w-7 h-6 rounded-md text-[11px] leading-none bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.07] dark:hover:bg-white/[0.16] transition-colors"
-                            >
-                              {b}
-                            </button>
-                          ))}
-                        </div>
                         <textarea
                           ref={(el) => {
                             dutyRefs.current[idx] = el;
@@ -418,12 +392,19 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                           rows={2}
                           placeholder="ភារកិច្ចទទួលខុសត្រូវ"
                           onChange={(e) => {
-                            autoGrow(e.target);
-                            commit(updateDutyEntry(draft, idx, { duty: e.target.value }));
+                            const t = e.target;
+                            const conv = convertDutyCodes(t.value, t.selectionStart ?? t.value.length);
+                            if (conv.text !== t.value) {
+                              t.value = conv.text;
+                              t.setSelectionRange(conv.caret, conv.caret);
+                            }
+                            autoGrow(t);
+                            commit(updateDutyEntry(draft, idx, { duty: conv.text }));
                           }}
                           onKeyDown={(e) => onDutyKeyDown(e, idx)}
                           className={`${inputClass} resize-none min-h-[2.4rem] overflow-hidden whitespace-pre-wrap`}
                         />
+                        <p className="mt-0.5 text-[11px] leading-tight text-[#86868b]">\dotc = ●   \dotsq = ■</p>
                       </div>
                       <button
                         type="button"
