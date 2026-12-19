@@ -17,12 +17,12 @@ export const FirstSignInConflictModal: React.FC = () => {
   const isResolving = firstSignInPhase === 'resolving';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div className="ui-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="first-signin-conflict-title"
-        className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#1c1c1e] shadow-2xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden"
+        className="ui-modal w-full max-w-lg rounded-3xl bg-white dark:bg-[#1c1c1e] shadow-2xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden"
       >
         <div className="p-6 space-y-5">
           <div className="flex items-start gap-3">
