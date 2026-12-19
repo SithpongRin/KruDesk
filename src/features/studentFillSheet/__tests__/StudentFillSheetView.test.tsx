@@ -37,4 +37,13 @@ describe('StudentFillSheetView', () => {
     await waitFor(() => expect(screen.getAllByText(/[1១] សន្លឹក/).length).toBeGreaterThan(0));
     expect(document.querySelector('[data-fill-name]')?.textContent).toBe('ចន្ទ្រា ចាន់រី');
   }, 30000);
+
+  it('offers a blank sheet (no name) as one sheet', async () => {
+    render(<StudentFillSheetView profile={profile} />);
+    fireEvent.click(await screen.findByRole('combobox', { name: 'ជ្រើសរើសសិស្ស' }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole('option', { name: /សន្លឹកទទេ \(គ្មានឈ្មោះ\)/ }));
+    await waitFor(() => expect(screen.getAllByText(/[1១] សន្លឹក/).length).toBeGreaterThan(0));
+    expect(document.querySelector('[data-fill-name]')).toBeNull();
+    expect(document.querySelector('[data-fill-sheet]')).not.toBeNull();
+  }, 30000);
 });

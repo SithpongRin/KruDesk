@@ -39,6 +39,30 @@ describe('StudentFillSheet', () => {
     expect(pages[1].querySelector('[data-fill-name]')?.textContent).toBe('ចន្ទ្រា ចាន់រី');
   }, 30000);
 
+  it('prints filled values plain (no dotted line) and keeps dotted lines for blank fields', () => {
+    const { container } = render(<StudentFillSheet cls={cls} profile={profile} students={[mk(1, 'ពិសី តេពុង', '08/02/2012')]} />);
+    for (const attr of ['data-fill-class', 'data-fill-name', 'data-fill-dob']) {
+      const el = container.querySelector(`[${attr}]`) as HTMLElement;
+      expect(el.style.borderBottom).toBe('');
+      expect(el.parentElement?.style.borderBottom ?? '').toBe('');
+    }
+    // gender + phone stay dotted for handwriting
+    const header = container.querySelector('[data-fill-dynamic]') as HTMLElement;
+    const dotted = Array.from(header.querySelectorAll<HTMLElement>('span')).filter((e) => e.style.borderBottom.includes('dotted'));
+    expect(dotted).toHaveLength(2);
+  });
+
+  it('the blank sheet has every header field empty with dotted lines', () => {
+    const { container } = render(<StudentFillSheet cls={cls} profile={profile} students={[mk(1, 'ពិសី តេពុង', '08/02/2012')]} blank />);
+    expect(container.querySelector('[data-fill-name]')).toBeNull();
+    expect(container.querySelector('[data-fill-class]')).toBeNull();
+    expect(container.querySelector('[data-fill-dob]')).toBeNull();
+    const header = container.querySelector('[data-fill-dynamic]') as HTMLElement;
+    const dotted = Array.from(header.querySelectorAll<HTMLElement>('span')).filter((e) => e.style.borderBottom.includes('dotted'));
+    expect(dotted).toHaveLength(5);
+    expect(header.textContent).not.toContain('ពិសី');
+  });
+
   it('draws the empty grid like the form: 11 subject rows, month groups, numbered 1-39 and signatures', () => {
     const { container } = render(<StudentFillSheet cls={cls} profile={profile} students={[mk(1, 'ក', '')]} />);
     const text = container.textContent ?? '';
