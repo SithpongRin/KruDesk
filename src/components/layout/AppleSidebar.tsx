@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import {
   LayoutDashboard,
   Users,
+  UsersRound,
   ListOrdered,
   CalendarCheck,
   ClipboardList,
@@ -66,6 +67,11 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'បំណែងចែកភារកិច្ច',
     icon: <ClipboardList size={18} />,
   },
+  {
+    id: 'classCommittee',
+    label: 'គណៈកម្មការថ្នាក់',
+    icon: <UsersRound size={18} />,
+  },
   { id: 'settings', label: 'ការកំណត់', icon: <Settings size={18} /> },
 ];
 
@@ -105,7 +111,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     items: ['attendance', 'scores', 'subjectScoreEntry', 'monthlyResults', 'reportCards'],
   },
   { id: 'honors', label: 'កិត្តិយស និងរង្វាន់', items: ['honorRoll', 'certificates'] },
-  { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty', 'dutyRoster'] },
+  { id: 'classWork', label: 'ការងារថ្នាក់', items: ['branchCommittee', 'cleaningDuty', 'dutyRoster', 'classCommittee'] },
 ];
 
 export const NAV_BOTTOM_ITEMS: readonly ActiveView[] = ['adminUsers', 'settings'];

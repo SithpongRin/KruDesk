@@ -95,6 +95,8 @@ interface DocumentSignatureProps {
   /** Dates chosen in the sign dialog; without it the last saved lunar line and place are used. */
   signOptions?: DocumentSignOptions;
   teacherTitle?: string;
+  /** Replaces «នាយកសាលា» on the approver (left) block, e.g. «គណៈកម្មការគ្រប់គ្រងសាលារៀន». */
+  approverTitle?: string;
   /** Override the name printed under `teacherTitle`; empty string renders «ឈ្មោះ…………………». */
   teacherName?: string;
   /** Hide the teacher signature image & PDF preview anchor (e.g. blank subject-teacher sheets). */
@@ -285,6 +287,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
   profile,
   signOptions,
   teacherTitle = TEACHER_TITLE,
+  approverTitle = DIRECTOR_TITLE,
   teacherName,
   hideTeacherSignature = false,
   showTeacher = true,
@@ -385,7 +388,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
           {APPROVER_LINE}
         </div>
         <div className="relative" style={{ fontFamily: MOUL, zIndex: 1 }}>
-          {DIRECTOR_TITLE}
+          {approverTitle}
         </div>
         <SealSpace
           gapMm={gapMm}

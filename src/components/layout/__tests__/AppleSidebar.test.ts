@@ -55,7 +55,7 @@ describe('AppleSidebar NAV_SECTIONS & accordion', () => {
       ['សិស្ស និងថ្នាក់', ['students', 'roster', 'cards']],
       ['វត្តមាន និងពិន្ទុ', ['attendance', 'scores', 'subjectScoreEntry', 'monthlyResults', 'reportCards']],
       ['កិត្តិយស និងរង្វាន់', ['honorRoll', 'certificates']],
-      ['ការងារថ្នាក់', ['branchCommittee', 'cleaningDuty', 'dutyRoster']],
+      ['ការងារថ្នាក់', ['branchCommittee', 'cleaningDuty', 'dutyRoster', 'classCommittee']],
     ]);
     expect(NAV_BOTTOM_ITEMS).toEqual(['adminUsers', 'settings']);
     const grouped = [...NAV_TOP_ITEMS, ...NAV_SECTIONS.flatMap((s) => s.items), ...NAV_BOTTOM_ITEMS];
@@ -161,6 +161,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'branchCommittee',
       'cleaningDuty',
       'dutyRoster',
+      'classCommittee',
       'settings',
     ]);
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
@@ -178,6 +179,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'គណៈកម្មាធិការសាខា',
       'វេនសម្អាតថ្នាក់',
       'បំណែងចែកភារកិច្ច',
+      'គណៈកម្មការថ្នាក់',
       'ការកំណត់',
     ]);
   });
@@ -200,6 +202,7 @@ describe('AppleSidebar NAV_ITEMS', () => {
       'branchCommittee',
       'cleaningDuty',
       'dutyRoster',
+      'classCommittee',
       'adminUsers',
       'settings',
     ]);

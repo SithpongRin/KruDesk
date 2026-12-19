@@ -61,6 +61,35 @@ export interface DutyRosterEntry {
   duty: string;
 }
 
+export type ClassCommitteeKind = 'parent' | 'student' | 'teacher';
+
+export interface ClassCommitteeMember {
+  kind: ClassCommitteeKind;
+  /** Set when picked from the class roster (name/gender/age are copied and stay editable). */
+  studentId: number | null;
+  name: string;
+  gender: 'ប្រុស' | 'ស្រី' | '';
+  age: string;
+  /** ប្រធាន / អនុប្រធាន / សមាជិក */
+  role: string;
+  responsibility: string;
+  occupation: string;
+}
+
+export interface ClassCommitteeActivity {
+  title: string;
+  /** Coloured months of the yearly plan, 1–10. */
+  months: number[];
+}
+
+/** គណៈកម្មការគ្រប់គ្រងថ្នាក់រៀន: members[0] = chair, members[1] = homeroom teacher, rest = members. */
+export interface ClassCommittee {
+  members: ClassCommitteeMember[];
+  /** Page 2 paragraph; undefined = built automatically. */
+  intro?: string;
+  activities: ClassCommitteeActivity[];
+}
+
 export interface SchoolClass {
   id?: number;
   name: string;
@@ -73,6 +102,8 @@ export interface SchoolClass {
   cleaningDuty?: CleaningDutyRoster;
   /** Class duty roster (បំណែងចែកភារកិច្ចថ្នាក់): one row per chosen student. */
   dutyRoster?: DutyRosterEntry[];
+  /** Class management committee (គណៈកម្មការគ្រប់គ្រងថ្នាក់រៀន) 3-page document. */
+  classCommittee?: ClassCommittee;
   createdAt: number;
 }
 
