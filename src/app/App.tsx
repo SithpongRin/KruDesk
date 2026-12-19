@@ -514,7 +514,7 @@ const AppInner: React.FC<{
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#f5f5f7] dark:bg-[#111214] print:block print:h-auto print:overflow-visible print:bg-white">
+    <div className="ui-app-root flex h-screen w-screen overflow-hidden bg-[#f5f5f7] dark:bg-[#111214] print:block print:h-auto print:overflow-visible print:bg-white">
       <AppleSidebar profile={profile} />
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden print:block print:h-auto print:overflow-visible">
