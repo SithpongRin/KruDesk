@@ -129,7 +129,7 @@ export const DocumentBorderButton: React.FC<DocumentBorderButtonProps> = ({
     : [];
 
   const { frames, defaultId } = DOCUMENT_FRAME_CHOICES[borderKey];
-  const isPlaque = borderKey === 'honorRollNameBanner';
+  const isPlaque = borderKey === 'honorRollNameBanner' || borderKey === 'honorRollFramedBorder';
   const portrait = DOCUMENT_BORDER_ORIENTATION[borderKey] === 'portrait';
 
   const choose = async (presetId: string | null) => {

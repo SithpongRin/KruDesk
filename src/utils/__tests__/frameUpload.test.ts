@@ -28,13 +28,18 @@ describe('frame upload validation', () => {
   });
 });
 
-describe('built-in kbach frames', () => {
-  it('offers the drawn SVG frames for certificates and the framed honor roll', () => {
+describe('built-in kbach frames and name plates', () => {
+  it('offers the drawn SVG page frames for certificates', () => {
     const ids = BUILT_IN_PAGE_FRAMES.filter((f) => f.id.startsWith('kbach-')).map((f) => f.id);
     expect(ids.length).toBeGreaterThanOrEqual(5);
-    for (const key of ['certificateBorder', 'honorRollFramedBorder'] as const) {
-      const offered = DOCUMENT_FRAME_CHOICES[key].frames.map((f) => f.id);
-      for (const id of ids) expect(offered).toContain(id);
-    }
+    const offered = DOCUMENT_FRAME_CHOICES.certificateBorder.frames.map((f) => f.id);
+    for (const id of ids) expect(offered).toContain(id);
+  });
+
+  it('offers 5 wide name plates for the framed honor roll, gold by default', () => {
+    const { frames, defaultId } = DOCUMENT_FRAME_CHOICES.honorRollFramedBorder;
+    expect(frames.length).toBeGreaterThanOrEqual(3);
+    expect(defaultId).toBe('plate-gold');
+    for (const f of frames) expect(f.width / f.height).toBeGreaterThan(3);
   });
 });

@@ -177,6 +177,53 @@ export const BUILT_IN_PAGE_FRAMES: BuiltInFrame[] = [
   },
 ];
 
+/** Clear area of the drawn name plates (scripts/gen-kbach-frames.mjs): the light centre panel. */
+export const PLATE_INNER: FrameInset = { top: 0.3, right: 0.14, bottom: 0.3, left: 0.14 };
+
+/** Wide, low name plates (about 3.5:1, kbach flame ends) for the framed honor roll; drawn for KruDesk. */
+export const BUILT_IN_NAME_PLATES: BuiltInFrame[] = [
+  {
+    id: 'plate-gold',
+    label: 'ផ្ទាំងឈ្មោះមាស',
+    path: 'images/frames/plate-gold.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-blue',
+    label: 'ផ្ទាំងឈ្មោះខៀវ',
+    path: 'images/frames/plate-blue.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-red',
+    label: 'ផ្ទាំងឈ្មោះក្រហម',
+    path: 'images/frames/plate-red.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-green',
+    label: 'ផ្ទាំងឈ្មោះបៃតង',
+    path: 'images/frames/plate-green.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+  {
+    id: 'plate-orange',
+    label: 'ផ្ទាំងឈ្មោះទឹកក្រូច',
+    path: 'images/frames/plate-orange.svg',
+    width: 1400,
+    height: 400,
+    inner: PLATE_INNER,
+  },
+];
+
 /** Name plaques for the honor roll (transparent PNG). */
 export const BUILT_IN_NAME_PLAQUES: BuiltInFrame[] = [
   {
@@ -202,8 +249,8 @@ export const DOCUMENT_FRAME_CHOICES: Record<
     defaultId: null,
   },
   honorRollNameBanner: { frames: BUILT_IN_NAME_PLAQUES, defaultId: 'plaque-gold' },
-  // Name frames of the framed top-5 layout: the same Khmer page frames, drawn small around a name.
-  honorRollFramedBorder: { frames: BUILT_IN_PAGE_FRAMES, defaultId: 'frame-gold' },
+  // Name plates of the framed top-5 layout (a PNG/SVG with a transparent background can be uploaded).
+  honorRollFramedBorder: { frames: BUILT_IN_NAME_PLATES, defaultId: 'plate-gold' },
 };
 
 /** What is stored in settings: an uploaded image, or the id of a built-in frame (or of none). */
@@ -228,7 +275,7 @@ export const DOCUMENT_BORDER_FORMAT: Record<
   certificateBorder: { transparent: false, maxLongSide: 2400 },
   honorRollBorder: { transparent: false, maxLongSide: 2400 },
   honorRollNameBanner: { transparent: true, maxLongSide: 1200 },
-  honorRollFramedBorder: { transparent: false, maxLongSide: 1600 },
+  honorRollFramedBorder: { transparent: true, maxLongSide: 1600 },
 };
 
 export function builtInFrameImage(
