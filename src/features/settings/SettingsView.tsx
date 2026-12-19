@@ -1174,7 +1174,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile, onClose }) 
       {/* Section 5: Danger Zone */}
       {section === 'danger' && (
       <div className="p-6 rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50/50 dark:bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h4 className="text-sm font-semibold text-red-900 dark:text-red-200 flex items-center gap-2">
             <AlertTriangle size={16} className="text-[#ff3b30]" />
             <span>លុបទិន្នន័យទាំងអស់</span>
