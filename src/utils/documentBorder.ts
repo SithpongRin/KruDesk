@@ -6,7 +6,11 @@ import { getAssetUrl } from './assets';
  * a teacher can also upload their own image, stored only in this browser (settings table,
  * so it also travels in backups).
  */
-export type DocumentBorderKey = 'certificateBorder' | 'honorRollBorder' | 'honorRollNameBanner';
+export type DocumentBorderKey =
+  | 'certificateBorder'
+  | 'honorRollBorder'
+  | 'honorRollNameBanner'
+  | 'honorRollFramedBorder';
 
 export type CertificateRank = 1 | 2 | 3 | 4 | 5;
 export const CERTIFICATE_RANKS: readonly CertificateRank[] = [1, 2, 3, 4, 5] as const;
@@ -155,6 +159,8 @@ export const DOCUMENT_FRAME_CHOICES: Record<
     defaultId: null,
   },
   honorRollNameBanner: { frames: BUILT_IN_NAME_PLAQUES, defaultId: 'plaque-gold' },
+  // Name frames of the framed top-5 layout: the same Khmer page frames, drawn small around a name.
+  honorRollFramedBorder: { frames: BUILT_IN_PAGE_FRAMES, defaultId: 'frame-gold' },
 };
 
 /** What is stored in settings: an uploaded image, or the id of a built-in frame (or of none). */
@@ -165,6 +171,7 @@ export const DOCUMENT_BORDER_ORIENTATION: Record<DocumentBorderKey, 'landscape' 
   certificateBorder: 'landscape',
   honorRollBorder: 'portrait',
   honorRollNameBanner: 'landscape',
+  honorRollFramedBorder: 'landscape',
 };
 
 /**
@@ -178,6 +185,7 @@ export const DOCUMENT_BORDER_FORMAT: Record<
   certificateBorder: { transparent: false, maxLongSide: 2400 },
   honorRollBorder: { transparent: false, maxLongSide: 2400 },
   honorRollNameBanner: { transparent: true, maxLongSide: 1200 },
+  honorRollFramedBorder: { transparent: false, maxLongSide: 1600 },
 };
 
 export function builtInFrameImage(

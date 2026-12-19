@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { FramedHonorRollSheet, FRAMED_SLOTS } from '../FramedHonorRollSheet';
+import { FramedHonorRollSheet, FRAMED_ROWS } from '../FramedHonorRollSheet';
 import { createDefaultSignOptions } from '../DocumentSignature';
 import type { MonthlyResultRow } from '../../lib/monthlyResults';
 import type { Profile, SchoolClass } from '../../types/domain';
@@ -27,20 +27,19 @@ describe('FramedHonorRollSheet', () => {
     expect(container.textContent).toContain('ប្រចាំខែ ធ្នូ ថ្នាក់ទី ៧ ខ');
     expect(container.querySelectorAll('[data-print-page]').length).toBe(1);
     expect(container.querySelectorAll('[data-framed-card]').length).toBe(5);
-    expect(container.querySelectorAll('[data-ornate-frame]').length).toBe(5);
+    expect(container.querySelectorAll('[data-framed-image]').length).toBe(5);
     expect(Array.from(container.querySelectorAll('[data-framed-rank]')).map((e) => e.textContent)).toEqual(['១', '២', '៣', '៤', '៥']);
     expect(container.textContent).toContain('សិស្ស 3');
   });
 
-  it('puts 1 top centre, 2 left, 3 right and higher, 4 under 2, 5 under 3', () => {
-    const [p1, p2, p3, p4, p5] = FRAMED_SLOTS;
-    expect(p1.left).toBeGreaterThan(p2.left);
-    expect(p1.left).toBeLessThan(p3.left);
-    expect(p3.top).toBeLessThan(p2.top);
-    expect(p4.left).toBe(p2.left);
-    expect(p4.top).toBeGreaterThan(p2.top);
-    expect(p5.left).toBe(p3.left);
-    expect(p5.top).toBeGreaterThan(p3.top);
+  it('lays out 1 on top, then 2 3 and 4 5 on equal rows, all with the same frame', () => {
+    expect(FRAMED_ROWS).toEqual([[0], [1, 2], [3, 4]]);
+    const { container } = mount(5);
+    const rows = Array.from(container.querySelectorAll('[data-framed-row]'));
+    expect(rows.map((r) => r.querySelectorAll('[data-framed-card]').length)).toEqual([1, 2, 2]);
+    const srcs = new Set(Array.from(container.querySelectorAll('[data-framed-image]')).map((i) => i.getAttribute('src')));
+    expect(srcs.size).toBe(1);
+    expect(container.querySelector('[data-ornate-frame]')).toBeNull();
   });
 
   it('handles fewer than five students', () => {
