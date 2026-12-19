@@ -56,4 +56,28 @@ describe('DutyRosterView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'លុបជួរទី 1' }));
     await waitFor(async () => expect((await db.classes.get(classId))?.dutyRoster).toEqual([]));
   });
+
+  it('hides a student already picked in another row, and frees them when that row changes', async () => {
+    render(<DutyRosterView profile={profile} />);
+    const add = await screen.findByRole('button', { name: /បន្ថែមជួរ/ }, { timeout: 4000 });
+    fireEvent.click(add);
+    await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 1/ });
+    await waitFor(async () => expect((await db.classes.get(classId))?.dutyRoster).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: /បន្ថែមជួរ/ }));
+    await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ });
+    fireEvent.click(await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 1/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /ពិសី តេពុង/ }));
+    await waitFor(async () => expect((await db.classes.get(classId))?.dutyRoster?.[0]?.studentId).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ }));
+    let names = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(names).toEqual(['ចន្ទ្រា ចាន់រី']);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ }), { key: 'Escape' });
+
+    fireEvent.click(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 1/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /ចន្ទ្រា ចាន់រី/ }));
+    fireEvent.click(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ }));
+    names = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(names).toEqual(['ពិសី តេពុង']);
+  });
 });
