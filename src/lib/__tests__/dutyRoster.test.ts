@@ -53,6 +53,23 @@ describe('dutyRoster lib', () => {
     );
     expect(out.map((e) => e.studentId)).toEqual([10, null]);
   });
+
+  it('never keeps the same student in two rows', () => {
+    const rows = [
+      { studentId: 1, role: '', duty: '' },
+      { studentId: null, role: '', duty: '' },
+    ];
+    // picking a student already used in another row is refused
+    expect(updateDutyEntry(rows, 1, { studentId: 1 })).toEqual(rows);
+    // their own row can keep them, other students are fine, clearing frees them
+    expect(updateDutyEntry(rows, 0, { studentId: 1 })[0].studentId).toBe(1);
+    expect(updateDutyEntry(rows, 1, { studentId: 2 })[1].studentId).toBe(2);
+    const cleared = updateDutyEntry(rows, 0, { studentId: null });
+    expect(updateDutyEntry(cleared, 1, { studentId: 1 })[1].studentId).toBe(1);
+    // old data with repeats: later repeats become empty rows
+    const dup = [1, 1, 2, 1].map((studentId) => ({ studentId, role: 'ក', duty: '' }));
+    expect(normalizeDutyRoster(dup, [1, 2]).map((e) => e.studentId)).toEqual([1, null, 2, null]);
+  });
 });
 
 import { toggleDutyBullet, continueDutyBulletOnEnter, parseDutyLine } from '../dutyRoster';
