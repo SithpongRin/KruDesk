@@ -511,6 +511,20 @@ select optgroup {
     backdrop-filter: blur(var(--g-blur-2));
   }
 
+  /* Table parts (tr/th/td/thead) must never get a backdrop blur: it blurs the header text.
+     They keep a plain tinted background instead. */
+  html[data-ui='glass'] body .ui-card :is(table, thead, tbody, tfoot, tr, th, td).bg-\[\#f5f5f7\],
+  html[data-ui='glass'] body .ui-modal :is(table, thead, tbody, tfoot, tr, th, td).bg-\[\#f5f5f7\] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    background-color: var(--g-table-head-bg, rgba(240, 242, 247, 0.92));
+  }
+  html[data-ui='glass'].dark body .ui-card :is(table, thead, tbody, tfoot, tr, th, td).bg-\[\#f5f5f7\],
+  html[data-ui='glass'].dark body .ui-modal :is(table, thead, tbody, tfoot, tr, th, td).bg-\[\#f5f5f7\] {
+    background-color: var(--g-table-head-bg, rgba(36, 36, 38, 0.92));
+  }
+
   /* ----- glass-float: dropdowns, pop-ups ----- */
   html[data-ui='glass'] body .ui-modal,
   html[data-ui='glass'] body .kd-select-menu,
