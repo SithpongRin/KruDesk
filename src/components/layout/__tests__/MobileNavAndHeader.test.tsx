@@ -118,7 +118,7 @@ describe('Phone-only navigation, header, and App guard', () => {
     expect(screen.getByLabelText('ចំនួនអ្នករង់ចាំអនុញ្ញាត').textContent).toBe('3');
   });
 
-  it('AppleHeader removes hamburger and page title on phone, and keeps class/month/logout usable', () => {
+  it('AppleHeader removes hamburger and page title on phone, and keeps class/month usable (no account/logout)', () => {
     mockMatchMedia(true);
     useAppStore.setState({ activeView: 'scores' });
     useAuthStore.setState({
@@ -137,43 +137,20 @@ describe('Phone-only navigation, header, and App guard', () => {
     expect(screen.getByLabelText('ជ្រើសថ្នាក់')).toBeTruthy();
     expect(screen.getByLabelText('ជ្រើសខែ')).toBeTruthy();
     expect(screen.getByLabelText('ជ្រើសឆ្នាំ')).toBeTruthy();
-    expect(screen.getByLabelText('ចាកចេញ')).toBeTruthy();
+    expect(screen.queryByLabelText('ចាកចេញ')).toBeNull();
+    expect(screen.queryByText('teacher@example.com')).toBeNull();
   });
 
-  it('AppleHeader asks for confirmation before logging out on both phone and desktop', async () => {
+  it('AppleHeader has no account pill or logout button on phone and desktop', () => {
     for (const isPhoneViewport of [true, false]) {
       mockMatchMedia(isPhoneViewport);
-      const signOutSpy = vi.fn().mockResolvedValue(undefined);
       useAuthStore.setState({
-        user: {
-          uid: 'u1',
-          email: 'teacher@example.com',
-          displayName: 'Teacher',
-          photoURL: null,
-        } as any,
-        signOut: signOutSpy,
+        user: { uid: 'u1', email: 'teacher@example.com', displayName: 'Teacher', photoURL: null } as any,
       });
-
       render(<AppleHeader />);
-
-      // Clicking logout opens confirmation modal without signing out immediately
-      fireEvent.click(screen.getByLabelText('ចាកចេញ'));
-      expect(screen.getByText('ចាកចេញពីគណនី?')).toBeTruthy();
-      expect(signOutSpy).not.toHaveBeenCalled();
-
-      // Clicking បោះបង់ cancels logout and keeps user signed in
-      fireEvent.click(screen.getByRole('button', { name: 'បោះបង់' }));
-      expect(screen.queryByText('ចាកចេញពីគណនី?')).toBeNull();
-      expect(signOutSpy).not.toHaveBeenCalled();
-
-      // Re-open and confirm logout
-      fireEvent.click(screen.getByLabelText('ចាកចេញ'));
-      const logoutButtons = screen.getAllByRole('button', { name: 'ចាកចេញ' });
-      expect(logoutButtons.length).toBe(2);
-      fireEvent.click(logoutButtons[1]);
-      expect(signOutSpy).toHaveBeenCalledTimes(1);
-      expect(screen.queryByText('ចាកចេញពីគណនី?')).toBeNull();
-
+      expect(screen.queryByLabelText('ចាកចេញ')).toBeNull();
+      expect(screen.queryByText('teacher@example.com')).toBeNull();
+      expect(screen.getByLabelText('ជ្រើសថ្នាក់')).toBeTruthy();
       cleanup();
     }
   });
