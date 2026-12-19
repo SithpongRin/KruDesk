@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Calendar, BookOpen, LogOut, PanelLeft } from 'lucide-react';
+import { Calendar, BookOpen, PanelLeft } from 'lucide-react';
 import { db } from '../../db/database';
 import { useAppStore, type ActiveView } from '../../store/useAppStore';
-import { useAuthStore } from '../../features/auth/useAuthStore';
 import { KHMER_MONTHS, parseYearMonth } from '../../lib/khmerDate';
 import { toArabicNumerals, toKhmerNumerals } from '../../utils/khmerNumerals';
 import { useIsPhone } from '../../utils/useIsPhone';
-import { ConfirmDialog } from '../common/ConfirmDialog';
 import { AppleSelect } from '../common/AppleSelect';
 import { SyncStatusBadge } from './SyncStatusBadge';
 
@@ -40,9 +38,7 @@ export const AppleHeader: React.FC = () => {
     setSelectedMonth,
     useKhmerNumerals,
   } = useAppStore();
-  const { user, signOut } = useAuthStore();
   const isPhone = useIsPhone();
-  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
   const classes = useLiveQuery(async () => {
     const list = await db.classes.toArray();
@@ -138,55 +134,8 @@ export const AppleHeader: React.FC = () => {
             className="text-[11px] sm:text-xs !text-[#6e6e73] dark:!text-[#98989d]"
           />
         </div>
-
-        {/* Signed-in account pill & Sign out (§4.6) */}
-        {user && (
-          <div className="flex items-center gap-1.5 sm:gap-2 ml-1 sm:ml-0 pl-2 border-l border-black/[0.06] dark:border-white/[0.08] shrink-0">
-            {user.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={user.displayName || user.email}
-                referrerPolicy="no-referrer"
-                className="hidden sm:block w-7 h-7 rounded-full object-cover shrink-0 border border-black/[0.08] dark:border-white/[0.1]"
-              />
-            ) : (
-              <div className="hidden sm:flex w-7 h-7 rounded-full bg-[#0071e3]/15 text-[#0071e3] font-bold text-xs items-center justify-center shrink-0">
-                {(user.displayName || user.email || '?').slice(0, 1).toUpperCase()}
-              </div>
-            )}
-            <span
-              title={user.email}
-              className="hidden lg:inline-block text-xs text-[#6e6e73] dark:text-[#98989d] max-w-[150px] truncate"
-            >
-              {user.email}
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsLogoutConfirmOpen(true)}
-              title="ចាកចេញ"
-              aria-label="ចាកចេញ"
-              className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] hover:bg-red-50 dark:hover:bg-red-500/15 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#ff3b30] dark:hover:text-red-300 border border-black/[0.05] dark:border-white/[0.08] transition-colors shrink-0"
-            >
-              <LogOut size={13} />
-              <span className="hidden sm:inline">ចាកចេញ</span>
-            </button>
-          </div>
-        )}
       </div>
     </header>
-    <ConfirmDialog
-      isOpen={isLogoutConfirmOpen}
-      onClose={() => setIsLogoutConfirmOpen(false)}
-      onConfirm={() => {
-        setIsLogoutConfirmOpen(false);
-        void signOut();
-      }}
-      title="ចាកចេញពីគណនី?"
-      message="តើអ្នកពិតជាចង់ចាកចេញពីគណនីមែនទេ?"
-      confirmLabel="ចាកចេញ"
-      cancelLabel="បោះបង់"
-      variant="danger"
-    />
     </>
   );
 };

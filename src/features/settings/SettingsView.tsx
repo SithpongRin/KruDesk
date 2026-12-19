@@ -77,6 +77,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
     setSelectedClassId,
   } = useAppStore();
   const { user, isAdmin, signOut } = useAuthStore();
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const syncEnabled = useSyncStore((s) => s.enabled);
 
   const [uiStyle, setUiStyleState] = useState<UiStyle>(getUiStyle);
@@ -388,7 +389,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
               variant="secondary"
               size="sm"
               icon={<LogOut size={15} />}
-              onClick={() => void signOut()}
+              onClick={() => setIsLogoutConfirmOpen(true)}
             >
               ចាកចេញ
             </AppleButton>
@@ -1173,6 +1174,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ profile }) => {
       />
 
       {/* Double Confirm Dialog for Wipe */}
+      <ConfirmDialog
+        isOpen={isLogoutConfirmOpen}
+        onClose={() => setIsLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setIsLogoutConfirmOpen(false);
+          void signOut();
+        }}
+        title="ចាកចេញពីគណនី?"
+        message="តើអ្នកពិតជាចង់ចាកចេញពីគណនីមែនទេ?"
+        confirmLabel="ចាកចេញ"
+        cancelLabel="បោះបង់"
+        variant="danger"
+      />
       <ConfirmDialog
         isOpen={wipeStep === 1}
         onClose={() => setWipeStep(0)}
