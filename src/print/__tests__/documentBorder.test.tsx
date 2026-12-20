@@ -3,7 +3,7 @@ import { getMoeysEmblemUrl } from '../../utils/assets';
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { CertificateSheet } from '../CertificateSheet';
+import { CERTIFICATE_TEACHER_NAME_OFFSET_X_MM, CertificateSheet } from '../CertificateSheet';
 import { HonorRollSheet } from '../HonorRollSheet';
 import { createDefaultSignOptions } from '../DocumentSignature';
 import type { Profile, SchoolClass } from '../../types/domain';
@@ -281,5 +281,39 @@ describe('certificate grade letters (L26)', () => {
 
   it('keeps a word the teacher really customized', () => {
     expect(renderGrade('A', { A: 'ឆ្នើម' })).toContain('ឆ្នើម');
+  });
+
+  it('shifts only the teacher name right across all certificate frames (L95)', () => {
+    const frames = {
+      1: resolveCertificateRankBorder({ presetId: 'frame-gold-crest' }),
+      4: resolveCertificateRankBorder({ presetId: 'frame-blue' }),
+    };
+    const items = [1, 4].map(
+      (rank): MonthlyResultRow => ({ ...row, student: { ...row.student, id: rank }, rank })
+    );
+    const { container } = render(
+      <CertificateSheet
+        cls={cls}
+        profile={profile}
+        month="2026-11"
+        items={items}
+        signOptions={signOptions}
+        borderImagesByRank={frames}
+      />
+    );
+    const pages = Array.from(container.querySelectorAll('[data-print-page]')) as HTMLElement[];
+    expect(pages).toHaveLength(2);
+    for (const page of pages) {
+      const nameEl = page.querySelector('[data-teacher-name]') as HTMLElement;
+      expect(nameEl).toBeTruthy();
+      expect(nameEl.textContent).toBe(profile.teacherName);
+      expect(nameEl.style.left).toBe(`${CERTIFICATE_TEACHER_NAME_OFFSET_X_MM}mm`);
+      const teacherCol = nameEl.parentElement as HTMLElement;
+      const titleEl = Array.from(teacherCol.children).find((el) =>
+        el.textContent?.includes('គ្រូទទួលបន្ទុកថ្នាក់')
+      ) as HTMLElement;
+      expect(titleEl).toBeTruthy();
+      expect(titleEl.style.left).toBe('');
+    }
   });
 });

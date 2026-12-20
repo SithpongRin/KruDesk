@@ -114,6 +114,8 @@ interface DocumentSignatureProps {
   ptMm?: number;
   /** Shown between the two blocks (e.g. a page number). */
   middle?: React.ReactNode;
+  /** Optional horizontal offset (in mm) applied only to the teacher's name under `teacherTitle`. */
+  teacherNameOffsetXMm?: number;
 }
 
 /** Estimates total vertical height (mm) of a rendered DocumentSignature block for pagination budgets. */
@@ -297,6 +299,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
   dateFontPt,
   ptMm,
   middle,
+  teacherNameOffsetXMm,
 }) => {
   // Documents printed without the sign dialog reuse what the teacher typed there last time.
   const savedLunar = useLiveQuery(
@@ -419,7 +422,15 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
           signatureOffsetXMm={teacherSignatureOffsetXMm}
           signatureOffsetYMm={teacherSignatureOffsetYMm}
         />
-        <div className="relative" style={{ fontFamily: MOUL, zIndex: 1 }}>
+        <div
+          className="relative"
+          data-teacher-name=""
+          style={{
+            fontFamily: MOUL,
+            zIndex: 1,
+            ...(teacherNameOffsetXMm ? { left: `${teacherNameOffsetXMm}mm` } : undefined),
+          }}
+        >
           {resolvedTeacherName}
         </div>
       </div>

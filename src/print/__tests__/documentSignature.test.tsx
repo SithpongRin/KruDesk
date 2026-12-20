@@ -321,4 +321,24 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
       estimateSignatureBlockHeightMm({ gapMm: 14, fontSizePt: 7.8, dateFontPt: 7.8, ptMm: 0.8 })
     ).toBeCloseTo(defaultH, 5);
   });
+
+  it('shifts only the teacher name horizontally when teacherNameOffsetXMm is provided', () => {
+    const baseOpts = { month: '2026-12', lunarDate: 'ថ្ងៃសុក្រ', place: 'ដំណាក់ព្រីង', gregorianDate: '' };
+    const { container } = render(
+      <DocumentSignature profile={profile} signOptions={baseOpts} teacherNameOffsetXMm={8} />
+    );
+    const root = container.firstElementChild as HTMLElement;
+    const [left, , right] = Array.from(root.children) as HTMLElement[];
+    const nameEl = right.querySelector('[data-teacher-name]') as HTMLElement;
+    expect(nameEl).toBeTruthy();
+    expect(nameEl.textContent).toBe(profile.teacherName);
+    expect(nameEl.style.left).toBe('8mm');
+
+    // Date lines, teacher title, and approver side stay unshifted.
+    const dateAndTitle = Array.from(right.children).slice(0, 3) as HTMLElement[];
+    for (const el of dateAndTitle) {
+      expect(el.style.left).toBe('');
+    }
+    expect(left.style.left).toBe('');
+  });
 });
