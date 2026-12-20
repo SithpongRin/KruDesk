@@ -1,6 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { computeFitTextLayout } from './FitText';
 import type { Profile } from '../types/domain';
 import { db } from '../db/database';
 import {
@@ -323,18 +322,15 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
   const resolvedTeacherName =
     teacherName === undefined ? profile.teacherName : teacherName.trim() || 'ឈ្មោះ…………………';
 
-  // Keep the teacher's name on one line and inside the inner frame even when shifted right.
+  // Keep the teacher's name at full size on one line; if a long name would overflow right, shift it back left.
   const teacherNameRef = useRef<HTMLDivElement>(null);
   const teacherNameTextRef = useRef<HTMLSpanElement>(null);
-  const teacherNamePtRef = useRef<number | null>(null);
-  const [teacherNamePt, setTeacherNamePt] = useState<number | null>(null);
+  const [teacherNameLeftMm, setTeacherNameLeftMm] = useState<number | undefined>(
+    teacherNameOffsetXMm
+  );
 
   useLayoutEffect(() => {
-    teacherNamePtRef.current = null;
-    setTeacherNamePt(null);
-  }, [resolvedTeacherName, fontSizePt, teacherNameOffsetXMm]);
-
-  useLayoutEffect(() => {
+    setTeacherNameLeftMm(teacherNameOffsetXMm);
     const el = teacherNameRef.current;
     const textEl = teacherNameTextRef.current;
     if (!el || !textEl || !resolvedTeacherName || !teacherNameOffsetXMm || teacherNameOffsetXMm <= 0) {
@@ -343,22 +339,17 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
     const measure = () => {
       const availableWidth = el.clientWidth;
       const textWidth = textEl.getBoundingClientRect().width || textEl.offsetWidth;
-      const offsetPx = (teacherNameOffsetXMm * 96) / 25.4;
-      const maxAllowedWidth = Math.max(0, availableWidth - 2 * offsetPx);
-      if (availableWidth <= 0 || textWidth <= 0 || maxAllowedWidth <= 0 || textWidth <= maxAllowedWidth + 0.5) {
+      if (availableWidth <= 0 || textWidth <= 0) {
         return;
       }
-      const currentPt = teacherNamePtRef.current ?? fontSizePt;
-      const next = computeFitTextLayout({
-        basePt: currentPt,
-        minPt: 5.5,
-        stepPt: 0.25,
-        availableWidth: maxAllowedWidth,
-        textWidth,
-        maxLines: 1,
-      });
-      teacherNamePtRef.current = next.fontSizePt;
-      setTeacherNamePt((prev) => (prev === next.fontSizePt ? prev : next.fontSizePt));
+      const requestedOffsetPx = (teacherNameOffsetXMm * 96) / 25.4;
+      const maxRightShiftPx = Math.max(0, (availableWidth - textWidth) / 2);
+      if (requestedOffsetPx <= maxRightShiftPx + 0.5) {
+        setTeacherNameLeftMm(teacherNameOffsetXMm);
+        return;
+      }
+      const clampedMm = Math.round(((maxRightShiftPx * 25.4) / 96) * 100) / 100;
+      setTeacherNameLeftMm(clampedMm);
     };
     measure();
     let cancelled = false;
@@ -368,7 +359,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [resolvedTeacherName, fontSizePt, teacherNameOffsetXMm, teacherNamePt]);
+  }, [resolvedTeacherName, fontSizePt, teacherNameOffsetXMm]);
 
   const lunarLine = formatDocumentLunarLine(
     signOptions?.lunarDate ?? (savedLunar?.value as string | undefined) ?? ''
@@ -478,8 +469,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
             fontFamily: MOUL,
             zIndex: 1,
             whiteSpace: 'nowrap',
-            ...(teacherNamePt !== null ? { fontSize: `${teacherNamePt}pt` } : undefined),
-            ...(teacherNameOffsetXMm ? { left: `${teacherNameOffsetXMm}mm` } : undefined),
+            ...(teacherNameLeftMm ? { left: `${teacherNameLeftMm}mm` } : undefined),
           }}
         >
           <span ref={teacherNameTextRef}>{resolvedTeacherName}</span>

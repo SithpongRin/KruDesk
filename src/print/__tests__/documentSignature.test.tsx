@@ -378,7 +378,7 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
     }
   });
 
-  it('shrinks a long teacher name so it stays inside the shifted column on one line', () => {
+  it('shifts a long teacher name back left instead of shrinking its font size', () => {
     const clientWidthSpy = vi
       .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
       .mockReturnValue(438); // ~116mm
@@ -387,7 +387,7 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
       .mockReturnValue(438);
     const spanRectSpy = vi
       .spyOn(HTMLSpanElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({ width: 420, height: 20, top: 0, left: 0, right: 420, bottom: 20, x: 0, y: 0, toJSON: () => ({}) }); // wider than 116mm - 2*14mm (≈332px)
+      .mockReturnValue({ width: 420, height: 20, top: 0, left: 0, right: 420, bottom: 20, x: 0, y: 0, toJSON: () => ({}) }); // leaves only (438-420)/2 = 9px (~2.38mm) right shift
     try {
       const longProfile: Profile = {
         ...profile,
@@ -404,8 +404,10 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
       );
       const nameEl = container.querySelector('[data-teacher-name]') as HTMLElement;
       expect(nameEl.style.whiteSpace).toBe('nowrap');
-      expect(nameEl.style.left).toBe('14mm');
-      expect(parseFloat(nameEl.style.fontSize)).toBeLessThan(12);
+      expect(nameEl.style.fontSize).toBe('');
+      const leftMm = parseFloat(nameEl.style.left);
+      expect(leftMm).toBeLessThan(14);
+      expect(leftMm).toBeCloseTo(2.38, 1);
     } finally {
       clientWidthSpy.mockRestore();
       scrollWidthSpy.mockRestore();
