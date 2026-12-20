@@ -6,6 +6,7 @@ import type {
   SchoolClass,
   ScoreConfig,
   Student,
+  Subject,
 } from '../types/domain';
 import {
   computeDailyAbsenceTotals,
@@ -64,6 +65,84 @@ export function safeSheetName(name: string, fallback = 'Sheet'): string {
 }
 import { buildExportFileName } from '../lib/exportFilename';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
+
+function colLetter(col: number): string {
+  let n = col;
+  let out = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+function avgRoundFormula(expr: string, mode: ScoreConfig['averageDecimalMode']): string {
+  return mode === 'round' ? `ROUND(${expr},2)` : `ROUNDDOWN(ROUND(${expr},9),2)`;
+}
+
+function gradeFormula(avgRef: string): string {
+  return `IF(${avgRef}="","",IF(${avgRef}>=45,"A",IF(${avgRef}>=40,"B",IF(${avgRef}>=35,"C",IF(${avgRef}>=30,"D",IF(${avgRef}>=25,"E","F"))))))`;
+}
+
+function passedFormula(avgRef: string, passThreshold: number): string {
+  return `IF(${avgRef}="","",IF(${avgRef}>=${passThreshold},"ជាប់","ធ្លាក់"))`;
+}
+
+function weightedAvgFormula(
+  aRef: string,
+  wA: number,
+  bRef: string,
+  wB: number,
+  mode: ScoreConfig['averageDecimalMode']
+): string | null {
+  const totalWeight = wA + wB;
+  if (totalWeight <= 0) return null;
+  if (wA === 0) return bRef;
+  if (wB === 0) return aRef;
+  return `IF(OR(${aRef}="",${bRef}=""),"",${avgRoundFormula(`(${aRef}*${wA}+${bRef}*${wB})/${totalWeight}`, mode)})`;
+}
+
+function rankFormula(
+  valRef: string,
+  colRefLetter: string,
+  startRow: number,
+  endRow: number
+): string {
+  return `IF(${valRef}="","",RANK(${valRef},$${colRefLetter}$${startRow}:$${colRefLetter}$${endRow},0))`;
+}
+
+function buildScoreTotalAndDivisorFormulas(
+  rowNum: number,
+  subjectCols: Array<{ col: number; subject: Subject }>,
+  countBlankAsZero: boolean
+): { totalFormula: string; divisorExpr: string } | null {
+  const standard = subjectCols.filter((s) => s.subject.isBonus !== true);
+  const bonus = subjectCols.filter((s) => s.subject.isBonus === true);
+  if (standard.length === 0) return null;
+
+  const standardRefs = standard.map((s) => `${colLetter(s.col)}${rowNum}`);
+  const isContiguous =
+    standard.length > 1 &&
+    standard.every((s, idx) => idx === 0 || s.col === standard[idx - 1].col + 1);
+  const standardSumExpr = isContiguous
+    ? `SUM(${standardRefs[0]}:${standardRefs[standardRefs.length - 1]})`
+    : `SUM(${standardRefs.join(',')})`;
+
+  const bonusTerms = bonus.map(
+    (b) =>
+      `IF(ISNUMBER(${colLetter(b.col)}${rowNum}),MAX(0,${colLetter(b.col)}${rowNum}-${b.subject.maxScore / 2}),0)`
+  );
+  const totalExpr =
+    bonusTerms.length > 0 ? `${standardSumExpr}+${bonusTerms.join('+')}` : standardSumExpr;
+  const totalFormula = `IF(COUNT(${standardRefs.join(',')})=0,"",${totalExpr})`;
+
+  const divisorExpr = countBlankAsZero
+    ? String(standard.reduce((acc, s) => acc + s.subject.maxScore, 0))
+    : standard.map((s) => `IF(ISNUMBER(${colLetter(s.col)}${rowNum}),${s.subject.maxScore},0)`).join('+');
+
+  return { totalFormula, divisorExpr };
+}
 
 export function triggerBlobDownload(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
@@ -789,12 +868,30 @@ export async function exportMonthlyScoreExcel(params: {
     titleCell.font = { name: 'Khmer OS Battambang', size: 11, bold: true };
     titleCell.alignment = { horizontal: 'left', vertical: 'middle' };
 
+    const dataStartRow = 7;
+    const dataEndRow = dataStartRow + activeStudents.length - 1;
+
     sheet.getCell(1, totalCols - 2).value = 'ប្រុស';
     sheet.getCell(1, totalCols - 1).value = 'ស្រី';
     sheet.getCell(1, totalCols).value = 'សរុប';
-    sheet.getCell(2, totalCols - 2).value = useKhmerDigits ? fmt(maleCount) : maleCount;
-    sheet.getCell(2, totalCols - 1).value = useKhmerDigits ? fmt(femaleCount) : femaleCount;
-    sheet.getCell(2, totalCols).value = useKhmerDigits ? fmt(activeStudents.length) : activeStudents.length;
+    if (activeStudents.length > 0) {
+      sheet.getCell(2, totalCols - 2).value = {
+        formula: `COUNTIF(D${dataStartRow}:D${dataEndRow},"ប")`,
+        result: maleCount,
+      };
+      sheet.getCell(2, totalCols - 1).value = {
+        formula: `COUNTIF(D${dataStartRow}:D${dataEndRow},"ស")`,
+        result: femaleCount,
+      };
+      sheet.getCell(2, totalCols).value = {
+        formula: `COUNTA(C${dataStartRow}:C${dataEndRow})`,
+        result: activeStudents.length,
+      };
+    } else {
+      sheet.getCell(2, totalCols - 2).value = 0;
+      sheet.getCell(2, totalCols - 1).value = 0;
+      sheet.getCell(2, totalCols).value = 0;
+    }
     for (let c = totalCols - 2; c <= totalCols; c++) {
       sheet.getCell(1, c).font = fontBold;
       sheet.getCell(1, c).alignment = { horizontal: 'center', vertical: 'middle' };
@@ -802,6 +899,9 @@ export async function exportMonthlyScoreExcel(params: {
       sheet.getCell(2, c).font = fontBold;
       sheet.getCell(2, c).alignment = { horizontal: 'center', vertical: 'middle' };
       sheet.getCell(2, c).border = thinBorder;
+      if (useKhmerDigits) {
+        sheet.getCell(2, c).numFmt = '[$-km-KH]0';
+      }
     }
 
     const rGrp = 4;
@@ -911,7 +1011,10 @@ export async function exportMonthlyScoreExcel(params: {
     }
 
     // Data rows
-    const dataStartRow = 7;
+    const subjectCols = sortedSubjects.map((subject, si) => ({ col: 5 + si, subject }));
+    const sumColLetter = colLetter(sumCol);
+    const avgColLetter = colLetter(avgCol);
+
     activeStudents.forEach((student, idx) => {
       const r = dataStartRow + idx;
       const row = sheet.getRow(r);
@@ -929,21 +1032,50 @@ export async function exportMonthlyScoreExcel(params: {
       sortedSubjects.forEach((subj, si) => {
         const val = scoreRecord[subj.id];
         if (typeof val === 'number' && !Number.isNaN(val)) {
-          sheet.getCell(r, 5 + si).value = useKhmerDigits ? fmt(val) : val;
+          const cell = sheet.getCell(r, 5 + si);
+          cell.value = val;
+          if (useKhmerDigits) {
+            cell.numFmt = '[$-km-KH]0.##';
+          }
         }
       });
 
-      if (ranked?.total !== null && ranked?.total !== undefined) {
-        sheet.getCell(r, sumCol).value = useKhmerDigits
-          ? fmt(Number.isInteger(ranked.total) ? ranked.total : ranked.total.toFixed(1))
-          : Number(ranked.total.toFixed(1));
-      }
-      if (ranked?.average !== null && ranked?.average !== undefined) {
-        const formattedAvg = formatAverage(ranked.average, scoreConfig.averageDecimalMode);
-        sheet.getCell(r, avgCol).value = useKhmerDigits ? fmt(formattedAvg) : Number(formattedAvg);
-      }
-      if (ranked?.rank !== null && ranked?.rank !== undefined) {
-        sheet.getCell(r, rankCol).value = useKhmerDigits ? fmt(ranked.rank) : ranked.rank;
+      const scoreFormulas = buildScoreTotalAndDivisorFormulas(
+        r,
+        subjectCols,
+        scoreConfig.countBlankAsZero
+      );
+      const totalResult =
+        ranked?.total !== null && ranked?.total !== undefined
+          ? Number(ranked.total.toFixed(1))
+          : '';
+      const formattedAvg =
+        ranked?.average !== null && ranked?.average !== undefined
+          ? formatAverage(ranked.average, mode)
+          : '';
+      const avgResult = formattedAvg !== '' ? Number(formattedAvg) : '';
+
+      if (scoreFormulas) {
+        const sumCell = sheet.getCell(r, sumCol);
+        sumCell.value = { formula: scoreFormulas.totalFormula, result: totalResult };
+        if (useKhmerDigits) sumCell.numFmt = '[$-km-KH]0.#';
+
+        const rawAvgExpr = `(${sumColLetter}${r}/(${scoreFormulas.divisorExpr}))*${scoreConfig.scale}`;
+        const avgCell = sheet.getCell(r, avgCol);
+        avgCell.value = {
+          formula: `IF(${sumColLetter}${r}="","",${avgRoundFormula(rawAvgExpr, mode)})`,
+          result: avgResult,
+        };
+        avgCell.numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
+
+        if (student.status === 'active') {
+          const rankCell = sheet.getCell(r, rankCol);
+          rankCell.value = {
+            formula: rankFormula(`${avgColLetter}${r}`, avgColLetter, dataStartRow, dataEndRow),
+            result: ranked?.rank ?? '',
+          };
+          if (useKhmerDigits) rankCell.numFmt = '[$-km-KH]0';
+        }
       }
       sheet.getCell(r, noteCol).value = note;
 
@@ -1101,12 +1233,30 @@ export async function exportSemesterSummaryExcel(params: {
   titleCell.value = `${profile.schoolName}   ថ្នាក់ទី ${cls.name}   តារាងស្រង់ពិន្ទុប្រចាំឆមាស និងប្រចាំឆ្នាំ (${fmt(cls.academicYear)})`;
   titleCell.font = { name: 'Khmer OS Battambang', size: 11, bold: true };
 
+  const dataStartRow = 7;
+  const dataEndRow = dataStartRow + summaries.length - 1;
+
   sheet.getCell(1, totalCols - 2).value = 'ប្រុស';
   sheet.getCell(1, totalCols - 1).value = 'ស្រី';
   sheet.getCell(1, totalCols).value = 'សរុប';
-  sheet.getCell(2, totalCols - 2).value = useKhmerDigits ? fmt(maleCount) : maleCount;
-  sheet.getCell(2, totalCols - 1).value = useKhmerDigits ? fmt(femaleCount) : femaleCount;
-  sheet.getCell(2, totalCols).value = useKhmerDigits ? fmt(summaries.length) : summaries.length;
+  if (summaries.length > 0) {
+    sheet.getCell(2, totalCols - 2).value = {
+      formula: `COUNTIF(C${dataStartRow}:C${dataEndRow},"ប")`,
+      result: maleCount,
+    };
+    sheet.getCell(2, totalCols - 1).value = {
+      formula: `COUNTIF(C${dataStartRow}:C${dataEndRow},"ស")`,
+      result: femaleCount,
+    };
+    sheet.getCell(2, totalCols).value = {
+      formula: `COUNTA(B${dataStartRow}:B${dataEndRow})`,
+      result: summaries.length,
+    };
+  } else {
+    sheet.getCell(2, totalCols - 2).value = 0;
+    sheet.getCell(2, totalCols - 1).value = 0;
+    sheet.getCell(2, totalCols).value = 0;
+  }
   for (let c = totalCols - 2; c <= totalCols; c++) {
     sheet.getCell(1, c).font = fontBold;
     sheet.getCell(1, c).border = thinBorder;
@@ -1114,6 +1264,9 @@ export async function exportSemesterSummaryExcel(params: {
     sheet.getCell(2, c).font = fontBold;
     sheet.getCell(2, c).border = thinBorder;
     sheet.getCell(2, c).alignment = { horizontal: 'center', vertical: 'middle' };
+    if (useKhmerDigits) {
+      sheet.getCell(2, c).numFmt = '[$-km-KH]0';
+    }
   }
 
   const r1 = 4;
@@ -1211,7 +1364,7 @@ export async function exportSemesterSummaryExcel(params: {
     }
   }
 
-  const dataStartRow = 7;
+  const avgMode = scoreConfig.averageDecimalMode ?? 'truncate';
   summaries.forEach((row, idx) => {
     const r = dataStartRow + idx;
     sheet.getRow(r).height = 17;
@@ -1220,11 +1373,10 @@ export async function exportSemesterSummaryExcel(params: {
     sheet.getCell(r, 2).value = row.student.nameKm;
     sheet.getCell(r, 3).value = row.student.gender === 'ប្រុស' ? 'ប' : 'ស';
 
-    const putVal = (c: number, v: number | null | undefined, digits = 2) => {
-      if (v === null || v === undefined || Number.isNaN(v)) return;
-      const str =
-        digits === 2 ? formatAverage(v, scoreConfig.averageDecimalMode) : v.toFixed(digits);
-      sheet.getCell(r, c).value = useKhmerDigits ? fmt(str) : Number(str);
+    const numResult = (v: number | null | undefined, digits = 2): number | '' => {
+      if (v === null || v === undefined || Number.isNaN(v)) return '';
+      const str = digits === 2 ? formatAverage(v, avgMode) : v.toFixed(digits);
+      return Number(str);
     };
 
     const writeSemRow = (
@@ -1238,23 +1390,95 @@ export async function exportSemesterSummaryExcel(params: {
       semRank: number | null
     ) => {
       let col = startCol;
+      const semSubjCols: Array<{ col: number; subject: Subject }> = [];
       for (const subj of summarySubjects) {
+        semSubjCols.push({ col, subject: subj });
         const sc = scores[subj.id];
         if (typeof sc === 'number' && !Number.isNaN(sc)) {
-          sheet.getCell(r, col).value = useKhmerDigits ? fmt(sc) : sc;
+          const scCell = sheet.getCell(r, col);
+          scCell.value = sc;
+          if (useKhmerDigits) scCell.numFmt = '[$-km-KH]0.##';
         }
         const rk = ranks[subj.id];
-        if (typeof rk === 'number') {
-          sheet.getCell(r, col + 1).value = useKhmerDigits ? fmt(rk) : rk;
+        if (row.student.status === 'active' && summaries.length > 0) {
+          const rkCell = sheet.getCell(r, col + 1);
+          rkCell.value = {
+            formula: rankFormula(`${colLetter(col)}${r}`, colLetter(col), dataStartRow, dataEndRow),
+            result: typeof rk === 'number' ? rk : '',
+          };
+          if (useKhmerDigits) rkCell.numFmt = '[$-km-KH]0';
+        } else if (typeof rk === 'number') {
+          sheet.getCell(r, col + 1).value = rk;
         }
         col += 2;
       }
-      putVal(col, examTotal, 1);
-      putVal(col + 1, monthlyAvg, 2);
-      putVal(col + 2, examAvg, 2);
-      putVal(col + 3, semAvg, 2);
-      if (semRank !== null) {
-        sheet.getCell(r, col + 4).value = useKhmerDigits ? fmt(semRank) : semRank;
+
+      const examTotalCol = col;
+      const monthlyAvgCol = col + 1;
+      const examAvgCol = col + 2;
+      const semAvgCol = col + 3;
+      const semRankCol = col + 4;
+
+      const scoreFormulas = buildScoreTotalAndDivisorFormulas(
+        r,
+        semSubjCols,
+        scoreConfig.countBlankAsZero
+      );
+      if (scoreFormulas) {
+        const examTotalCell = sheet.getCell(r, examTotalCol);
+        examTotalCell.value = {
+          formula: scoreFormulas.totalFormula,
+          result: numResult(examTotal, 1),
+        };
+        if (useKhmerDigits) examTotalCell.numFmt = '[$-km-KH]0.#';
+
+        const examTotalRef = `${colLetter(examTotalCol)}${r}`;
+        const rawExamAvg = `(${examTotalRef}/(${scoreFormulas.divisorExpr}))*${scoreConfig.scale}`;
+        const examAvgCell = sheet.getCell(r, examAvgCol);
+        examAvgCell.value = {
+          formula: `IF(${examTotalRef}="","",${avgRoundFormula(rawExamAvg, avgMode)})`,
+          result: numResult(examAvg, 2),
+        };
+        examAvgCell.numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
+      }
+
+      const mAvgVal = numResult(monthlyAvg, 2);
+      if (mAvgVal !== '') {
+        const mCell = sheet.getCell(r, monthlyAvgCol);
+        mCell.value = mAvgVal;
+        mCell.numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
+      }
+
+      const semAvgExpr = weightedAvgFormula(
+        `${colLetter(monthlyAvgCol)}${r}`,
+        scoreConfig.wMonthly,
+        `${colLetter(examAvgCol)}${r}`,
+        scoreConfig.wExam,
+        avgMode
+      );
+      if (semAvgExpr) {
+        const semAvgCell = sheet.getCell(r, semAvgCol);
+        semAvgCell.value = {
+          formula: semAvgExpr,
+          result: numResult(semAvg, 2),
+        };
+        semAvgCell.numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
+      }
+
+      if (row.student.status === 'active' && summaries.length > 0) {
+        const semRankCell = sheet.getCell(r, semRankCol);
+        semRankCell.value = {
+          formula: rankFormula(
+            `${colLetter(semAvgCol)}${r}`,
+            colLetter(semAvgCol),
+            dataStartRow,
+            dataEndRow
+          ),
+          result: semRank ?? '',
+        };
+        if (useKhmerDigits) semRankCell.numFmt = '[$-km-KH]0';
+      } else if (semRank !== null) {
+        sheet.getCell(r, semRankCol).value = semRank;
       }
     };
 
@@ -1279,14 +1503,44 @@ export async function exportSemesterSummaryExcel(params: {
       row.sem2Rank
     );
 
-    putVal(annualStart, row.annualAvg, 2);
-    if (row.annualRank !== null) {
-      sheet.getCell(r, annualStart + 1).value = useKhmerDigits
-        ? fmt(row.annualRank)
-        : row.annualRank;
+    const sem1AvgCol = sem1Start + subjCount * 2 + 3;
+    const sem2AvgCol = sem2Start + subjCount * 2 + 3;
+    const annualExpr = weightedAvgFormula(
+      `${colLetter(sem1AvgCol)}${r}`,
+      scoreConfig.wSem1,
+      `${colLetter(sem2AvgCol)}${r}`,
+      scoreConfig.wSem2,
+      avgMode
+    );
+    if (annualExpr) {
+      const annualCell = sheet.getCell(r, annualStart);
+      annualCell.value = {
+        formula: annualExpr,
+        result: numResult(row.annualAvg, 2),
+      };
+      annualCell.numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
     }
-    sheet.getCell(r, annualStart + 2).value =
-      row.annualPassed === true ? 'ជាប់' : row.annualPassed === false ? 'ធ្លាក់' : '';
+
+    if (row.student.status === 'active' && summaries.length > 0) {
+      const annualRankCell = sheet.getCell(r, annualStart + 1);
+      annualRankCell.value = {
+        formula: rankFormula(
+          `${colLetter(annualStart)}${r}`,
+          colLetter(annualStart),
+          dataStartRow,
+          dataEndRow
+        ),
+        result: row.annualRank ?? '',
+      };
+      if (useKhmerDigits) annualRankCell.numFmt = '[$-km-KH]0';
+    } else if (row.annualRank !== null) {
+      sheet.getCell(r, annualStart + 1).value = row.annualRank;
+    }
+
+    sheet.getCell(r, annualStart + 2).value = {
+      formula: passedFormula(`${colLetter(annualStart)}${r}`, scoreConfig.scale / 2),
+      result: row.annualPassed === true ? 'ជាប់' : row.annualPassed === false ? 'ធ្លាក់' : '',
+    };
 
     for (let c = 1; c <= totalCols; c++) {
       const cell = sheet.getCell(r, c);
@@ -1443,39 +1697,48 @@ export async function exportMonthlyResultsExcel(params: {
     }
   }
 
+  const dataStartRow = 7;
+  const dataEndRow = dataStartRow + summary.rows.length - 1;
   summary.rows.forEach((row, idx) => {
+    const rowNum = dataStartRow + idx;
     const avgStr =
       row.average !== null ? formatAverage(row.average, scoreConfig.averageDecimalMode) : '';
     const r = sheet.addRow([
-      fmt(idx + 1),
+      useKhmerDigits ? fmt(idx + 1) : idx + 1,
       row.student.nameKm,
       row.student.gender === 'ប្រុស' ? 'ប' : 'ស',
-      row.total !== null
-        ? useKhmerDigits
-          ? fmt(Number.isInteger(row.total) ? row.total : row.total.toFixed(1))
-          : Number(row.total.toFixed(1))
-        : '',
-      avgStr ? (useKhmerDigits ? fmt(avgStr) : Number(avgStr)) : '',
-      row.rank !== null ? (useKhmerDigits ? fmt(row.rank) : row.rank) : '',
-      row.grade ?? '',
-      row.passed === true ? 'ជាប់' : row.passed === false ? 'ធ្លាក់' : '',
-      row.attendance.excused > 0
-        ? useKhmerDigits
-          ? fmt(row.attendance.excused)
-          : row.attendance.excused
-        : '',
-      row.attendance.unexcused > 0
-        ? useKhmerDigits
-          ? fmt(row.attendance.unexcused)
-          : row.attendance.unexcused
-        : '',
-      row.attendance.total > 0
-        ? useKhmerDigits
-          ? fmt(row.attendance.total)
-          : row.attendance.total
-        : '',
+      row.total !== null ? Number(row.total.toFixed(1)) : '',
+      avgStr ? Number(avgStr) : '',
+      {
+        formula: rankFormula(`E${rowNum}`, 'E', dataStartRow, dataEndRow),
+        result: row.rank ?? '',
+      },
+      {
+        formula: gradeFormula(`E${rowNum}`),
+        result: row.grade ?? '',
+      },
+      {
+        formula: passedFormula(`E${rowNum}`, 25),
+        result: row.passed === true ? 'ជាប់' : row.passed === false ? 'ធ្លាក់' : '',
+      },
+      row.attendance.excused > 0 ? row.attendance.excused : '',
+      row.attendance.unexcused > 0 ? row.attendance.unexcused : '',
+      {
+        formula: `IF(SUM(I${rowNum}:J${rowNum})>0,SUM(I${rowNum}:J${rowNum}),"")`,
+        result: row.attendance.total > 0 ? row.attendance.total : '',
+      },
       row.note,
     ]);
+    if (row.average !== null) {
+      r.getCell(5).numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
+    }
+    if (useKhmerDigits) {
+      r.getCell(4).numFmt = '[$-km-KH]0.#';
+      r.getCell(6).numFmt = '[$-km-KH]0';
+      r.getCell(9).numFmt = '[$-km-KH]0';
+      r.getCell(10).numFmt = '[$-km-KH]0';
+      r.getCell(11).numFmt = '[$-km-KH]0';
+    }
     r.eachCell((cell, colNum) => {
       cell.font = colNum === 6 ? { ...fontBold, color: { argb: 'FFDC2626' } } : fontBase;
       cell.border = thinBorder;
@@ -1634,29 +1897,64 @@ export async function exportSemesterResultsExcel(params: {
     }
   }
 
-  const fmtAvgCell = (v: number | null) => {
+  const avgMode = scoreConfig.averageDecimalMode ?? 'truncate';
+  const numVal = (v: number | null): number | '' => {
     if (v === null) return '';
-    const s = formatAverage(v, scoreConfig.averageDecimalMode);
-    return useKhmerDigits ? fmt(s) : Number(s);
+    return Number(formatAverage(v, avgMode));
   };
 
+  const dataStartRow = 7;
+  const dataEndRow = dataStartRow + summary.rows.length - 1;
   summary.rows.forEach((row, idx) => {
+    const rowNum = dataStartRow + idx;
+    const semAvgFormula = weightedAvgFormula(
+      `D${rowNum}`,
+      scoreConfig.wMonthly,
+      `E${rowNum}`,
+      scoreConfig.wExam,
+      avgMode
+    );
     const r = sheet.addRow([
-      fmt(idx + 1),
+      useKhmerDigits ? fmt(idx + 1) : idx + 1,
       row.student.nameKm,
       row.student.gender === 'ប្រុស' ? 'ប' : 'ស',
-      fmtAvgCell(row.monthlyAvg),
-      fmtAvgCell(row.examAvg),
-      fmtAvgCell(row.semesterTotal),
-      fmtAvgCell(row.semesterAvg),
-      row.rank !== null ? (useKhmerDigits ? fmt(row.rank) : row.rank) : '',
-      row.grade ?? '',
-      row.passed === true ? 'ជាប់' : row.passed === false ? 'ធ្លាក់' : '',
-      useKhmerDigits ? fmt(row.attendance.excused) : row.attendance.excused,
-      useKhmerDigits ? fmt(row.attendance.unexcused) : row.attendance.unexcused,
-      useKhmerDigits ? fmt(row.attendance.total) : row.attendance.total,
+      numVal(row.monthlyAvg),
+      numVal(row.examAvg),
+      {
+        formula: `IF(OR(D${rowNum}="",E${rowNum}=""),"",ROUND(D${rowNum}+E${rowNum},2))`,
+        result: numVal(row.semesterTotal),
+      },
+      semAvgFormula
+        ? { formula: semAvgFormula, result: numVal(row.semesterAvg) }
+        : numVal(row.semesterAvg),
+      {
+        formula: rankFormula(`G${rowNum}`, 'G', dataStartRow, dataEndRow),
+        result: row.rank ?? '',
+      },
+      {
+        formula: gradeFormula(`G${rowNum}`),
+        result: row.grade ?? '',
+      },
+      {
+        formula: passedFormula(`G${rowNum}`, 25),
+        result: row.passed === true ? 'ជាប់' : row.passed === false ? 'ធ្លាក់' : '',
+      },
+      row.attendance.excused,
+      row.attendance.unexcused,
+      {
+        formula: `SUM(K${rowNum}:L${rowNum})`,
+        result: row.attendance.total,
+      },
       row.note,
     ]);
+    for (const c of [4, 5, 6, 7]) {
+      r.getCell(c).numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
+    }
+    if (useKhmerDigits) {
+      for (const c of [8, 11, 12, 13]) {
+        r.getCell(c).numFmt = '[$-km-KH]0';
+      }
+    }
     r.eachCell((cell, colNum) => {
       cell.font = colNum === 8 ? { ...fontBold, color: { argb: 'FFDC2626' } } : fontBase;
       cell.border = thinBorder;
@@ -1814,28 +2112,68 @@ export async function exportAnnualResultsExcel(params: {
     }
   }
 
-  const fmtAvgCell = (v: number | null) => {
+  const avgMode = scoreConfig.averageDecimalMode ?? 'truncate';
+  const numVal = (v: number | null): number | '' => {
     if (v === null) return '';
-    const s = formatAverage(v, scoreConfig.averageDecimalMode);
-    return useKhmerDigits ? fmt(s) : Number(s);
+    return Number(formatAverage(v, avgMode));
   };
 
+  const absLimit = scoreConfig.absenceFailLimit ?? 0;
+  const absCountType = scoreConfig.absenceFailCountType ?? 'unexcused';
+  const dataStartRow = 7;
+  const dataEndRow = dataStartRow + summary.rows.length - 1;
   summary.rows.forEach((row, idx) => {
+    const rowNum = dataStartRow + idx;
+    const annualAvgFormula = weightedAvgFormula(
+      `D${rowNum}`,
+      scoreConfig.wSem1,
+      `E${rowNum}`,
+      scoreConfig.wSem2,
+      avgMode
+    );
+    const absRef = absCountType === 'all' ? `L${rowNum}` : `K${rowNum}`;
+    const annualPassedFormula =
+      absLimit > 0
+        ? `IF(F${rowNum}="","",IF(AND(F${rowNum}>=25,${absRef}<=${absLimit}),"ជាប់","ធ្លាក់"))`
+        : passedFormula(`F${rowNum}`, 25);
+
     const r = sheet.addRow([
-      fmt(idx + 1),
+      useKhmerDigits ? fmt(idx + 1) : idx + 1,
       row.student.nameKm,
       row.student.gender === 'ប្រុស' ? 'ប' : 'ស',
-      fmtAvgCell(row.sem1Avg),
-      fmtAvgCell(row.sem2Avg),
-      fmtAvgCell(row.annualAvg),
-      row.rank !== null ? (useKhmerDigits ? fmt(row.rank) : row.rank) : '',
-      row.grade ?? '',
-      row.passed === true ? 'ជាប់' : row.passed === false ? 'ធ្លាក់' : '',
-      useKhmerDigits ? fmt(row.attendance.excused) : row.attendance.excused,
-      useKhmerDigits ? fmt(row.attendance.unexcused) : row.attendance.unexcused,
-      useKhmerDigits ? fmt(row.attendance.total) : row.attendance.total,
+      numVal(row.sem1Avg),
+      numVal(row.sem2Avg),
+      annualAvgFormula
+        ? { formula: annualAvgFormula, result: numVal(row.annualAvg) }
+        : numVal(row.annualAvg),
+      {
+        formula: rankFormula(`F${rowNum}`, 'F', dataStartRow, dataEndRow),
+        result: row.rank ?? '',
+      },
+      {
+        formula: gradeFormula(`F${rowNum}`),
+        result: row.grade ?? '',
+      },
+      {
+        formula: annualPassedFormula,
+        result: row.passed === true ? 'ជាប់' : row.passed === false ? 'ធ្លាក់' : '',
+      },
+      row.attendance.excused,
+      row.attendance.unexcused,
+      {
+        formula: `SUM(J${rowNum}:K${rowNum})`,
+        result: row.attendance.total,
+      },
       row.note,
     ]);
+    for (const c of [4, 5, 6]) {
+      r.getCell(c).numFmt = useKhmerDigits ? '[$-km-KH]0.00' : '0.00';
+    }
+    if (useKhmerDigits) {
+      for (const c of [7, 10, 11, 12]) {
+        r.getCell(c).numFmt = '[$-km-KH]0';
+      }
+    }
     r.eachCell((cell, colNum) => {
       cell.font = colNum === 7 ? { ...fontBold, color: { argb: 'FFDC2626' } } : fontBase;
       cell.border = thinBorder;
