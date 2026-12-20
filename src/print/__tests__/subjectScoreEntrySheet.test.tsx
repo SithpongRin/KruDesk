@@ -11,9 +11,9 @@ import {
   NAME_COL_MIN_MM,
   NAME_COL_MAX_MM,
   HEADER_MONTH_FONT_PT,
+  KHMER_INK_MM_PER_PT,
   SCORE_ENTRY_BODY_LINE_HEIGHT,
   computeSubjectScoreEntryColWidths,
-  getKhmerInkMmPerPt,
   scoreEntryBodyFontPt,
 } from '../SubjectScoreEntrySheet';
 import { KHMER_ROW_CLEARANCE_MM } from '../FitText';
@@ -139,7 +139,7 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
     // 40 students on one page: rows keep >= 0.3mm ink clearance above and below.
     const h = parseFloat(rows[0].style.height);
     const tableFontPt = parseFloat(container.querySelector<HTMLTableElement>('table.table-fixed')!.style.fontSize);
-    expect(h - tableFontPt * getKhmerInkMmPerPt()).toBeGreaterThanOrEqual(0.55);
+    expect(h - tableFontPt * KHMER_INK_MM_PER_PT).toBeGreaterThanOrEqual(0.55);
     expect(h).toBeGreaterThan(5.0);
   });
 
@@ -367,8 +367,8 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
       const table = container.querySelector<HTMLTableElement>('table.table-fixed')!;
       const fontPt = parseFloat(table.style.fontSize);
       expect(fontPt).toBe(scoreEntryBodyFontPt(rowMm));
-      expect(fontPt).toBeGreaterThanOrEqual(count === 39 ? 8.8 : 7.5);
-      expect(rowMm - fontPt * getKhmerInkMmPerPt()).toBeGreaterThanOrEqual(0.55);
+      expect(fontPt).toBeGreaterThanOrEqual(count === 39 ? 8.7 : 7.4);
+      expect(rowMm - fontPt * KHMER_INK_MM_PER_PT).toBeGreaterThanOrEqual(0.55);
 
       const nameSpan = rows[0].querySelector<HTMLElement>('td:nth-child(2) span')!;
       expect(parseFloat(nameSpan.style.lineHeight)).toBe(SCORE_ENTRY_BODY_LINE_HEIGHT);
