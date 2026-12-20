@@ -5,7 +5,7 @@ import { collapseGroupedSubjects, isSubjectActive, sortSubjects } from '../lib/g
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
 import { AcademicYearLine, DocumentHeader } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
-import { FitText, paginateByRowHeight } from './FitText';
+import { FitText, KHMER_LINE_HEIGHT, KHMER_ROW_CLEARANCE_MM, khmerRowHeightMm, paginateByRowHeight } from './FitText';
 import { RotatedHeaderText } from './RotatedHeaderText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
@@ -35,16 +35,16 @@ export const SCORE_ENTRY_MONTHS = [
   'សីហា',
 ] as const;
 
-// A4 portrait (297mm) minus 16mm vertical padding, header/subject line, the rotated month header row
-// and the signature block: what is left for the student rows on one page.
-const AVAILABLE_ROWS_HEIGHT_MM = 158;
-const MIN_ROW_MM = 3.5;
+// A4 portrait (297mm) minus 12mm vertical padding, header/subject line, the rotated month header row,
+// the signature block and the max-score legend: what is left for the student rows on one page.
+const AVAILABLE_ROWS_HEIGHT_MM = 185;
+const MIN_ROW_MM = 4.1;
 const MAX_ROW_MM = 8.5;
-/** Rows per page that still stay readable (3.5 mm each): more than this goes onto page 2. */
+/** Rows per page that still stay readable (4.1 mm each): more than this goes onto page 2. */
 export const MAX_ONE_PAGE_STUDENTS = Math.floor(AVAILABLE_ROWS_HEIGHT_MM / MIN_ROW_MM);
 /** Row height used when the list has to run onto more pages (comfortable to write in). */
-const MULTI_PAGE_ROW_MM = 5;
-const HEADER_ROW_MM = 17;
+const MULTI_PAGE_ROW_MM = 5.2;
+const HEADER_ROW_MM = 16;
 
 const TABLE_WIDTH_MM = 190; // A4 portrait (210mm) minus 10mm left + 10mm right padding
 const NO_COL_MM = 8;
@@ -54,10 +54,14 @@ export const NAME_COL_MAX_MM = 60;
 const NAME_CELL_MARGIN_MM = 5.5;
 export const HEADER_MONTH_FONT_PT = 9.5;
 
-/** Body font size (pt) for names and row numbers: larger than before while keeping 39-45 rows on 1 page. */
+/**
+ * Body font size (pt) for names and row numbers: as large as possible while ensuring
+ * `khmerRowHeightMm(pt) <= rowMm` so Khmer vowels above and coeng subscripts below are never clipped.
+ */
 export function scoreEntryBodyFontPt(rowMm: number): number {
-  if (rowMm >= 5.5) return 10;
-  return Math.max(7.5, Math.min(9.6, Math.round(rowMm * 2.2 * 10) / 10));
+  if (rowMm >= khmerRowHeightMm(10)) return 10;
+  const maxPt = (rowMm - KHMER_ROW_CLEARANCE_MM) / (0.3528 * KHMER_LINE_HEIGHT);
+  return Math.max(7.0, Math.min(10, Math.floor(maxPt * 10) / 10));
 }
 
 /**
@@ -178,17 +182,18 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
   });
   const pages = fitOnePage ? [{ items: activeStudents, startIndex: 0 }] : splitPages;
 
-  const isDense = rowMm < 5;
+  const isDense = rowMm < 6;
   const nameBasePt = scoreEntryBodyFontPt(rowMm);
   const cellPadY = isDense ? 'py-0' : 'py-0.5';
-  const signGapMm = total > 36 ? 14 : 18;
+  const signGapMm = total > 36 ? 10 : 18;
+  const signFontPt = total > 36 ? 9 : 9.5;
   const colWidths = computeSubjectScoreEntryColWidths(activeStudents, nameBasePt);
   const legendEntries = buildSubjectMaxScoreLegend(cls.subjects, fmt);
 
   const renderTable = (items: Student[], startIndex: number) => (
     <table
       className="w-full table-fixed border-collapse"
-      style={{ fontSize: `${nameBasePt}pt` }}
+      style={{ fontSize: `${nameBasePt}pt`, lineHeight: KHMER_LINE_HEIGHT }}
     >
       <colgroup>
         <col style={{ width: `${colWidths.noColMm}mm` }} />
@@ -228,7 +233,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                 minPt={4.8}
                 wrapMinPt={4.8}
                 maxLines={1}
-                lineHeight={isDense ? 1.1 : 1.2}
+                lineHeight={KHMER_LINE_HEIGHT}
               />
             </td>
             {SCORE_ENTRY_MONTHS.map((m) => (
@@ -254,7 +259,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
             style={{
               width: '210mm',
               height: '297mm',
-              padding: '8mm 10mm',
+              padding: '6mm 10mm',
               boxSizing: 'border-box',
               backgroundColor: '#ffffff',
               color: '#000000',
@@ -272,7 +277,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                     <DocumentHeader profile={profile} compact />
 
                     <div
-                      className="grid items-start mb-1.5"
+                      className="grid items-start mb-1"
                       style={{ gridTemplateColumns: '1fr auto 1fr' }}
                     >
                       <div />
@@ -318,7 +323,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                       </div>
                     </div>
 
-                    <div className="text-[10.5pt] mb-2">
+                    <div className="text-[10.5pt] mb-1">
                       មុខវិជ្ជា៖{' '}
                       {trimmedSubject ? (
                         <strong>{trimmedSubject}</strong>
@@ -339,15 +344,16 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
 
               {isLastPage ? (
                 <>
-                  <div style={{ marginTop: '2.5mm' }}>
+                  <div style={{ marginTop: total > 36 ? '1.5mm' : '2.5mm' }}>
                     <DocumentSignature
                       profile={profile}
                       signOptions={effectiveSignOptions}
                       teacherTitle="គ្រូមុខវិជ្ជា"
                       teacherName=""
                       hideTeacherSignature
-                      fontSizePt={9.5}
+                      fontSizePt={signFontPt}
                       gapMm={signGapMm}
+                      ptMm={total > 36 ? 1 : undefined}
                       middle={
                         pages.length > 1 && (
                           <div className="text-[8.5pt] text-slate-500">

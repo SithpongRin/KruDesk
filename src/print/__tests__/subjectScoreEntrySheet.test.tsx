@@ -12,9 +12,11 @@ import {
   NAME_COL_MAX_MM,
   HEADER_MONTH_FONT_PT,
   computeSubjectScoreEntryColWidths,
+  scoreEntryBodyFontPt,
 } from '../SubjectScoreEntrySheet';
+import { KHMER_LINE_HEIGHT, khmerRowHeightMm } from '../FitText';
 import { usePrintLayoutStore } from '../../store/usePrintLayoutStore';
-import type { DocumentSignOptions } from '../DocumentSignature';
+import { estimateSignatureBlockHeightMm, type DocumentSignOptions } from '../DocumentSignature';
 import type { Profile, SchoolClass, Student } from '../../types/domain';
 
 const TEST_PROFILE: Profile = {
@@ -132,10 +134,11 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
       expect(cells[0].textContent).toBe(String(i + 1));
       for (let c = 2; c < 13; c++) expect(cells[c].textContent?.trim()).toBe('');
     });
-    // 40 students on one page: rows shrink (about 3.95 mm) but stay at least the minimum.
+    // 40 students on one page: rows stay tall enough for Khmer subscripts (>= khmerRowHeightMm).
     const h = parseFloat(rows[0].style.height);
-    expect(h).toBeGreaterThanOrEqual(3.5);
-    expect(h).toBeLessThan(4.5);
+    const tableFontPt = parseFloat(container.querySelector<HTMLTableElement>('table.table-fixed')!.style.fontSize);
+    expect(h).toBeGreaterThanOrEqual(khmerRowHeightMm(tableFontPt));
+    expect(h).toBeLessThan(5.0);
   });
 
   it('a class of 45 stays on one page; 46 or more goes onto a second page with the header repeated', () => {
@@ -286,10 +289,10 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
 
     const table = container.querySelector<HTMLTableElement>('table.table-fixed')!;
     const tableFontPt = parseFloat(table.style.fontSize);
-    expect(tableFontPt).toBeGreaterThanOrEqual(8.8);
+    expect(tableFontPt).toBeGreaterThanOrEqual(8.0);
 
     const firstNameSpan = container.querySelector<HTMLElement>('table.table-fixed tbody tr td:nth-child(2) span')!;
-    expect(parseFloat(firstNameSpan.style.fontSize)).toBeGreaterThanOrEqual(8.8);
+    expect(parseFloat(firstNameSpan.style.fontSize)).toBeGreaterThanOrEqual(8.0);
 
     const rotatedHeaderDiv = container.querySelector<HTMLElement>('[data-month-header] > div > div')!;
     expect(parseFloat(rotatedHeaderDiv.style.fontSize)).toBe(HEADER_MONTH_FONT_PT);
@@ -326,4 +329,56 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
     expect(text).toContain('រូបវិទ្យា៖ ៥០');
     expect(text).not.toContain('មុខវិជ្ជាបិទ');
   });
+
+  it.each([39, 45])(
+    'gives %i-student rows enough height for Khmer marks and fits all rows plus footer inside A4 (297mm)',
+    (count) => {
+      const clsWithSubjects: SchoolClass = {
+        ...TEST_CLASS,
+        subjects: [
+          { id: 'kh1', name: 'សរសេរតាមអាន', group: 'ខ្មែរ', maxScore: 50, order: 1 },
+          { id: 'kh2', name: 'តែងសេចក្ដី', group: 'ខ្មែរ', maxScore: 50, order: 2 },
+          { id: 'math', name: 'គណិតវិទ្យា', maxScore: 100, order: 3 },
+          { id: 'phys', name: 'រូបវិទ្យា', maxScore: 50, order: 4 },
+        ],
+      };
+      const students = makeStudents(count).map((s, idx) =>
+        idx === 0 ? { ...s, nameKm: 'ស៊ឹម ស្រីលក្ខណ៍' } : idx === 1 ? { ...s, nameKm: 'ស្រ៊ុន ស្រីពេជ្រ' } : s
+      );
+
+      const { container } = render(
+        <SubjectScoreEntrySheet
+          cls={clsWithSubjects}
+          students={students}
+          profile={TEST_PROFILE}
+          signOptions={BASE_SIGN}
+        />
+      );
+
+      const pages = container.querySelectorAll<HTMLElement>('[data-print-page]');
+      expect(pages).toHaveLength(1);
+
+      const rows = bodyRowsOf(container);
+      expect(rows).toHaveLength(count);
+
+      const rowMm = parseFloat(rows[0].style.height);
+      const table = container.querySelector<HTMLTableElement>('table.table-fixed')!;
+      const fontPt = parseFloat(table.style.fontSize);
+      expect(fontPt).toBe(scoreEntryBodyFontPt(rowMm));
+      expect(rowMm).toBeGreaterThanOrEqual(khmerRowHeightMm(fontPt));
+
+      const nameSpan = rows[0].querySelector<HTMLElement>('td:nth-child(2) span')!;
+      expect(parseFloat(nameSpan.style.lineHeight)).toBe(KHMER_LINE_HEIGHT);
+      expect(nameSpan.style.overflow).not.toBe('hidden');
+
+      // Verify total A4 portrait height budget (297mm):
+      // 12mm vertical padding + ~43mm header/title/subject + 16mm thead + rows + signature + ~9mm legend.
+      const sigHeightMm = estimateSignatureBlockHeightMm({ gapMm: 10, fontSizePt: 9, ptMm: 1 });
+      const totalEstimatedMm = 12 + 43 + 16 + count * rowMm + 1.5 + sigHeightMm + 9;
+      expect(totalEstimatedMm).toBeLessThanOrEqual(297);
+
+      expect(container.querySelector('[data-max-score-legend]')).not.toBeNull();
+      expect(container.textContent).toContain('គ្រូមុខវិជ្ជា');
+    }
+  );
 });
