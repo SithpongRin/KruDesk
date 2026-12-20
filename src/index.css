@@ -601,6 +601,12 @@ select optgroup {
   html[data-ui='glass'].dark body :is(button, a, summary, [role='button'], [role='tab'], [role='menuitem'], [tabindex]):focus-visible {
     outline-color: rgba(90, 160, 236, 0.65);
   }
+  /* Active sidebar pill is already solid blue; replace the outer gap+ring on :focus-visible
+     with an inner white ring so it stays one clean pill while remaining keyboard-accessible. */
+  html[data-ui='glass'] body .ui-sidebar [aria-current='page']:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 2px 8px rgba(0, 113, 227, 0.25);
+  }
   /* ----- Settings / user pop-up: real see-through glass -----
      Only the outer frame blurs what is behind it. The menu and the cards are plain translucent
      layers with NO backdrop-filter, so the text on them stays crisp. */
