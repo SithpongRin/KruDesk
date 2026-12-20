@@ -343,13 +343,51 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
     expect(left.style.left).toBe('');
   });
 
+  it('keeps a normal short teacher name at full 12pt even when shifted right and block scrollWidth equals clientWidth', () => {
+    const clientWidthSpy = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(438); // ~116mm column
+    const scrollWidthSpy = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(438); // real browser block div: scrollWidth >= clientWidth even for short text
+    const spanRectSpy = vi
+      .spyOn(HTMLSpanElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: 120, height: 20, top: 0, left: 0, right: 120, bottom: 20, x: 0, y: 0, toJSON: () => ({}) });
+    try {
+      const shortProfile: Profile = {
+        ...profile,
+        teacherName: 'រិន សិទ្ធពង្ស',
+      };
+      const baseOpts = { month: '2026-12', lunarDate: 'ថ្ងៃសុក្រ', place: 'ដំណាក់ព្រីង', gregorianDate: '' };
+      const { container } = render(
+        <DocumentSignature
+          profile={shortProfile}
+          signOptions={baseOpts}
+          fontSizePt={12}
+          teacherNameOffsetXMm={14}
+        />
+      );
+      const nameEl = container.querySelector('[data-teacher-name]') as HTMLElement;
+      expect(nameEl.style.whiteSpace).toBe('nowrap');
+      expect(nameEl.style.left).toBe('14mm');
+      expect(nameEl.style.fontSize).toBe('');
+    } finally {
+      clientWidthSpy.mockRestore();
+      scrollWidthSpy.mockRestore();
+      spanRectSpy.mockRestore();
+    }
+  });
+
   it('shrinks a long teacher name so it stays inside the shifted column on one line', () => {
     const clientWidthSpy = vi
       .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
       .mockReturnValue(438); // ~116mm
     const scrollWidthSpy = vi
       .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
-      .mockReturnValue(420); // wider than 116mm - 2*14mm (≈332px)
+      .mockReturnValue(438);
+    const spanRectSpy = vi
+      .spyOn(HTMLSpanElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: 420, height: 20, top: 0, left: 0, right: 420, bottom: 20, x: 0, y: 0, toJSON: () => ({}) }); // wider than 116mm - 2*14mm (≈332px)
     try {
       const longProfile: Profile = {
         ...profile,
@@ -371,6 +409,7 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
     } finally {
       clientWidthSpy.mockRestore();
       scrollWidthSpy.mockRestore();
+      spanRectSpy.mockRestore();
     }
   });
 });

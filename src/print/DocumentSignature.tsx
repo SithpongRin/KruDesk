@@ -325,6 +325,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
 
   // Keep the teacher's name on one line and inside the inner frame even when shifted right.
   const teacherNameRef = useRef<HTMLDivElement>(null);
+  const teacherNameTextRef = useRef<HTMLSpanElement>(null);
   const teacherNamePtRef = useRef<number | null>(null);
   const [teacherNamePt, setTeacherNamePt] = useState<number | null>(null);
 
@@ -335,13 +336,16 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
 
   useLayoutEffect(() => {
     const el = teacherNameRef.current;
-    if (!el || !resolvedTeacherName) return;
+    const textEl = teacherNameTextRef.current;
+    if (!el || !textEl || !resolvedTeacherName || !teacherNameOffsetXMm || teacherNameOffsetXMm <= 0) {
+      return;
+    }
     const measure = () => {
       const availableWidth = el.clientWidth;
-      const textWidth = el.scrollWidth;
-      const offsetPx = (teacherNameOffsetXMm ?? 0) > 0 ? (teacherNameOffsetXMm! * 96) / 25.4 : 0;
+      const textWidth = textEl.getBoundingClientRect().width || textEl.offsetWidth;
+      const offsetPx = (teacherNameOffsetXMm * 96) / 25.4;
       const maxAllowedWidth = Math.max(0, availableWidth - 2 * offsetPx);
-      if (availableWidth <= 0 || maxAllowedWidth <= 0 || textWidth <= maxAllowedWidth + 0.5) {
+      if (availableWidth <= 0 || textWidth <= 0 || maxAllowedWidth <= 0 || textWidth <= maxAllowedWidth + 0.5) {
         return;
       }
       const currentPt = teacherNamePtRef.current ?? fontSizePt;
@@ -478,7 +482,7 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
             ...(teacherNameOffsetXMm ? { left: `${teacherNameOffsetXMm}mm` } : undefined),
           }}
         >
-          {resolvedTeacherName}
+          <span ref={teacherNameTextRef}>{resolvedTeacherName}</span>
         </div>
       </div>
     </div>
