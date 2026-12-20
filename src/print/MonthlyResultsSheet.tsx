@@ -52,7 +52,7 @@ export const MonthlyResultsSheet: React.FC<MonthlyResultsSheetProps> = ({
     firstPageExtraOverheadMm: 40,
     getRowHeightMm: (r) => {
       const nameLines = estimateWrappedLines(r.student.nameKm, 46, 6.0, 2);
-      const noteLines = estimateWrappedLines(r.note, 30, 5.5, 2);
+      const noteLines = estimateWrappedLines(r.note, 15, 5.5, 2);
       const lines = Math.max(nameLines, noteLines);
       return lines > 1 ? Math.max(6.0, lines * 3.8 + 1.2) : 6.0;
     },
@@ -105,15 +105,15 @@ export const MonthlyResultsSheet: React.FC<MonthlyResultsSheetProps> = ({
                   <col style={{ width: '8mm' }} />
                   <col style={{ width: '48mm' }} />
                   <col style={{ width: '8mm' }} />
-                  <col style={{ width: '14mm' }} />
+                  <col style={{ width: '17mm' }} />
+                  <col style={{ width: '16mm' }} />
+                  <col style={{ width: '17mm' }} />
                   <col style={{ width: '13mm' }} />
-                  <col style={{ width: '14mm' }} />
-                  <col style={{ width: '12mm' }} />
-                  <col style={{ width: '12mm' }} />
-                  <col style={{ width: '9mm' }} />
-                  <col style={{ width: '10mm' }} />
-                  <col style={{ width: '10mm' }} />
-                  <col style={{ width: '32mm' }} />
+                  <col style={{ width: '13mm' }} />
+                  <col style={{ width: '11mm' }} />
+                  <col style={{ width: '11mm' }} />
+                  <col style={{ width: '11mm' }} />
+                  <col style={{ width: '17mm' }} />
                 </colgroup>
                 <thead>
                   <tr className="bg-slate-100">
@@ -144,7 +144,7 @@ export const MonthlyResultsSheet: React.FC<MonthlyResultsSheetProps> = ({
                     <th colSpan={3} className="border border-black px-1 py-0.5 text-center">
                       ចំនួនអវត្តមាន
                     </th>
-                    <th rowSpan={2} className="border border-black px-1.5 py-1 text-left">
+                    <th rowSpan={2} className="border border-black px-1 py-1 text-center">
                       ផ្សេងៗ
                     </th>
                   </tr>
