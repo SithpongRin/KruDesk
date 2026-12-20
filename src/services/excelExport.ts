@@ -933,9 +933,8 @@ export async function exportMonthlyScoreExcel(params: {
         gCell.value = span.group;
         gCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-        span.subjects.forEach((subj, idx) => {
-          const c = colCursor + idx;
-          const sCell = sheet.getCell(rSub, c);
+        span.subjects.forEach((subj) => {
+          const sCell = sheet.getCell(rSub, colCursor);
           sCell.value = subj.name;
           sCell.alignment = {
             horizontal: 'center',
