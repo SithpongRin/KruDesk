@@ -4,7 +4,14 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { SubjectScoreEntrySheet, SCORE_ENTRY_MONTHS, MAX_ONE_PAGE_STUDENTS } from '../SubjectScoreEntrySheet';
+import {
+  SubjectScoreEntrySheet,
+  SCORE_ENTRY_MONTHS,
+  MAX_ONE_PAGE_STUDENTS,
+  NAME_COL_MIN_MM,
+  NAME_COL_MAX_MM,
+  computeSubjectScoreEntryColWidths,
+} from '../SubjectScoreEntrySheet';
 import { usePrintLayoutStore } from '../../store/usePrintLayoutStore';
 import type { DocumentSignOptions } from '../DocumentSignature';
 import type { Profile, SchoolClass, Student } from '../../types/domain';
@@ -196,5 +203,68 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
     expect(text).toContain('មុខវិជ្ជា៖ គណិតវិទ្យា');
     expect(text).not.toContain('មុខវិជ្ជា៖ ……………………………');
     expect(text).not.toContain('សិស្សឈប់រៀន');
+  });
+
+  it('fits the name column to the longest name plus margin and gives freed space to the 10 score columns', () => {
+    const shortStudents: Student[] = [
+      { ...makeStudents(1)[0], nameKm: 'សុខ ដារ៉ា' },
+      { ...makeStudents(1)[0], id: 2, order: 2, nameKm: 'ចាន់ សុភា' },
+    ];
+    const mediumStudents: Student[] = [
+      { ...makeStudents(1)[0], nameKm: 'សុខ ដារ៉ា' },
+      { ...makeStudents(1)[0], id: 2, order: 2, nameKm: 'អ៊ុង ចន្ទ្រាវឌ្ឍនៈវិបុល' },
+    ];
+    const veryLongStudents: Student[] = [
+      {
+        ...makeStudents(1)[0],
+        nameKm: 'សម្តេចអគ្គមហាសេនាបតីតេជោ ហ៊ុន សែន នាយករដ្ឋមន្ត្រីនៃព្រះរាជាណាចក្រកម្ពុជា',
+      },
+    ];
+
+    const shortWidths = computeSubjectScoreEntryColWidths(shortStudents, 9);
+    const mediumWidths = computeSubjectScoreEntryColWidths(mediumStudents, 9);
+    const longWidths = computeSubjectScoreEntryColWidths(veryLongStudents, 9);
+
+    // Short names shrink well below the old 46mm hardcoded width (clamped at header minimum)
+    expect(shortWidths.nameColMm).toBe(NAME_COL_MIN_MM);
+    expect(shortWidths.nameColMm).toBeLessThan(46);
+    // Freed width goes to the 10 score columns (> 10.5mm)
+    expect(shortWidths.monthColMm).toBeGreaterThan(10.5);
+
+    // Medium-long name widens the name column and narrows the score columns accordingly
+    expect(mediumWidths.nameColMm).toBeGreaterThan(shortWidths.nameColMm);
+    expect(mediumWidths.nameColMm).toBeLessThan(46);
+    expect(mediumWidths.monthColMm).toBeLessThan(shortWidths.monthColMm);
+    expect(mediumWidths.monthColMm).toBeGreaterThan(10.5);
+
+    // Very long name caps at NAME_COL_MAX_MM
+    expect(longWidths.nameColMm).toBe(NAME_COL_MAX_MM);
+
+    // Total width across all columns always equals 190mm (210mm A4 - 20mm horizontal padding)
+    for (const w of [shortWidths, mediumWidths, longWidths]) {
+      const total = w.noColMm + w.nameColMm + w.monthColMm * 10 + w.noteColMm;
+      expect(total).toBeCloseTo(190, 1);
+    }
+
+    // Rendered <colgroup> reflects the computed widths and keeps names single-line (no wrapping)
+    const { container } = render(
+      <SubjectScoreEntrySheet
+        cls={TEST_CLASS}
+        students={shortStudents}
+        profile={TEST_PROFILE}
+        signOptions={BASE_SIGN}
+      />
+    );
+    const cols = Array.from(container.querySelectorAll<HTMLTableColElement>('table.table-fixed colgroup col'));
+    expect(cols).toHaveLength(13);
+    expect(cols[1].style.width).toBe(`${shortWidths.nameColMm}mm`);
+    expect(cols[2].style.width).toBe(`${shortWidths.monthColMm}mm`);
+    expect(cols[11].style.width).toBe(`${shortWidths.monthColMm}mm`);
+
+    const nameSpans = Array.from(container.querySelectorAll<HTMLElement>('table.table-fixed tbody tr td:nth-child(2) span'));
+    expect(nameSpans).toHaveLength(2);
+    for (const span of nameSpans) {
+      expect(span.style.whiteSpace).toBe('nowrap');
+    }
   });
 });
