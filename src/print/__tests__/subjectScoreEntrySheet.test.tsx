@@ -13,6 +13,7 @@ import {
   HEADER_MONTH_FONT_PT,
   SCORE_ENTRY_BODY_LINE_HEIGHT,
   computeSubjectScoreEntryColWidths,
+  getKhmerInkMmPerPt,
   scoreEntryBodyFontPt,
 } from '../SubjectScoreEntrySheet';
 import { KHMER_ROW_CLEARANCE_MM } from '../FitText';
@@ -135,10 +136,10 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
       expect(cells[0].textContent).toBe(String(i + 1));
       for (let c = 2; c < 13; c++) expect(cells[c].textContent?.trim()).toBe('');
     });
-    // 40 students on one page: rows stay tall enough for Khmer subscripts at SCORE_ENTRY_BODY_LINE_HEIGHT.
+    // 40 students on one page: rows keep >= 0.3mm ink clearance above and below.
     const h = parseFloat(rows[0].style.height);
     const tableFontPt = parseFloat(container.querySelector<HTMLTableElement>('table.table-fixed')!.style.fontSize);
-    expect(h).toBeGreaterThanOrEqual(0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT * tableFontPt + KHMER_ROW_CLEARANCE_MM - 0.01);
+    expect(h - tableFontPt * getKhmerInkMmPerPt()).toBeGreaterThanOrEqual(0.55);
     expect(h).toBeLessThan(5.0);
   });
 
@@ -290,10 +291,10 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
 
     const table = container.querySelector<HTMLTableElement>('table.table-fixed')!;
     const tableFontPt = parseFloat(table.style.fontSize);
-    expect(tableFontPt).toBeGreaterThanOrEqual(8.0);
+    expect(tableFontPt).toBeGreaterThanOrEqual(7.5);
 
     const firstNameSpan = container.querySelector<HTMLElement>('table.table-fixed tbody tr td:nth-child(2) span')!;
-    expect(parseFloat(firstNameSpan.style.fontSize)).toBeGreaterThanOrEqual(8.0);
+    expect(parseFloat(firstNameSpan.style.fontSize)).toBeGreaterThanOrEqual(7.5);
 
     const rotatedHeaderDiv = container.querySelector<HTMLElement>('[data-month-header] > div > div')!;
     expect(parseFloat(rotatedHeaderDiv.style.fontSize)).toBe(HEADER_MONTH_FONT_PT);
@@ -366,8 +367,7 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
       const table = container.querySelector<HTMLTableElement>('table.table-fixed')!;
       const fontPt = parseFloat(table.style.fontSize);
       expect(fontPt).toBe(scoreEntryBodyFontPt(rowMm));
-      expect(fontPt).toBeGreaterThanOrEqual(count === 39 ? 9.5 : 8.5);
-      expect(rowMm).toBeGreaterThanOrEqual(0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT * fontPt + KHMER_ROW_CLEARANCE_MM - 0.01);
+      expect(rowMm - fontPt * getKhmerInkMmPerPt()).toBeGreaterThanOrEqual(0.55);
 
       const nameSpan = rows[0].querySelector<HTMLElement>('td:nth-child(2) span')!;
       expect(parseFloat(nameSpan.style.lineHeight)).toBe(SCORE_ENTRY_BODY_LINE_HEIGHT);

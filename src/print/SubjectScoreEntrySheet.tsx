@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Profile, SchoolClass, Student, Subject } from '../types/domain';
 import { getActiveStudentsOrdered } from '../lib/attendance';
 import { collapseGroupedSubjects, isSubjectActive, sortSubjects } from '../lib/grading';
@@ -46,6 +46,44 @@ export const MAX_ONE_PAGE_STUDENTS = Math.floor(AVAILABLE_ROWS_HEIGHT_MM / MIN_R
 const MULTI_PAGE_ROW_MM = 5.2;
 const HEADER_ROW_MM = 13.5;
 export const SCORE_ENTRY_BODY_LINE_HEIGHT = 1.32;
+/** Required clear space above + below the tallest Khmer ink stack inside each row (>= 0.3mm each side). */
+const MIN_INK_CLEARANCE_MM = 0.6;
+/** Fallback ink height (mm) per 1pt of Battambang Bold for tall Khmer stacks (e.g. ទ្បៀង, សុវណ្ណនី) when canvas is unavailable (jsdom). */
+const FALLBACK_KHMER_INK_MM_PER_PT = 0.55;
+const TALL_KHMER_SAMPLES = ['ស្រីលក្ខណ៍', 'ស្រ៊ិន', 'ទ្បៀង', 'សុវណ្ណនី', 'កក់ម៉េងគួង'] as const;
+
+/**
+ * Measures the real ink height (actualBoundingBoxAscent + actualBoundingBoxDescent) per 1pt
+ * in the print font on the tallest Khmer stacks, falling back to the measured Battambang Bold ratio.
+ */
+export function getKhmerInkMmPerPt(): number {
+  if (typeof document === 'undefined') return FALLBACK_KHMER_INK_MM_PER_PT;
+  try {
+    // Only measure via canvas once Battambang Bold has actually loaded; otherwise a taller
+    // system fallback font would shrink the computed font size on first render.
+    const fontLoaded =
+      typeof document.fonts?.check === 'function' && document.fonts.check("bold 10pt 'Battambang'");
+    if (!fontLoaded) return FALLBACK_KHMER_INK_MM_PER_PT;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return FALLBACK_KHMER_INK_MM_PER_PT;
+    // Measure at 100pt to avoid CSS-pixel integer rounding in actualBoundingBox*.
+    ctx.font = `bold 100pt ${BATTAMBANG_FONT}`;
+    const pxPerMmAt100Pt = (96 / 25.4) * 100;
+    let maxInkMmPerPt = 0;
+    for (const sample of TALL_KHMER_SAMPLES) {
+      const m = ctx.measureText(sample);
+      const inkPx = (m.actualBoundingBoxAscent ?? 0) + (m.actualBoundingBoxDescent ?? 0);
+      if (inkPx > 0) {
+        maxInkMmPerPt = Math.max(maxInkMmPerPt, inkPx / pxPerMmAt100Pt);
+      }
+    }
+    if (maxInkMmPerPt > 0.2) return maxInkMmPerPt;
+  } catch {
+    // jsdom or restricted canvas: use fallback ratio
+  }
+  return FALLBACK_KHMER_INK_MM_PER_PT;
+}
 
 const TABLE_WIDTH_MM = 190; // A4 portrait (210mm) minus 10mm left + 10mm right padding
 const NO_COL_MM = 8;
@@ -56,14 +94,13 @@ const NAME_CELL_MARGIN_MM = 5.5;
 export const HEADER_MONTH_FONT_PT = 9.5;
 
 /**
- * Body font size (pt) for names and row numbers: as large as possible while ensuring
- * `khmerRowHeightMm(pt) <= rowMm` so Khmer vowels above and coeng subscripts below are never clipped.
+ * Body font size (pt) for names and row numbers: derived from the real Khmer ink height
+ * (`actualBoundingBoxAscent + actualBoundingBoxDescent`) so >= 0.3mm clear space remains above and below.
  */
 export function scoreEntryBodyFontPt(rowMm: number): number {
-  const max10Mm = 0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT * 10 + KHMER_ROW_CLEARANCE_MM;
-  if (rowMm >= max10Mm) return 10;
-  const maxPt = (rowMm - KHMER_ROW_CLEARANCE_MM) / (0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT);
-  return Math.max(7.0, Math.min(10, Math.floor(maxPt * 10) / 10));
+  const inkMmPerPt = getKhmerInkMmPerPt();
+  const maxPt = (rowMm - MIN_INK_CLEARANCE_MM) / inkMmPerPt;
+  return Math.max(6.5, Math.min(10, Math.floor(maxPt * 10) / 10));
 }
 
 /**
@@ -152,6 +189,18 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
 }) => {
   const fmt = (val: number | string) =>
     useKhmerDigits ? toKhmerNumerals(val) : toArabicNumerals(String(val));
+
+  // Re-measure real Khmer ink height once web fonts (Battambang Bold) finish loading.
+  const [, setFontsReadyTick] = useState(0);
+  useEffect(() => {
+    let active = true;
+    document.fonts?.ready?.then(() => {
+      if (active) setFontsReadyTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeStudents = getActiveStudentsOrdered(students);
   const maleCount = activeStudents.filter((s) => s.gender === 'ប្រុស').length;
