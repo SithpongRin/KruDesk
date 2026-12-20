@@ -11,10 +11,11 @@ import {
   NAME_COL_MIN_MM,
   NAME_COL_MAX_MM,
   HEADER_MONTH_FONT_PT,
+  SCORE_ENTRY_BODY_LINE_HEIGHT,
   computeSubjectScoreEntryColWidths,
   scoreEntryBodyFontPt,
 } from '../SubjectScoreEntrySheet';
-import { KHMER_LINE_HEIGHT, khmerRowHeightMm } from '../FitText';
+import { KHMER_ROW_CLEARANCE_MM } from '../FitText';
 import { usePrintLayoutStore } from '../../store/usePrintLayoutStore';
 import { estimateSignatureBlockHeightMm, type DocumentSignOptions } from '../DocumentSignature';
 import type { Profile, SchoolClass, Student } from '../../types/domain';
@@ -134,15 +135,15 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
       expect(cells[0].textContent).toBe(String(i + 1));
       for (let c = 2; c < 13; c++) expect(cells[c].textContent?.trim()).toBe('');
     });
-    // 40 students on one page: rows stay tall enough for Khmer subscripts (>= khmerRowHeightMm).
+    // 40 students on one page: rows stay tall enough for Khmer subscripts at SCORE_ENTRY_BODY_LINE_HEIGHT.
     const h = parseFloat(rows[0].style.height);
     const tableFontPt = parseFloat(container.querySelector<HTMLTableElement>('table.table-fixed')!.style.fontSize);
-    expect(h).toBeGreaterThanOrEqual(khmerRowHeightMm(tableFontPt));
+    expect(h).toBeGreaterThanOrEqual(0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT * tableFontPt + KHMER_ROW_CLEARANCE_MM - 0.01);
     expect(h).toBeLessThan(5.0);
   });
 
-  it('a class of 45 stays on one page; 46 or more goes onto a second page with the header repeated', () => {
-    expect(MAX_ONE_PAGE_STUDENTS).toBe(45);
+  it('a class of up to MAX_ONE_PAGE_STUDENTS stays on one page; more goes onto a second page with the header repeated', () => {
+    expect(MAX_ONE_PAGE_STUDENTS).toBe(46);
     const students = makeStudents(60);
     const { container } = render(
       <SubjectScoreEntrySheet cls={TEST_CLASS} students={students} profile={TEST_PROFILE} signOptions={BASE_SIGN} />
@@ -365,16 +366,17 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
       const table = container.querySelector<HTMLTableElement>('table.table-fixed')!;
       const fontPt = parseFloat(table.style.fontSize);
       expect(fontPt).toBe(scoreEntryBodyFontPt(rowMm));
-      expect(rowMm).toBeGreaterThanOrEqual(khmerRowHeightMm(fontPt));
+      expect(fontPt).toBeGreaterThanOrEqual(count === 39 ? 9.5 : 8.5);
+      expect(rowMm).toBeGreaterThanOrEqual(0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT * fontPt + KHMER_ROW_CLEARANCE_MM - 0.01);
 
       const nameSpan = rows[0].querySelector<HTMLElement>('td:nth-child(2) span')!;
-      expect(parseFloat(nameSpan.style.lineHeight)).toBe(KHMER_LINE_HEIGHT);
+      expect(parseFloat(nameSpan.style.lineHeight)).toBe(SCORE_ENTRY_BODY_LINE_HEIGHT);
       expect(nameSpan.style.overflow).not.toBe('hidden');
 
       // Verify total A4 portrait content bottom stays <= 291mm (leaving >= 6mm bottom padding):
-      // 6mm top padding + ~43mm header/title/subject + 16mm thead + rows + 0.5mm + signature + ~9mm legend.
+      // 6mm top padding + ~41mm header/title/subject + 13.5mm thead + rows + 0.5mm + signature + ~9mm legend.
       const sigHeightMm = estimateSignatureBlockHeightMm({ gapMm: 6, fontSizePt: 9, ptMm: 0 });
-      const totalEstimatedMm = 6 + 43 + 16 + count * rowMm + 0.5 + sigHeightMm + 9;
+      const totalEstimatedMm = 6 + 41 + 13.5 + count * rowMm + 0.5 + sigHeightMm + 9;
       expect(totalEstimatedMm).toBeLessThanOrEqual(291);
 
       expect(container.querySelector('[data-max-score-legend]')).not.toBeNull();

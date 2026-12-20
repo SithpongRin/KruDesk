@@ -5,7 +5,7 @@ import { collapseGroupedSubjects, isSubjectActive, sortSubjects } from '../lib/g
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
 import { AcademicYearLine, DocumentHeader } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
-import { FitText, KHMER_LINE_HEIGHT, KHMER_ROW_CLEARANCE_MM, khmerRowHeightMm, paginateByRowHeight } from './FitText';
+import { FitText, KHMER_ROW_CLEARANCE_MM, paginateByRowHeight } from './FitText';
 import { RotatedHeaderText } from './RotatedHeaderText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
 
@@ -35,16 +35,17 @@ export const SCORE_ENTRY_MONTHS = [
   'សីហា',
 ] as const;
 
-// A4 portrait (297mm) minus 12mm vertical padding, header/subject line, the rotated month header row,
+// A4 portrait (297mm) minus 12mm vertical padding, compact header/subject line, 13.5mm month header row,
 // the signature block and the max-score legend: what is left for the student rows on one page.
-const AVAILABLE_ROWS_HEIGHT_MM = 185;
+const AVAILABLE_ROWS_HEIGHT_MM = 189;
 const MIN_ROW_MM = 4.1;
 const MAX_ROW_MM = 8.5;
 /** Rows per page that still stay readable (4.1 mm each): more than this goes onto page 2. */
 export const MAX_ONE_PAGE_STUDENTS = Math.floor(AVAILABLE_ROWS_HEIGHT_MM / MIN_ROW_MM);
 /** Row height used when the list has to run onto more pages (comfortable to write in). */
 const MULTI_PAGE_ROW_MM = 5.2;
-const HEADER_ROW_MM = 16;
+const HEADER_ROW_MM = 13.5;
+export const SCORE_ENTRY_BODY_LINE_HEIGHT = 1.32;
 
 const TABLE_WIDTH_MM = 190; // A4 portrait (210mm) minus 10mm left + 10mm right padding
 const NO_COL_MM = 8;
@@ -59,8 +60,9 @@ export const HEADER_MONTH_FONT_PT = 9.5;
  * `khmerRowHeightMm(pt) <= rowMm` so Khmer vowels above and coeng subscripts below are never clipped.
  */
 export function scoreEntryBodyFontPt(rowMm: number): number {
-  if (rowMm >= khmerRowHeightMm(10)) return 10;
-  const maxPt = (rowMm - KHMER_ROW_CLEARANCE_MM) / (0.3528 * KHMER_LINE_HEIGHT);
+  const max10Mm = 0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT * 10 + KHMER_ROW_CLEARANCE_MM;
+  if (rowMm >= max10Mm) return 10;
+  const maxPt = (rowMm - KHMER_ROW_CLEARANCE_MM) / (0.3528 * SCORE_ENTRY_BODY_LINE_HEIGHT);
   return Math.max(7.0, Math.min(10, Math.floor(maxPt * 10) / 10));
 }
 
@@ -193,7 +195,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
   const renderTable = (items: Student[], startIndex: number) => (
     <table
       className="w-full table-fixed border-collapse"
-      style={{ fontSize: `${nameBasePt}pt`, lineHeight: KHMER_LINE_HEIGHT }}
+      style={{ fontSize: `${nameBasePt}pt`, lineHeight: SCORE_ENTRY_BODY_LINE_HEIGHT }}
     >
       <colgroup>
         <col style={{ width: `${colWidths.noColMm}mm` }} />
@@ -233,7 +235,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                 minPt={4.8}
                 wrapMinPt={4.8}
                 maxLines={1}
-                lineHeight={KHMER_LINE_HEIGHT}
+                lineHeight={SCORE_ENTRY_BODY_LINE_HEIGHT}
               />
             </td>
             {SCORE_ENTRY_MONTHS.map((m) => (
@@ -277,7 +279,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                     <DocumentHeader profile={profile} compact />
 
                     <div
-                      className="grid items-start mb-1"
+                      className="grid items-start mb-0.5"
                       style={{ gridTemplateColumns: '1fr auto 1fr' }}
                     >
                       <div />
@@ -323,7 +325,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                       </div>
                     </div>
 
-                    <div className="text-[10.5pt] mb-1">
+                    <div className="text-[10.5pt] mb-0.5">
                       មុខវិជ្ជា៖{' '}
                       {trimmedSubject ? (
                         <strong>{trimmedSubject}</strong>
