@@ -15,6 +15,8 @@ import {
 } from '../utils/documentBorder';
 import { FrameImage } from './FrameImage';
 
+export const CERTIFICATE_TEACHER_NAME_OFFSET_X_MM = 8;
+
 interface CertificateSheetProps {
   cls: SchoolClass;
   profile: Profile;
@@ -157,6 +159,7 @@ const CertificatePage: React.FC<{
             signOptions={signOptions}
             gapMm={16}
             fontSizePt={12}
+            teacherNameOffsetXMm={CERTIFICATE_TEACHER_NAME_OFFSET_X_MM}
           />
         </div>
       </div>
