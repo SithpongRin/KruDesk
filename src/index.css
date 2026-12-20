@@ -622,6 +622,16 @@ select optgroup {
     background-color: rgba(24, 30, 46, 0.3);
     border-color: rgba(255, 255, 255, 0.16);
   }
+  /* Floating AI chat panel has no .ui-backdrop behind it, so keep its outer frame opaque enough
+     that page cards/text underneath do not bleed through (inner text holders stay unblurred). */
+  html[data-ui='glass'] body .ui-modal.ui-ai-panel {
+    background-color: rgba(255, 255, 255, 0.92);
+    border-color: rgba(255, 255, 255, 0.75);
+  }
+  html[data-ui='glass'].dark body .ui-modal.ui-ai-panel {
+    background-color: rgba(24, 30, 46, 0.94);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
   html[data-ui='glass'] body .ui-modal .ui-settings-menu {
     background-color: rgba(255, 255, 255, 0.1);
     border-color: rgba(255, 255, 255, 0.4);
@@ -729,6 +739,8 @@ select optgroup {
       --g-float-bg: #262a36;
     }
     html[data-ui='glass'] body .ui-modal,
+    html[data-ui='glass'] body .ui-modal.ui-ai-panel,
+    html[data-ui='glass'].dark body .ui-modal.ui-ai-panel,
     html[data-ui='glass'] body .kd-select-menu {
       background-color: var(--g-float-bg);
     }
