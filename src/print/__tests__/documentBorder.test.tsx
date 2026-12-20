@@ -301,6 +301,7 @@ describe('certificate grade letters (L26)', () => {
         borderImagesByRank={frames}
       />
     );
+    expect(CERTIFICATE_TEACHER_NAME_OFFSET_X_MM).toBe(14);
     const pages = Array.from(container.querySelectorAll('[data-print-page]')) as HTMLElement[];
     expect(pages).toHaveLength(2);
     for (const page of pages) {
@@ -308,6 +309,7 @@ describe('certificate grade letters (L26)', () => {
       expect(nameEl).toBeTruthy();
       expect(nameEl.textContent).toBe(profile.teacherName);
       expect(nameEl.style.left).toBe(`${CERTIFICATE_TEACHER_NAME_OFFSET_X_MM}mm`);
+      expect(nameEl.style.whiteSpace).toBe('nowrap');
       const teacherCol = nameEl.parentElement as HTMLElement;
       const titleEl = Array.from(teacherCol.children).find((el) =>
         el.textContent?.includes('គ្រូទទួលបន្ទុកថ្នាក់')

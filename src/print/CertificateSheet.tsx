@@ -15,7 +15,7 @@ import {
 } from '../utils/documentBorder';
 import { FrameImage } from './FrameImage';
 
-export const CERTIFICATE_TEACHER_NAME_OFFSET_X_MM = 8;
+export const CERTIFICATE_TEACHER_NAME_OFFSET_X_MM = 14;
 
 interface CertificateSheetProps {
   cls: SchoolClass;

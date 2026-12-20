@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { computeFitTextLayout } from './FitText';
 import type { Profile } from '../types/domain';
 import { db } from '../db/database';
 import {
@@ -322,6 +323,49 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
   const resolvedTeacherName =
     teacherName === undefined ? profile.teacherName : teacherName.trim() || 'ឈ្មោះ…………………';
 
+  // Keep the teacher's name on one line and inside the inner frame even when shifted right.
+  const teacherNameRef = useRef<HTMLDivElement>(null);
+  const teacherNamePtRef = useRef<number | null>(null);
+  const [teacherNamePt, setTeacherNamePt] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    teacherNamePtRef.current = null;
+    setTeacherNamePt(null);
+  }, [resolvedTeacherName, fontSizePt, teacherNameOffsetXMm]);
+
+  useLayoutEffect(() => {
+    const el = teacherNameRef.current;
+    if (!el || !resolvedTeacherName) return;
+    const measure = () => {
+      const availableWidth = el.clientWidth;
+      const textWidth = el.scrollWidth;
+      const offsetPx = (teacherNameOffsetXMm ?? 0) > 0 ? (teacherNameOffsetXMm! * 96) / 25.4 : 0;
+      const maxAllowedWidth = Math.max(0, availableWidth - 2 * offsetPx);
+      if (availableWidth <= 0 || maxAllowedWidth <= 0 || textWidth <= maxAllowedWidth + 0.5) {
+        return;
+      }
+      const currentPt = teacherNamePtRef.current ?? fontSizePt;
+      const next = computeFitTextLayout({
+        basePt: currentPt,
+        minPt: 5.5,
+        stepPt: 0.25,
+        availableWidth: maxAllowedWidth,
+        textWidth,
+        maxLines: 1,
+      });
+      teacherNamePtRef.current = next.fontSizePt;
+      setTeacherNamePt((prev) => (prev === next.fontSizePt ? prev : next.fontSizePt));
+    };
+    measure();
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) measure();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedTeacherName, fontSizePt, teacherNameOffsetXMm, teacherNamePt]);
+
   const lunarLine = formatDocumentLunarLine(
     signOptions?.lunarDate ?? (savedLunar?.value as string | undefined) ?? ''
   );
@@ -423,11 +467,14 @@ export const DocumentSignature: React.FC<DocumentSignatureProps> = ({
           signatureOffsetYMm={teacherSignatureOffsetYMm}
         />
         <div
+          ref={teacherNameRef}
           className="relative"
           data-teacher-name=""
           style={{
             fontFamily: MOUL,
             zIndex: 1,
+            whiteSpace: 'nowrap',
+            ...(teacherNamePt !== null ? { fontSize: `${teacherNamePt}pt` } : undefined),
             ...(teacherNameOffsetXMm ? { left: `${teacherNameOffsetXMm}mm` } : undefined),
           }}
         >

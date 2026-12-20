@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import {
   APPROVER_LINE,
@@ -322,17 +322,18 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
     ).toBeCloseTo(defaultH, 5);
   });
 
-  it('shifts only the teacher name horizontally when teacherNameOffsetXMm is provided', () => {
+  it('shifts only the teacher name horizontally when teacherNameOffsetXMm is provided and keeps it on one line', () => {
     const baseOpts = { month: '2026-12', lunarDate: 'ថ្ងៃសុក្រ', place: 'ដំណាក់ព្រីង', gregorianDate: '' };
     const { container } = render(
-      <DocumentSignature profile={profile} signOptions={baseOpts} teacherNameOffsetXMm={8} />
+      <DocumentSignature profile={profile} signOptions={baseOpts} teacherNameOffsetXMm={14} />
     );
     const root = container.firstElementChild as HTMLElement;
     const [left, , right] = Array.from(root.children) as HTMLElement[];
     const nameEl = right.querySelector('[data-teacher-name]') as HTMLElement;
     expect(nameEl).toBeTruthy();
     expect(nameEl.textContent).toBe(profile.teacherName);
-    expect(nameEl.style.left).toBe('8mm');
+    expect(nameEl.style.left).toBe('14mm');
+    expect(nameEl.style.whiteSpace).toBe('nowrap');
 
     // Date lines, teacher title, and approver side stay unshifted.
     const dateAndTitle = Array.from(right.children).slice(0, 3) as HTMLElement[];
@@ -340,5 +341,36 @@ describe('DocumentSignature (teacher layout 2026-11-20)', () => {
       expect(el.style.left).toBe('');
     }
     expect(left.style.left).toBe('');
+  });
+
+  it('shrinks a long teacher name so it stays inside the shifted column on one line', () => {
+    const clientWidthSpy = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(438); // ~116mm
+    const scrollWidthSpy = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(420); // wider than 116mm - 2*14mm (≈332px)
+    try {
+      const longProfile: Profile = {
+        ...profile,
+        teacherName: 'សាស្ត្រាចារ្យបណ្ឌិត រិន សិទ្ធពង្ស មហាវិទ្យាល័យ',
+      };
+      const baseOpts = { month: '2026-12', lunarDate: 'ថ្ងៃសុក្រ', place: 'ដំណាក់ព្រីង', gregorianDate: '' };
+      const { container } = render(
+        <DocumentSignature
+          profile={longProfile}
+          signOptions={baseOpts}
+          fontSizePt={12}
+          teacherNameOffsetXMm={14}
+        />
+      );
+      const nameEl = container.querySelector('[data-teacher-name]') as HTMLElement;
+      expect(nameEl.style.whiteSpace).toBe('nowrap');
+      expect(nameEl.style.left).toBe('14mm');
+      expect(parseFloat(nameEl.style.fontSize)).toBeLessThan(12);
+    } finally {
+      clientWidthSpy.mockRestore();
+      scrollWidthSpy.mockRestore();
+    }
   });
 });
