@@ -3,11 +3,12 @@ import type { Profile, SchoolClass, Student, Subject } from '../types/domain';
 import { getActiveStudentsOrdered } from '../lib/attendance';
 import { collapseGroupedSubjects, isSubjectActive, sortSubjects } from '../lib/grading';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
-import { AcademicYearLine, DocumentHeader } from './DocumentHeader';
+import { OneLineFit, formatAcademicYearKm, formatMinistryProvince } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
-import { FitText, KHMER_ROW_CLEARANCE_MM, paginateByRowHeight } from './FitText';
+import { FitText, paginateByRowHeight } from './FitText';
 import { RotatedHeaderText } from './RotatedHeaderText';
 import { usePrintLayoutStore } from '../store/usePrintLayoutStore';
+import { getAssetUrl } from '../utils/assets';
 
 interface SubjectScoreEntrySheetProps {
   cls: SchoolClass;
@@ -35,17 +36,17 @@ export const SCORE_ENTRY_MONTHS = [
   'សីហា',
 ] as const;
 
-// A4 portrait (297mm) minus 12mm vertical padding, compact header/subject line, 13.5mm month header row,
-// the signature block and the max-score legend: what is left for the student rows on one page.
-const AVAILABLE_ROWS_HEIGHT_MM = 189;
+// A4 portrait (297mm) minus 5mm top + 6mm bottom padding, inline compact header, 12mm month header row,
+// the signature block and the 1-line max-score legend: what is left for the student rows on one page.
+const AVAILABLE_ROWS_HEIGHT_MM = 215;
 const MIN_ROW_MM = 4.1;
 const MAX_ROW_MM = 8.5;
 /** Rows per page that still stay readable (4.1 mm each): more than this goes onto page 2. */
 export const MAX_ONE_PAGE_STUDENTS = Math.floor(AVAILABLE_ROWS_HEIGHT_MM / MIN_ROW_MM);
 /** Row height used when the list has to run onto more pages (comfortable to write in). */
 const MULTI_PAGE_ROW_MM = 5.2;
-const HEADER_ROW_MM = 13.5;
-export const SCORE_ENTRY_BODY_LINE_HEIGHT = 1.32;
+const HEADER_ROW_MM = 12;
+export const SCORE_ENTRY_BODY_LINE_HEIGHT = 1.25;
 /** Required clear space above + below the tallest Khmer ink stack inside each row (>= 0.3mm each side). */
 const MIN_INK_CLEARANCE_MM = 0.6;
 /** Fallback ink height (mm) per 1pt of Battambang Bold for tall Khmer stacks (e.g. ទ្បៀង, សុវណ្ណនី) when canvas is unavailable (jsdom). */
@@ -310,7 +311,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
             style={{
               width: '210mm',
               height: '297mm',
-              padding: '6mm 10mm',
+              padding: '5mm 10mm 7mm',
               boxSizing: 'border-box',
               backgroundColor: '#ffffff',
               color: '#000000',
@@ -325,62 +326,93 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
               <div>
                 {isFirstPage ? (
                   <>
-                    <DocumentHeader profile={profile} compact />
-
+                    {/* Compact inline top header: school block left, centered Kingdom motto */}
                     <div
                       className="grid items-start mb-0.5"
                       style={{ gridTemplateColumns: '1fr auto 1fr' }}
                     >
-                      <div />
-                      <div className="text-center">
-                        <h2
-                          style={{ fontFamily: MOUL_FONT }}
-                          className="text-[11pt] font-normal whitespace-nowrap"
-                        >
-                          បញ្ជីពិន្ទុសិស្សថ្នាក់ទី {cls.name}
-                        </h2>
-                        <AcademicYearLine academicYear={cls.academicYear} />
+                      <div
+                        className="text-left leading-snug pt-0.5"
+                        style={{ fontFamily: MOUL_FONT }}
+                      >
+                        <OneLineFit widthMm={64} basePt={8.5}>
+                          មន្ទីរអប់រំ យុវជន និងកីឡា {formatMinistryProvince(profile.province)}
+                        </OneLineFit>
+                        <OneLineFit widthMm={64} basePt={8.5}>
+                          {profile.schoolName}
+                        </OneLineFit>
                       </div>
 
-                      <div className="flex justify-end">
-                        <table className="border-collapse text-[8.5pt]">
-                          <thead>
-                            <tr>
-                              <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
-                                ប្រុស
-                              </th>
-                              <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
-                                ស្រី
-                              </th>
-                              <th className="border border-black px-2 py-0.5 font-bold bg-slate-100">
-                                សរុប
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr>
-                              <td className="border border-black px-2 py-0.5 text-center font-bold">
-                                {fmt(maleCount)}
-                              </td>
-                              <td className="border border-black px-2 py-0.5 text-center font-bold">
-                                {fmt(femaleCount)}
-                              </td>
-                              <td className="border border-black px-2 py-0.5 text-center font-bold">
-                                {fmt(total)}
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
+                      <div className="text-center leading-tight px-1">
+                        <div style={{ fontFamily: MOUL_FONT }} className="text-[9.5pt]">
+                          ព្រះរាជាណាចក្រកម្ពុជា
+                        </div>
+                        <div style={{ fontFamily: MOUL_FONT }} className="text-[9pt] mt-0.5">
+                          ជាតិ សាសនា ព្រះមហាក្សត្រ
+                        </div>
+                        <div className="flex justify-center mt-0.5">
+                          <img
+                            src={getAssetUrl('images/flourishes/flourish_1_clean.png')}
+                            alt=""
+                            className="h-2.5 w-auto object-contain"
+                            style={{ filter: 'grayscale(1) brightness(0.25)' }}
+                          />
+                        </div>
                       </div>
+
+                      <div />
                     </div>
 
-                    <div className="text-[10.5pt] mb-0.5">
-                      មុខវិជ្ជា៖{' '}
-                      {trimmedSubject ? (
-                        <strong>{trimmedSubject}</strong>
-                      ) : (
-                        <span>……………………………</span>
-                      )}
+                    {/* Title + academic year on one line */}
+                    <div className="text-center mb-0.5">
+                      <h2
+                        style={{ fontFamily: MOUL_FONT }}
+                        className="text-[10pt] font-normal whitespace-nowrap"
+                      >
+                        បញ្ជីពិន្ទុសិស្សថ្នាក់ទី {cls.name} — ឆ្នាំសិក្សា{' '}
+                        {formatAcademicYearKm(cls.academicYear)}
+                      </h2>
+                    </div>
+
+                    {/* Subject line on the same row as the boy/girl/total box */}
+                    <div className="flex items-center justify-between mb-0.5">
+                      <div className="text-[9.5pt]">
+                        មុខវិជ្ជា៖{' '}
+                        {trimmedSubject ? (
+                          <strong>{trimmedSubject}</strong>
+                        ) : (
+                          <span>……………………………</span>
+                        )}
+                      </div>
+
+                      <table className="border-collapse text-[8pt]">
+                        <thead>
+                          <tr>
+                            <th className="border border-black px-1.5 py-0 font-bold bg-slate-100">
+                              ប្រុស
+                            </th>
+                            <th className="border border-black px-1.5 py-0 font-bold bg-slate-100">
+                              ស្រី
+                            </th>
+                            <th className="border border-black px-1.5 py-0 font-bold bg-slate-100">
+                              សរុប
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td className="border border-black px-1.5 py-0 text-center font-bold">
+                              {fmt(maleCount)}
+                            </td>
+                            <td className="border border-black px-1.5 py-0 text-center font-bold">
+                              {fmt(femaleCount)}
+                            </td>
+                            <td className="border border-black px-1.5 py-0 text-center font-bold">
+                              {fmt(total)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
                   </>
                 ) : (
@@ -417,14 +449,10 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                   {legendEntries.length > 0 && (
                     <div
                       data-max-score-legend
-                      className="mt-auto pt-1 border-t border-slate-300 text-[7.5pt] leading-snug text-slate-800 flex flex-wrap gap-x-2.5 gap-y-0.5"
+                      className="mt-auto pt-0.5 border-t border-slate-300 text-[5.8pt] leading-tight text-slate-800 whitespace-nowrap overflow-hidden"
                     >
-                      <span className="font-bold">ពិន្ទុអតិបរមា៖</span>
-                      {legendEntries.map((entry, idx) => (
-                        <span key={idx} className="whitespace-nowrap">
-                          {entry}
-                        </span>
-                      ))}
+                      <span className="font-bold">ពិន្ទុអតិបរមា៖ </span>
+                      {legendEntries.join(' · ')}
                     </div>
                   )}
                 </>
