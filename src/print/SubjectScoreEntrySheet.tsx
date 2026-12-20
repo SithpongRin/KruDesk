@@ -48,9 +48,16 @@ const HEADER_ROW_MM = 17;
 const TABLE_WIDTH_MM = 190; // A4 portrait (210mm) minus 10mm left + 10mm right padding
 const NO_COL_MM = 8;
 const NOTE_COL_MM = 22;
-export const NAME_COL_MIN_MM = 26;
+export const NAME_COL_MIN_MM = 29;
 export const NAME_COL_MAX_MM = 60;
 const NAME_CELL_MARGIN_MM = 5.5;
+export const HEADER_MONTH_FONT_PT = 9.5;
+
+/** Body font size (pt) for names and row numbers: larger than before while keeping 39-45 rows on 1 page. */
+export function scoreEntryBodyFontPt(rowMm: number): number {
+  if (rowMm >= 5.5) return 10;
+  return Math.max(7.5, Math.min(9.6, Math.round(rowMm * 2.2 * 10) / 10));
+}
 
 const KHMER_ZERO_WIDTH_MARK = /[\u17B7-\u17BD\u17C6\u17C9-\u17D1\u17D3\u17DD]/;
 const KHMER_SPACING_VOWEL = /[\u17B6\u17BE-\u17C5\u17C7\u17C8]/;
@@ -153,7 +160,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
   const pages = fitOnePage ? [{ items: activeStudents, startIndex: 0 }] : splitPages;
 
   const isDense = rowMm < 5;
-  const nameBasePt = rowMm >= 6 ? 9 : Math.max(6.8, Math.min(8.8, rowMm * 2.0));
+  const nameBasePt = scoreEntryBodyFontPt(rowMm);
   const cellPadY = isDense ? 'py-0' : 'py-0.5';
   const signGapMm = total > 36 ? 14 : 18;
   const colWidths = computeSubjectScoreEntryColWidths(activeStudents, nameBasePt);
@@ -177,7 +184,12 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
           <th className="border border-black px-1.5 py-1 text-left whitespace-nowrap">គោត្តនាម និងនាម</th>
           {SCORE_ENTRY_MONTHS.map((m) => (
             <th key={m} className="border border-black p-0 text-center" data-month-header={m}>
-              <RotatedHeaderText text={m} heightMm={HEADER_ROW_MM} widthMm={6} fontSizePt={7.5} />
+              <RotatedHeaderText
+                text={m}
+                heightMm={HEADER_ROW_MM}
+                widthMm={Math.max(7, colWidths.monthColMm - 1.5)}
+                fontSizePt={HEADER_MONTH_FONT_PT}
+              />
             </th>
           ))}
           <th className="border border-black px-1 py-1 text-center whitespace-nowrap">ផ្សេងៗ</th>
