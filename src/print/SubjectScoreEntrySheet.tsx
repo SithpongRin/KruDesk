@@ -45,6 +45,67 @@ export const MAX_ONE_PAGE_STUDENTS = Math.floor(AVAILABLE_ROWS_HEIGHT_MM / MIN_R
 const MULTI_PAGE_ROW_MM = 5;
 const HEADER_ROW_MM = 17;
 
+const TABLE_WIDTH_MM = 190; // A4 portrait (210mm) minus 10mm left + 10mm right padding
+const NO_COL_MM = 8;
+const NOTE_COL_MM = 22;
+export const NAME_COL_MIN_MM = 26;
+export const NAME_COL_MAX_MM = 60;
+const NAME_CELL_MARGIN_MM = 5.5;
+
+const KHMER_ZERO_WIDTH_MARK = /[\u17B7-\u17BD\u17C6\u17C9-\u17D1\u17D3\u17DD]/;
+const KHMER_SPACING_VOWEL = /[\u17B6\u17BE-\u17C5\u17C7\u17C8]/;
+const KHMER_BASE_CHAR = /[\u1780-\u17B5\u17D4-\u17DC\u17E0-\u17E9]/;
+
+/** Estimates single-line rendered width (mm) of a Khmer/Latin student name in bold Battambang. */
+export function estimateNameWidthMm(text: string | undefined | null, fontPt: number): number {
+  const s = (text ?? '').trim();
+  if (!s || fontPt <= 0) return 0;
+  let em = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\u17D2') {
+      // Coeng + subscript consonant stack vertically under the base consonant.
+      if (i + 1 < s.length) i++;
+      continue;
+    }
+    if (KHMER_ZERO_WIDTH_MARK.test(ch)) continue;
+    if (/\s/.test(ch)) {
+      em += 0.35;
+    } else if (KHMER_SPACING_VOWEL.test(ch)) {
+      em += 0.5;
+    } else if (KHMER_BASE_CHAR.test(ch)) {
+      em += 0.72;
+    } else {
+      em += 0.62;
+    }
+  }
+  return em * fontPt * 0.3528;
+}
+
+/**
+ * Computes column widths (mm) for the score fill-in table:
+ * fits the longest student name plus a small margin, and distributes freed width
+ * equally across the 10 score entry month columns.
+ */
+export function computeSubjectScoreEntryColWidths(
+  students: Pick<Student, 'nameKm'>[],
+  fontPt: number
+) {
+  const longestMm = students.reduce(
+    (max, s) => Math.max(max, estimateNameWidthMm(s.nameKm, fontPt)),
+    0
+  );
+  const nameColMm =
+    Math.round(
+      Math.min(NAME_COL_MAX_MM, Math.max(NAME_COL_MIN_MM, longestMm + NAME_CELL_MARGIN_MM)) * 10
+    ) / 10;
+  const monthColMm =
+    Math.round(
+      ((TABLE_WIDTH_MM - NO_COL_MM - nameColMm - NOTE_COL_MM) / SCORE_ENTRY_MONTHS.length) * 100
+    ) / 100;
+  return { noColMm: NO_COL_MM, nameColMm, monthColMm, noteColMm: NOTE_COL_MM };
+}
+
 function clampRowMm(value: number): number {
   return Math.floor((Math.min(MAX_ROW_MM, Math.max(MIN_ROW_MM, value)) - 0.001) * 100) / 100;
 }
@@ -95,6 +156,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
   const nameBasePt = rowMm >= 6 ? 9 : Math.max(6.8, Math.min(8.8, rowMm * 2.0));
   const cellPadY = isDense ? 'py-0' : 'py-0.5';
   const signGapMm = total > 36 ? 14 : 18;
+  const colWidths = computeSubjectScoreEntryColWidths(activeStudents, nameBasePt);
 
   const renderTable = (items: Student[], startIndex: number) => (
     <table
@@ -102,17 +164,17 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
       style={{ fontSize: `${nameBasePt}pt` }}
     >
       <colgroup>
-        <col style={{ width: '8mm' }} />
-        <col style={{ width: '46mm' }} />
+        <col style={{ width: `${colWidths.noColMm}mm` }} />
+        <col style={{ width: `${colWidths.nameColMm}mm` }} />
         {SCORE_ENTRY_MONTHS.map((m) => (
-          <col key={m} style={{ width: '10.5mm' }} />
+          <col key={m} style={{ width: `${colWidths.monthColMm}mm` }} />
         ))}
-        <col />
+        <col style={{ width: `${colWidths.noteColMm}mm` }} />
       </colgroup>
       <thead>
         <tr className="bg-slate-100" style={{ height: `${HEADER_ROW_MM}mm` }}>
           <th className="border border-black px-0.5 py-1 text-center whitespace-nowrap">ល.រ</th>
-          <th className="border border-black px-1.5 py-1 text-left">គោត្តនាម និងនាម</th>
+          <th className="border border-black px-1.5 py-1 text-left whitespace-nowrap">គោត្តនាម និងនាម</th>
           {SCORE_ENTRY_MONTHS.map((m) => (
             <th key={m} className="border border-black p-0 text-center" data-month-header={m}>
               <RotatedHeaderText text={m} heightMm={HEADER_ROW_MM} widthMm={6} fontSizePt={7.5} />
@@ -131,8 +193,9 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
               <FitText
                 text={student.nameKm}
                 basePt={nameBasePt}
-                minPt={6.2}
-                wrapMinPt={5.4}
+                minPt={4.8}
+                wrapMinPt={4.8}
+                maxLines={1}
                 lineHeight={isDense ? 1.1 : 1.2}
               />
             </td>
