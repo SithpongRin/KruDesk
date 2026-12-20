@@ -185,7 +185,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
   const isDense = rowMm < 6;
   const nameBasePt = scoreEntryBodyFontPt(rowMm);
   const cellPadY = isDense ? 'py-0' : 'py-0.5';
-  const signGapMm = total > 36 ? 10 : 18;
+  const signGapMm = total > 36 ? 6 : 18;
   const signFontPt = total > 36 ? 9 : 9.5;
   const colWidths = computeSubjectScoreEntryColWidths(activeStudents, nameBasePt);
   const legendEntries = buildSubjectMaxScoreLegend(cls.subjects, fmt);
@@ -344,7 +344,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
 
               {isLastPage ? (
                 <>
-                  <div style={{ marginTop: total > 36 ? '1.5mm' : '2.5mm' }}>
+                  <div style={{ marginTop: total > 36 ? '0.5mm' : '2.5mm' }}>
                     <DocumentSignature
                       profile={profile}
                       signOptions={effectiveSignOptions}
@@ -353,7 +353,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
                       hideTeacherSignature
                       fontSizePt={signFontPt}
                       gapMm={signGapMm}
-                      ptMm={total > 36 ? 1 : undefined}
+                      ptMm={total > 36 ? 0 : undefined}
                       middle={
                         pages.length > 1 && (
                           <div className="text-[8.5pt] text-slate-500">
