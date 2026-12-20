@@ -1,6 +1,7 @@
 import React from 'react';
-import type { Profile, SchoolClass, Student } from '../types/domain';
+import type { Profile, SchoolClass, Student, Subject } from '../types/domain';
 import { getActiveStudentsOrdered } from '../lib/attendance';
+import { collapseGroupedSubjects, isSubjectActive, sortSubjects } from '../lib/grading';
 import { toArabicNumerals, toKhmerNumerals } from '../utils/khmerNumerals';
 import { AcademicYearLine, DocumentHeader } from './DocumentHeader';
 import { DocumentSignature, type DocumentSignOptions } from './DocumentSignature';
@@ -57,6 +58,24 @@ export const HEADER_MONTH_FONT_PT = 9.5;
 export function scoreEntryBodyFontPt(rowMm: number): number {
   if (rowMm >= 5.5) return 10;
   return Math.max(7.5, Math.min(9.6, Math.round(rowMm * 2.2 * 10) / 10));
+}
+
+/**
+ * Formats each active subject (or grouped subject such as ខ្មែរ: សរសេរតាមអាន + តែងសេចក្ដី)
+ * with its configured max score for the bottom-edge legend.
+ */
+export function buildSubjectMaxScoreLegend(
+  subjects: Subject[],
+  fmt: (v: number | string) => string
+): string[] {
+  const active = sortSubjects(subjects).filter(isSubjectActive);
+  return collapseGroupedSubjects(active).map((item) => {
+    if (item.isGroup && item.parts.length > 0) {
+      const partsText = item.parts.map((p) => `${p.name} ${fmt(p.maxScore)}`).join(' · ');
+      return `${item.name}៖ ${partsText}`;
+    }
+    return `${item.name}៖ ${fmt(item.maxScore)}`;
+  });
 }
 
 const KHMER_ZERO_WIDTH_MARK = /[\u17B7-\u17BD\u17C6\u17C9-\u17D1\u17D3\u17DD]/;
@@ -164,6 +183,7 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
   const cellPadY = isDense ? 'py-0' : 'py-0.5';
   const signGapMm = total > 36 ? 14 : 18;
   const colWidths = computeSubjectScoreEntryColWidths(activeStudents, nameBasePt);
+  const legendEntries = buildSubjectMaxScoreLegend(cls.subjects, fmt);
 
   const renderTable = (items: Student[], startIndex: number) => (
     <table
@@ -318,24 +338,39 @@ export const SubjectScoreEntrySheet: React.FC<SubjectScoreEntrySheetProps> = ({
               </div>
 
               {isLastPage ? (
-                <div style={{ marginTop: '2.5mm' }}>
-                  <DocumentSignature
-                    profile={profile}
-                    signOptions={effectiveSignOptions}
-                    teacherTitle="គ្រូមុខវិជ្ជា"
-                    teacherName=""
-                    hideTeacherSignature
-                    fontSizePt={9.5}
-                    gapMm={signGapMm}
-                    middle={
-                      pages.length > 1 && (
-                        <div className="text-[8.5pt] text-slate-500">
-                          ទំព័រ {fmt(pageIdx + 1)} / {fmt(pages.length)}
-                        </div>
-                      )
-                    }
-                  />
-                </div>
+                <>
+                  <div style={{ marginTop: '2.5mm' }}>
+                    <DocumentSignature
+                      profile={profile}
+                      signOptions={effectiveSignOptions}
+                      teacherTitle="គ្រូមុខវិជ្ជា"
+                      teacherName=""
+                      hideTeacherSignature
+                      fontSizePt={9.5}
+                      gapMm={signGapMm}
+                      middle={
+                        pages.length > 1 && (
+                          <div className="text-[8.5pt] text-slate-500">
+                            ទំព័រ {fmt(pageIdx + 1)} / {fmt(pages.length)}
+                          </div>
+                        )
+                      }
+                    />
+                  </div>
+                  {legendEntries.length > 0 && (
+                    <div
+                      data-max-score-legend
+                      className="mt-auto pt-1 border-t border-slate-300 text-[7.5pt] leading-snug text-slate-800 flex flex-wrap gap-x-2.5 gap-y-0.5"
+                    >
+                      <span className="font-bold">ពិន្ទុអតិបរមា៖</span>
+                      {legendEntries.map((entry, idx) => (
+                        <span key={idx} className="whitespace-nowrap">
+                          {entry}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="mt-auto text-center text-[8.5pt] text-slate-500 pt-2">
                   ទំព័រ {fmt(pageIdx + 1)} / {fmt(pages.length)}
