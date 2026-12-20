@@ -295,4 +295,35 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
     expect(parseFloat(rotatedHeaderDiv.style.fontSize)).toBe(HEADER_MONTH_FONT_PT);
     expect(HEADER_MONTH_FONT_PT).toBeGreaterThanOrEqual(9);
   });
+
+  it('shows max-score legend at the page edge from class subject settings including Khmer parts', () => {
+    const clsWithSubjects: SchoolClass = {
+      ...TEST_CLASS,
+      subjects: [
+        { id: 'kh1', name: 'សរសេរតាមអាន', group: 'ខ្មែរ', maxScore: 50, order: 1 },
+        { id: 'kh2', name: 'តែងសេចក្ដី', group: 'ខ្មែរ', maxScore: 50, order: 2 },
+        { id: 'math', name: 'គណិតវិទ្យា', maxScore: 100, order: 3 },
+        { id: 'phys', name: 'រូបវិទ្យា', maxScore: 50, order: 4 },
+        { id: 'off', name: 'មុខវិជ្ជាបិទ', maxScore: 30, order: 5, isActive: false },
+      ],
+    };
+
+    const { container } = render(
+      <SubjectScoreEntrySheet
+        cls={clsWithSubjects}
+        students={makeStudents(39)}
+        profile={TEST_PROFILE}
+        signOptions={BASE_SIGN}
+        useKhmerDigits
+      />
+    );
+
+    const legend = container.querySelector('[data-max-score-legend]');
+    expect(legend).not.toBeNull();
+    const text = legend!.textContent ?? '';
+    expect(text).toContain('ខ្មែរ៖ សរសេរតាមអាន ៥០ · តែងសេចក្ដី ៥០');
+    expect(text).toContain('គណិតវិទ្យា៖ ១០០');
+    expect(text).toContain('រូបវិទ្យា៖ ៥០');
+    expect(text).not.toContain('មុខវិជ្ជាបិទ');
+  });
 });
