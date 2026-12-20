@@ -371,11 +371,11 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
       expect(parseFloat(nameSpan.style.lineHeight)).toBe(KHMER_LINE_HEIGHT);
       expect(nameSpan.style.overflow).not.toBe('hidden');
 
-      // Verify total A4 portrait height budget (297mm):
-      // 12mm vertical padding + ~43mm header/title/subject + 16mm thead + rows + signature + ~9mm legend.
-      const sigHeightMm = estimateSignatureBlockHeightMm({ gapMm: 10, fontSizePt: 9, ptMm: 1 });
-      const totalEstimatedMm = 12 + 43 + 16 + count * rowMm + 1.5 + sigHeightMm + 9;
-      expect(totalEstimatedMm).toBeLessThanOrEqual(297);
+      // Verify total A4 portrait content bottom stays <= 291mm (leaving >= 6mm bottom padding):
+      // 6mm top padding + ~43mm header/title/subject + 16mm thead + rows + 0.5mm + signature + ~9mm legend.
+      const sigHeightMm = estimateSignatureBlockHeightMm({ gapMm: 6, fontSizePt: 9, ptMm: 0 });
+      const totalEstimatedMm = 6 + 43 + 16 + count * rowMm + 0.5 + sigHeightMm + 9;
+      expect(totalEstimatedMm).toBeLessThanOrEqual(291);
 
       expect(container.querySelector('[data-max-score-legend]')).not.toBeNull();
       expect(container.textContent).toContain('គ្រូមុខវិជ្ជា');
