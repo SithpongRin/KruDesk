@@ -461,4 +461,86 @@ describe('excelExport safety helpers', () => {
     expect(ars.getCell(7, 9).result).toBe('ជាប់');
     expect(ars.getCell(7, 12).formula).toBe('SUM(J7:K7)');
   }, 30000);
+
+  it('writes every grouped sub-header (តែងសេចក្ដី and សរសេរតាមអាន) under អក្សរសាស្ត្រខ្មែរ with vertical alignment', async () => {
+    await db.open();
+    const profile: Profile = {
+      teacherName: 'សុខ ដារ៉ា',
+      schoolName: 'អនុវិទ្យាល័យ កំពង់',
+      directorName: 'ជា សារ៉ា',
+      province: 'កណ្ដាល',
+      academicYear: '2026-2027',
+    };
+    const subjects: Subject[] = [
+      { id: 'kh_essay', name: 'តែងសេចក្ដី', group: 'អក្សរសាស្ត្រខ្មែរ', maxScore: 60, order: 1 },
+      { id: 'kh_dictation', name: 'សរសេរតាមអាន', group: 'អក្សរសាស្ត្រខ្មែរ', maxScore: 40, order: 2 },
+      { id: 'math', name: 'គណិតវិទ្យា', maxScore: 100, order: 3 },
+    ];
+    const cls: SchoolClass = {
+      id: 1,
+      name: '8A',
+      gradeLevel: 8,
+      academicYear: '2026-2027',
+      color: '#0071e3',
+      subjects,
+      createdAt: 1,
+    };
+    const students: Student[] = [
+      {
+        id: 1,
+        classId: 1,
+        order: 1,
+        studentId: 'KD-01',
+        nameKm: 'កែវ ម៉ាលី',
+        gender: 'ស្រី',
+        dateOfBirth: '01/01/2013',
+        status: 'active',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ];
+
+    let capturedBlob: Blob | null = null;
+    URL.createObjectURL = vi.fn((obj: Blob | MediaSource) => {
+      capturedBlob = obj as Blob;
+      return 'blob:mock';
+    });
+
+    await exportMonthlyScoreExcel({
+      cls,
+      students,
+      profile,
+      scoreConfig: DEFAULT_SCORE_CONFIG,
+      sheets: [
+        {
+          id: '2026-11',
+          title: 'បញ្ជីពិន្ទុខែវិច្ឆិកា',
+          periodLabel: 'វិច្ឆិកា 2026',
+          monthKey: '2026-11',
+          scoresByStudent: new Map([[1, { kh_essay: 45, kh_dictation: 30, math: 80 }]]),
+        },
+      ],
+    });
+
+    if (!capturedBlob) throw new Error('no workbook blob captured');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await (capturedBlob as Blob).arrayBuffer());
+    const sheet = wb.worksheets[0];
+
+    expect(sheet.getCell('E4').value).toBe('អក្សរសាស្ត្រខ្មែរ');
+    expect(sheet.getCell('E5').value).toBe('តែងសេចក្ដី');
+    expect(sheet.getCell('E5').alignment?.textRotation).toBe(90);
+    expect(sheet.getCell('F5').value).toBe('សរសេរតាមអាន');
+    expect(sheet.getCell('F5').alignment?.textRotation).toBe(90);
+    expect(sheet.getCell('G4').value).toBe('គណិតវិទ្យា');
+    expect(sheet.getCell('G4').alignment?.textRotation).toBe(90);
+
+    // Formula cells point at E7:G7 (total H7, avg I7, rank J7)
+    expect(sheet.getCell('H7').formula).toContain('SUM(E7:G7)');
+    expect(sheet.getCell('H7').result).toBe(155);
+    expect(sheet.getCell('I7').formula).toContain('ROUNDDOWN(');
+    expect(sheet.getCell('I7').result).toBe(38.75);
+    expect(sheet.getCell('J7').formula).toBe('IF(I7="","",RANK(I7,$I$7:$I$7,0))');
+    expect(sheet.getCell('J7').result).toBe(1);
+  }, 15000);
 });
