@@ -10,6 +10,7 @@ import {
   MAX_ONE_PAGE_STUDENTS,
   NAME_COL_MIN_MM,
   NAME_COL_MAX_MM,
+  HEADER_MONTH_FONT_PT,
   computeSubjectScoreEntryColWidths,
 } from '../SubjectScoreEntrySheet';
 import { usePrintLayoutStore } from '../../store/usePrintLayoutStore';
@@ -266,5 +267,32 @@ describe('SubjectScoreEntrySheet (one table for the whole school year)', () => {
     for (const span of nameSpans) {
       expect(span.style.whiteSpace).toBe('nowrap');
     }
+  });
+
+  it('uses larger readable fonts for names, row numbers, and vertical month headers while keeping 39 students on 1 page', () => {
+    const students39 = makeStudents(39);
+    const { container } = render(
+      <SubjectScoreEntrySheet
+        cls={TEST_CLASS}
+        students={students39}
+        profile={TEST_PROFILE}
+        signOptions={BASE_SIGN}
+      />
+    );
+
+    const pages = container.querySelectorAll<HTMLElement>('[data-print-page]');
+    expect(pages).toHaveLength(1);
+    expect(bodyRowsOf(container)).toHaveLength(39);
+
+    const table = container.querySelector<HTMLTableElement>('table.table-fixed')!;
+    const tableFontPt = parseFloat(table.style.fontSize);
+    expect(tableFontPt).toBeGreaterThanOrEqual(8.8);
+
+    const firstNameSpan = container.querySelector<HTMLElement>('table.table-fixed tbody tr td:nth-child(2) span')!;
+    expect(parseFloat(firstNameSpan.style.fontSize)).toBeGreaterThanOrEqual(8.8);
+
+    const rotatedHeaderDiv = container.querySelector<HTMLElement>('[data-month-header] > div > div')!;
+    expect(parseFloat(rotatedHeaderDiv.style.fontSize)).toBe(HEADER_MONTH_FONT_PT);
+    expect(HEADER_MONTH_FONT_PT).toBeGreaterThanOrEqual(9);
   });
 });
