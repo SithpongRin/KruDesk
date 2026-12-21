@@ -57,28 +57,43 @@ describe('DutyRosterView', () => {
     await waitFor(async () => expect((await db.classes.get(classId))?.dutyRoster).toEqual([]));
   });
 
-  it('hides a student already picked in another row, and frees them when that row changes', async () => {
-    render(<DutyRosterView profile={profile} />);
+  it('allows picking an already-picked student in another row, allows more rows than students, and keeps both after reload', async () => {
+    const view = render(<DutyRosterView profile={profile} />);
     const add = await screen.findByRole('button', { name: /បន្ថែមជួរ/ }, { timeout: 4000 });
     fireEvent.click(add);
     await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 1/ });
     await waitFor(async () => expect((await db.classes.get(classId))?.dutyRoster).toHaveLength(1));
     fireEvent.click(screen.getByRole('button', { name: /បន្ថែមជួរ/ }));
     await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ });
+    // Even with 2 students in the class, adding a 3rd row stays enabled
+    expect((screen.getByRole('button', { name: /បន្ថែមជួរ/ }) as HTMLButtonElement).disabled).toBe(false);
+
+    // Pick ពិសី តេពុង in row 1
     fireEvent.click(await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 1/ }));
     fireEvent.click(await screen.findByRole('option', { name: /ពិសី តេពុង/ }));
     await waitFor(async () => expect((await db.classes.get(classId))?.dutyRoster?.[0]?.studentId).toBeTruthy());
+    const pickedId = (await db.classes.get(classId))!.dutyRoster![0].studentId;
 
+    // Row 2 still lists both students and lets us pick ពិសី តេពុង again
     fireEvent.click(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ }));
-    let names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['ចន្ទ្រា ចាន់រី']);
-    fireEvent.keyDown(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ }), { key: 'Escape' });
+    const names = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(names).toEqual(['ពិសី តេពុង', 'ចន្ទ្រា ចាន់រី']);
+    fireEvent.click(screen.getByRole('option', { name: /ពិសី តេពុង/ }));
 
-    fireEvent.click(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 1/ }));
-    fireEvent.click(await screen.findByRole('option', { name: /ចន្ទ្រា ចាន់រី/ }));
-    fireEvent.click(screen.getByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ }));
-    names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['ពិសី តេពុង']);
+    await waitFor(async () => {
+      const cls = await db.classes.get(classId);
+      expect(cls?.dutyRoster?.map((e) => e.studentId)).toEqual([pickedId, pickedId]);
+    });
+
+    // Reload (unmount + remount) and verify both rows keep the same student
+    view.unmount();
+    render(<DutyRosterView profile={profile} />);
+    const row1 = await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 1/ });
+    const row2 = await screen.findByRole('combobox', { name: /ឈ្មោះសិស្សជួរទី 2/ });
+    await waitFor(() => {
+      expect(row1.textContent).toContain('ពិសី តេពុង');
+      expect(row2.textContent).toContain('ពិសី តេពុង');
+    });
   });
 
   it('Enter keeps a new line in the duties box and typed \\dotc / \\dotsq codes become bullets that carry on', async () => {

@@ -157,8 +157,6 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
     window.setTimeout(() => setCopiedSymbol((c) => (c === symbol ? null : c)), 1500);
   };
 
-  const pickedIds = new Set(draft.map((e) => e.studentId).filter((id): id is number => id !== null));
-
   const savedPlaceRow = useLiveQuery(() => db.settings.get('documentPlace'), []);
   const savedLunarRow = useLiveQuery(() => db.settings.get('documentLunarDate'), []);
 
@@ -259,7 +257,6 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
 
   const sectionClass =
     'rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-4 sm:p-5';
-  const canAdd = draft.length < activeStudents.length || draft.length === 0;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
@@ -378,7 +375,7 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                 {draft.map((entry, idx) => {
                   const st = entry.studentId !== null ? studentMap.get(entry.studentId) : undefined;
                   const options = activeStudents
-                    .filter((s) => s.id !== undefined && (s.id === entry.studentId || !pickedIds.has(s.id)))
+                    .filter((s) => s.id !== undefined)
                     .map((s) => ({ value: s.id as number, label: s.nameKm }));
                   return (
                     <div
@@ -507,7 +504,6 @@ export const DutyRosterView: React.FC<DutyRosterViewProps> = ({ profile }) => {
                 variant="secondary"
                 size="sm"
                 icon={<Plus size={14} />}
-                disabled={!canAdd}
                 onClick={() => commit(addDutyEntry(draft))}
               >
                 បន្ថែមជួរ

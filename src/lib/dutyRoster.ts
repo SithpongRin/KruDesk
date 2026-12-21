@@ -35,14 +35,8 @@ export function normalizeDutyRoster(
 ): DutyRosterEntry[] {
   if (!Array.isArray(raw)) return [];
   const valid = new Set(validStudentIds);
-  const seen = new Set<number>();
   return raw.map((e) => {
-    // A student can only be in one row: later repeats (old or synced data) become empty rows.
-    let studentId: number | null = null;
-    if (typeof e?.studentId === 'number' && valid.has(e.studentId) && !seen.has(e.studentId)) {
-      studentId = e.studentId;
-      seen.add(e.studentId);
-    }
+    const studentId = typeof e?.studentId === 'number' && valid.has(e.studentId) ? e.studentId : null;
     return {
       studentId,
       role: typeof e?.role === 'string' ? e.role : '',
@@ -63,13 +57,6 @@ export function updateDutyEntry(
   index: number,
   patch: Partial<DutyRosterEntry>
 ): DutyRosterEntry[] {
-  // Picking a student already in another row is refused (the picker hides them too).
-  if (
-    typeof patch.studentId === 'number' &&
-    entries.some((e, i) => i !== index && e.studentId === patch.studentId)
-  ) {
-    return entries.slice();
-  }
   return entries.map((e, i) => (i === index ? { ...e, ...patch } : e));
 }
 
