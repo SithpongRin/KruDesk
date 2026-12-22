@@ -11,19 +11,24 @@ interface AttendanceYearGraphProps {
   onOpenDay: (dateKey: string) => void;
 }
 
+/** Clear inner panel, shared with the "today" panel beside the graph */
+export const DASHBOARD_PANEL_CLASS =
+  'rounded-[20px] border border-black/[0.05] bg-black/[0.025] text-[#1d1d1f] dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-[#f5f5f7] [html[data-ui=glass]:not(.dark)_&]:border-white/70 [html[data-ui=glass]:not(.dark)_&]:bg-white/50';
+
 const WEEKDAY_SHORT = ['អា', 'ច', 'អ', 'ពុ', 'ព្រ', 'សុ', 'ស'];
 
 // Classes, not inline styles: ~230 squares render at once
 const LEVEL_CLASS: Record<PresenceLevel, string> = {
-  1: 'bg-[linear-gradient(160deg,#2b8a74,#1b6656)] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]',
-  2: 'bg-[linear-gradient(160deg,#2fb583,#1d8f63)] shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]',
-  3: 'bg-[linear-gradient(160deg,#4fe09c,#27b874)] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]',
-  4: 'bg-[linear-gradient(160deg,#b6ffd6,#56eda2)] shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_0_7px_rgba(110,255,180,0.5)]',
+  1: 'bg-[linear-gradient(160deg,#cdeedb,#b4e4c8)] shadow-[inset_0_0_0_1px_rgba(20,110,65,0.14)] dark:bg-[linear-gradient(160deg,#2b8a74,#1b6656)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]',
+  2: 'bg-[linear-gradient(160deg,#8fe0b0,#6fcf97)] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:bg-[linear-gradient(160deg,#2fb583,#1d8f63)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]',
+  3: 'bg-[linear-gradient(160deg,#45c883,#2bae6a)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:bg-[linear-gradient(160deg,#4fe09c,#27b874)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]',
+  4: 'bg-[linear-gradient(160deg,#1fa463,#0f8049)] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_1px_5px_rgba(15,128,73,0.4)] dark:bg-[linear-gradient(160deg,#b6ffd6,#56eda2)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_0_7px_rgba(110,255,180,0.5)]',
 };
-const UNTAKEN_CLASS = 'bg-white/[0.24]';
-const HOLIDAY_CLASS = 'border border-white/[0.28]';
-const FUTURE_CLASS = 'bg-white/[0.055]';
-const TODAY_CLASS = '!shadow-[0_0_0_2px_#ffffff,0_0_14px_3px_rgba(255,255,255,0.55)]';
+const UNTAKEN_CLASS = 'bg-[#465062]/[0.28] dark:bg-white/[0.24]';
+const HOLIDAY_CLASS = 'border border-[#465062]/[0.35] dark:border-white/[0.28]';
+const FUTURE_CLASS = 'bg-[#465062]/[0.08] dark:bg-white/[0.055]';
+const TODAY_CLASS =
+  '!shadow-[0_0_0_2px_#1f62ad,0_0_10px_2px_rgba(47,128,216,0.4)] dark:!shadow-[0_0_0_2px_#ffffff,0_0_14px_3px_rgba(255,255,255,0.55)]';
 
 function cellClass(cell: YearCell): string {
   const base =
@@ -102,24 +107,19 @@ export const AttendanceYearGraph = React.memo<AttendanceYearGraphProps>(function
   return (
     <div
       data-testid="attendance-year"
-      className="rounded-[20px] border border-white/[0.16] px-3.5 py-3 xl:px-4 xl:py-3.5 text-white"
-      style={{
-        backgroundColor: 'rgba(5,17,48,0.62)',
-        backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0) 40%)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 16px 30px -16px rgba(0,8,30,0.8)',
-      }}
+      className={clsx(DASHBOARD_PANEL_CLASS, 'px-3.5 py-3 xl:px-4 xl:py-3.5')}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-[15px] font-semibold">វត្តមានថ្នាក់ទី {className}</h2>
-        <div className="flex gap-4 text-[13px] text-[#b9cdf2] whitespace-nowrap">
+        <div className="flex gap-4 text-[13px] text-[#565c67] dark:text-[#b4b9c4] whitespace-nowrap">
           <span data-testid="attendance-year-average">
-            <b className="text-xl leading-tight font-bold text-white">
+            <b className="text-xl leading-tight font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
               {year.averagePct === null ? '—' : `${fmtNum(year.averagePct.toFixed(1))}%`}
             </b>{' '}
             មធ្យម
           </span>
           <span data-testid="attendance-year-days">
-            <b className="text-xl leading-tight font-bold text-white">{fmtNum(year.takenDays)}</b>{' '}
+            <b className="text-xl leading-tight font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">{fmtNum(year.takenDays)}</b>{' '}
             ថ្ងៃបានហៅ
           </span>
         </div>
@@ -127,7 +127,7 @@ export const AttendanceYearGraph = React.memo<AttendanceYearGraphProps>(function
 
       <div
         ref={gridRef}
-        className="mt-1 grid gap-[2px] xl:gap-[3px] text-xs text-[#b9cdf2]"
+        className="mt-1 grid gap-[2px] xl:gap-[3px] text-xs text-[#565c67] dark:text-[#b4b9c4]"
         style={{ gridTemplateColumns: `22px repeat(${year.weeks}, minmax(0, 13px))` }}
         onMouseLeave={() => setActiveKey(null)}
         onBlur={() => setActiveKey(null)}
@@ -137,7 +137,8 @@ export const AttendanceYearGraph = React.memo<AttendanceYearGraphProps>(function
             key={`${month}-${col}`}
             className={clsx(
               'w-0 whitespace-nowrap leading-relaxed',
-              todayCell && Number(todayCell.dateKey.slice(5, 7)) === month && 'font-semibold text-white'
+              todayCell && Number(todayCell.dateKey.slice(5, 7)) === month && 
+                'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
             )}
             style={{ gridColumn: col + 2, gridRow: 1 }}
           >
@@ -171,7 +172,7 @@ export const AttendanceYearGraph = React.memo<AttendanceYearGraphProps>(function
               onKeyDown={(e) => handleKeyDown(e, cell)}
               className={clsx(
                 cellClass(cell),
-                'transition-transform duration-150 hover:z-10 hover:scale-150 focus-visible:z-10 focus-visible:scale-150 hover:outline hover:outline-1 hover:outline-white focus-visible:!outline focus-visible:!outline-1 focus-visible:!outline-white motion-reduce:transition-none'
+                'transition-transform duration-150 hover:z-10 hover:scale-150 focus-visible:z-10 focus-visible:scale-150 hover:outline hover:outline-1 hover:outline-[#1f62ad] dark:hover:outline-white focus-visible:!outline focus-visible:!outline-1 focus-visible:!outline-[#1f62ad] dark:focus-visible:!outline-white motion-reduce:transition-none'
               )}
               style={cellPlace(cell)}
             />
@@ -201,7 +202,7 @@ export const AttendanceYearGraph = React.memo<AttendanceYearGraphProps>(function
               )}
               style={{
                 backgroundImage: 'linear-gradient(180deg, #ffffff, #eef4ff)',
-                boxShadow: '0 10px 26px -6px rgba(0,8,30,0.7), inset 0 1px 0 #ffffff',
+                boxShadow: '0 0 0 1px rgba(30,41,70,0.08), 0 10px 24px -8px rgba(20,40,90,0.45)',
               }}
             >
               <span
@@ -219,7 +220,7 @@ export const AttendanceYearGraph = React.memo<AttendanceYearGraphProps>(function
         )}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs text-[#b9cdf2]">
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs text-[#565c67] dark:text-[#b4b9c4]">
         <span className="flex items-center gap-1.5">
           <i className={clsx('h-[11px] w-[11px] rounded-[3px]', UNTAKEN_CLASS)} />
           មិនទាន់ហៅ
