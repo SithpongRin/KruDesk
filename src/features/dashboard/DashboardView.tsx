@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import clsx from 'clsx';
 import {
   AlertTriangle,
   CalendarCheck,
@@ -24,6 +25,7 @@ import {
 } from '../../lib/attendance';
 import {
   daysAgo,
+  getKhmerMonthName,
   formatDateTimeKm,
   formatKhmerMonthYear,
   parseYearMonth,
@@ -36,6 +38,23 @@ import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { EmptyState } from '../../components/common/EmptyState';
+import { AttendanceYearGraph } from './AttendanceYearGraph';
+import { buildAttendanceYear, getAcademicYearBounds } from './attendanceYear';
+
+const WEEKDAY_NAMES = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'];
+
+// Glossy buttons of the hero (inline so they win over the glass button rules)
+const GLOSS_BLUE: React.CSSProperties = {
+  backgroundImage: 'linear-gradient(180deg, #5aa8f7, #2873d0 55%, #1f62b8)',
+  boxShadow:
+    'inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(0,20,60,0.25), 0 10px 22px -8px rgba(20,80,180,0.75)',
+};
+const GLOSS_CLEAR: React.CSSProperties = {
+  backgroundColor: 'transparent',
+  backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.34), rgba(255,255,255,0.12))',
+  border: '1px solid rgba(255,255,255,0.5)',
+  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.6), 0 8px 18px -8px rgba(0,10,40,0.6)',
+};
 
 interface DashboardViewProps {
   profile: Profile;
@@ -134,6 +153,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
       .toArray();
   }, [currentClass?.id, selectedMonth]);
 
+  // Whole school year of the selected class (read-only) for the attendance graph
+  const academicYear = currentClass?.academicYear || profile.academicYear;
+  const yearRecords = useLiveQuery(async () => {
+    const classId = currentClass?.id;
+    if (!classId) return undefined;
+    const { from, to } = getAcademicYearBounds(academicYear);
+    const [sessions, attendance] = await Promise.all([
+      db.attendanceSessions
+        .where('[classId+date]')
+        .between([classId, from], [classId, to], true, true)
+        .toArray(),
+      db.attendance
+        .where('[classId+date]')
+        .between([classId, from], [classId, to], true, true)
+        .toArray(),
+    ]);
+    return { classId, sessions, attendance };
+  }, [currentClass?.id, academicYear]);
+
   // Aggregate student statistics across all classes & selected class
   const activeAllStudents = useMemo(
     () => (allStudents ?? []).filter((s) => s.status === 'active'),
@@ -154,6 +192,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
     () => getActiveStudentsOrdered(classStudents, selectedMonth),
     [classStudents, selectedMonth]
   );
+
+  const attendanceYear = useMemo(() => {
+    // While switching class the previous class's rows are still here for a moment: ignore them
+    const records = yearRecords?.classId === currentClass?.id ? yearRecords : undefined;
+    return buildAttendanceYear({
+      academicYear,
+      todayKey,
+      restWeekdays: attendanceConfig.restWeekdays,
+      holidays: holidayMap,
+      students: classStudents,
+      sessions: records?.sessions ?? [],
+      attendance: records?.attendance ?? [],
+    });
+  }, [
+    yearRecords,
+    currentClass?.id,
+    academicYear,
+    todayKey,
+    attendanceConfig.restWeekdays,
+    holidayMap,
+    classStudents,
+  ]);
 
   // Today's absences list for the selected class (only valid when today's session is taken)
   const todayAbsences = useMemo(() => {
@@ -242,33 +302,157 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
     }
   };
 
+  const hasClasses = Boolean(classes && classes.length > 0);
+  const showClassYear = new Set((classes ?? []).map((c) => c.academicYear)).size > 1;
+  const topMax = topAbsentees[0]?.summary.total ?? 1;
+  const [todayY, todayM, todayD] = todayKey.split('-').map(Number);
+  const todayWeekday = WEEKDAY_NAMES[new Date(todayY, todayM - 1, todayD).getDay()];
   const ministrySubtitle = formatMinistryDepartment(profile.province);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
-      {/* Header Welcome */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7] font-kantumruy tracking-wide">
-            សួស្ដី, {profile.teacherName}
-          </h1>
-          <p className="text-xs text-[#86868b] dark:text-[#98989d] mt-1">
+    <div className="p-4 sm:p-6 lg:p-8 !pb-20 max-w-7xl mx-auto space-y-5">
+      {/* Hero: greeting, the class's year of attendance, and today */}
+      <section
+        className={clsx(
+          'rounded-3xl border border-white/[0.35] bg-[#1753b0]/90 dark:bg-[#1d4ea0]/75 p-5 xl:px-6 text-white grid gap-5',
+          hasClasses && 'xl:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]'
+        )}
+        style={{
+          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0) 45%)',
+          boxShadow: '0 18px 40px -14px rgba(20,50,120,0.55)',
+        }}
+      >
+        <div className="min-w-0">
+          <div className="text-sm text-[#dbe8ff]">
+            ថ្ងៃ{todayWeekday} ទី{fmtNum(todayD)} ខែ{getKhmerMonthName(todayM)} {fmtNum(todayY)}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h1 className="text-2xl xl:text-3xl !leading-[1.45] font-bold font-kantumruy">
+              សួស្ដី, {profile.teacherName}
+            </h1>
+            <AppleButton
+              variant="primary"
+              icon={<CalendarCheck size={17} />}
+              onClick={() => setActiveView('attendance')}
+              style={GLOSS_CLEAR}
+              className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-white"
+            >
+              វត្តមានថ្ងៃនេះ
+            </AppleButton>
+          </div>
+          <p className="text-[13px] text-[#dbe8ff]">
             {profile.schoolName}
             {ministrySubtitle ? ` • ${ministrySubtitle}` : ''} • ឆ្នាំសិក្សា{' '}
             {fmtNum(profile.academicYear)}
           </p>
+
+          {currentClass && (
+            <div className="mt-3.5">
+              <AttendanceYearGraph
+                className={currentClass.name}
+                year={attendanceYear}
+                useKhmerNumerals={useKhmerNumerals}
+                onOpenDay={requestOpenRollCall}
+              />
+            </div>
+          )}
         </div>
 
-        <AppleButton
-          variant="primary"
-          size="sm"
-          icon={<CalendarCheck size={15} />}
-          onClick={() => setActiveView('attendance')}
-          className="self-start lg:self-auto"
-        >
-          វត្តមានថ្ងៃនេះ
-        </AppleButton>
-      </div>
+        {currentClass && (
+          <div
+            className="min-w-0 rounded-[20px] bg-white/[0.93] dark:bg-[#101626]/[0.72] px-5 py-4 flex flex-col justify-center text-[#1d1d1f] dark:text-[#f5f5f7]"
+            style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 16px 30px -16px rgba(0,8,30,0.6)' }}
+          >
+            <h2 className="text-sm text-[#6e6e73] dark:text-[#b4b9c4]">អវត្តមានថ្ងៃនេះ</h2>
+            {!todaySession ? (
+              <>
+                <div
+                  data-testid="today-absences-untaken"
+                  className="text-[28px] leading-normal font-bold"
+                >
+                  មិនទាន់ហៅឈ្មោះ
+                </div>
+                <AppleButton
+                  variant="primary"
+                  size="lg"
+                  icon={<CalendarCheck size={22} />}
+                  onClick={() => requestOpenRollCall(todayKey)}
+                  style={GLOSS_BLUE}
+                  className="mt-3 w-full min-h-[56px] !rounded-2xl !text-lg focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-[#2f80d8]"
+                >
+                  ហៅឈ្មោះថ្ងៃនេះ
+                </AppleButton>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div>
+                    <div
+                      data-testid="today-absences-count"
+                      className={`text-4xl !leading-[1.3] font-bold ${
+                        todayAbsences.length > 0 ? 'text-[#ff3b30]' : 'text-[#34c759]'
+                      }`}
+                    >
+                      {fmtNum(todayAbsences.length)} នាក់
+                    </div>
+                    <div className="text-xs text-[#6e6e73] dark:text-[#b4b9c4]">
+                      ក្នុងសិស្សសកម្ម {fmtNum(activeClassStudentsToday.length)} នាក់
+                    </div>
+                  </div>
+                  <AppleButton
+                    variant="primary"
+                    icon={<CalendarCheck size={17} />}
+                    onClick={() => requestOpenRollCall(todayKey)}
+                    style={GLOSS_BLUE}
+                    className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-[#2f80d8]"
+                  >
+                    កត់វត្តមាន
+                  </AppleButton>
+                </div>
+                {todayAbsences.length === 0 ? (
+                  <div className="mt-3 border-t border-black/[0.1] dark:border-white/[0.12] pt-3 text-sm text-[#248a3d] dark:text-[#34c759] font-medium">
+                    គ្មានសិស្សអវត្តមានទេ — មករៀនគ្រប់គ្នា!
+                  </div>
+                ) : (
+                  <div className="mt-2 max-h-[172px] overflow-y-auto border-t border-black/[0.1] dark:border-white/[0.12] divide-y divide-black/[0.1] dark:divide-white/[0.12]">
+                    {todayAbsences.map((item) => (
+                      <div
+                        key={item.student.id}
+                        className="min-h-[42px] py-1.5 pr-1 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 flex items-baseline gap-2.5">
+                          <span className="text-[15px] font-semibold truncate">
+                            {item.student.nameKm}
+                          </span>
+                          <span className="text-xs text-[#6e6e73] dark:text-[#b4b9c4] shrink-0">
+                            {fmtNum(item.student.studentId)}
+                          </span>
+                        </div>
+                        <AppleBadge
+                          variant={
+                            item.status === 'អច្ប'
+                              ? 'red'
+                              : item.status === 'ឈ'
+                                ? 'orange'
+                                : 'blue'
+                          }
+                          size="sm"
+                        >
+                          {item.status === 'ច្ប'
+                            ? 'មានច្បាប់ (ច្ប)'
+                            : item.status === 'អច្ប'
+                              ? 'អត់ច្បាប់ (អច្ប)'
+                              : 'ឈឺ (ឈ)'}
+                        </AppleBadge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Local backup reminder: only in offline-only mode (the Cloud sync banner was removed, #L39) */}
       {!syncEnabled && (
@@ -347,76 +531,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
         </div>
       )}
 
-      {/* Top KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <AppleCard className="p-5 min-h-[104px]">
-          <div className="text-xs text-[#86868b]">ថ្នាក់រៀនសរុប</div>
-          <div className="mt-2 flex flex-col gap-1">
-            <span className="text-2xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              {fmtNum(classes?.length ?? 0)} ថ្នាក់
-            </span>
-            {currentClass && (
-              <span className="text-xs text-[#6e6e73] dark:text-[#98989d]">
-                កំពុងជ្រើស ថ្នាក់ទី {currentClass.name}
-              </span>
-            )}
-          </div>
-        </AppleCard>
-
-        <AppleCard className="p-5 min-h-[104px]">
-          <div className="text-xs text-[#86868b]">សិស្សសកម្មទូទាំងគ្រប់ថ្នាក់</div>
-          <div className="mt-2 flex flex-col gap-1">
-            <span className="text-2xl font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              {fmtNum(activeAllStudents.length)} នាក់
-            </span>
-            <span className="text-xs text-[#6e6e73] dark:text-[#98989d]">
-              ប្រុស {fmtNum(totalMale)} • ស្រី {fmtNum(totalFemale)}
-            </span>
-          </div>
-        </AppleCard>
-
-        <AppleCard className="p-5 min-h-[104px]">
-          <div className="text-xs text-[#86868b]">
-            អវត្តមានថ្ងៃនេះ {currentClass ? `(ថ្នាក់ទី ${currentClass.name})` : ''}
-          </div>
-          {!currentClass || !todaySession ? (
-            <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
-              <span
-                data-testid="today-absences-untaken"
-                className="text-sm font-semibold text-[#86868b] dark:text-[#98989d]"
-              >
-                មិនទាន់ហៅឈ្មោះ
-              </span>
-              {currentClass && (
-                <AppleButton
-                  variant="primary"
-                  size="sm"
-                  onClick={() => requestOpenRollCall(todayKey)}
-                >
-                  ហៅឈ្មោះថ្ងៃនេះ
-                </AppleButton>
-              )}
-            </div>
-          ) : (
-            <div className="mt-2 flex flex-col gap-1">
-              <span
-                data-testid="today-absences-count"
-                className={`text-2xl font-bold ${
-                  todayAbsences.length > 0 ? 'text-[#ff3b30]' : 'text-[#34c759]'
-                }`}
-              >
-                {fmtNum(todayAbsences.length)} នាក់
-              </span>
-              <span className="text-xs text-[#6e6e73] dark:text-[#98989d]">
-                ក្នុងសិស្សសកម្ម {fmtNum(activeClassStudentsToday.length)} នាក់
-              </span>
-            </div>
-          )}
-        </AppleCard>
-      </div>
-
-      {/* Main Content */}
-      {!classes || classes.length === 0 ? (
+      {!hasClasses || !classes ? (
         <EmptyState
           icon={<GraduationCap size={28} />}
           title="មិនទាន់មានថ្នាក់រៀន"
@@ -425,18 +540,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
           onAction={requestOpenCreateClass}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Classes & Today's Absences */}
-          <div className="lg:col-span-7 space-y-8">
-            <AppleCard
-              title="ថ្នាក់រៀនរបស់អ្នក"
-              subtitle="ចុចលើថ្នាក់ដើម្បីមើលស្ថិតិវត្តមាន និងពិន្ទុ"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5 items-stretch">
+          <AppleCard noPadding>
+            <div className="px-5 py-4">
+              <h2 className="text-lg font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                ថ្នាក់រៀនរបស់អ្នក
+              </h2>
+              <p className="text-[13px] text-[#6e6e73] dark:text-[#b4b9c4]">
+                {fmtNum(classes.length)} ថ្នាក់ • សិស្សសកម្ម {fmtNum(activeAllStudents.length)} នាក់ •
+                ប្រុស {fmtNum(totalMale)} • ស្រី {fmtNum(totalFemale)}
+              </p>
+              <div className="mt-3 grid grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {classes.map((cls) => {
-                  const activeSt = (allStudents ?? []).filter(
-                    (s) => s.classId === cls.id && s.status === 'active'
-                  );
+                  const activeSt = activeAllStudents.filter((s) => s.classId === cls.id);
                   const boys = activeSt.filter((s) => s.gender === 'ប្រុស').length;
                   const girls = activeSt.filter((s) => s.gender === 'ស្រី').length;
                   const isSelected = cls.id === currentClass?.id;
@@ -445,166 +561,96 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
                     <button
                       key={cls.id}
                       type="button"
+                      aria-pressed={isSelected}
+                      aria-label={`ថ្នាក់ទី ${cls.name} សិស្ស ${fmtNum(activeSt.length)} នាក់`}
                       onClick={() => cls.id !== undefined && setSelectedClassId(cls.id)}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 ${
+                      className={`min-h-[64px] px-3 py-1.5 rounded-2xl border-2 text-left transition-colors flex items-center gap-2.5 ${
                         isSelected
-                          ? 'border-[#0071e3] bg-[#e8f2ff]/60 dark:bg-blue-500/15 ring-1 ring-[#0071e3]'
-                          : 'border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7]/60 dark:bg-white/[0.04] hover:bg-[#f5f5f7] dark:hover:bg-white/[0.08]'
+                          ? 'border-[#2f80d8] bg-[#e2f0ff]/90 dark:bg-[#2f80d8]/30'
+                          : 'border-transparent bg-black/[0.035] dark:bg-white/[0.07] hover:bg-black/[0.07] dark:hover:bg-white/[0.12] [html[data-ui=glass]:not(.dark)_&]:bg-white/50 [html[data-ui=glass]:not(.dark)_&]:hover:bg-white/80'
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className="w-3.5 h-8 rounded-full shrink-0"
-                          style={{ backgroundColor: cls.color }}
-                        />
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                            ថ្នាក់ទី {cls.name}
-                          </div>
-                          <div className="text-[11px] text-[#86868b] truncate">
-                            {fmtNum(cls.academicYear)} • ប {fmtNum(boys)} / ស {fmtNum(girls)}
-                          </div>
-                        </div>
-                      </div>
-                      <AppleBadge variant={isSelected ? 'blue' : 'gray'} size="sm">
-                        {fmtNum(activeSt.length)} នាក់
-                      </AppleBadge>
+                      <span
+                        className="w-2.5 h-[34px] rounded-full shrink-0"
+                        style={{ backgroundColor: cls.color }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[17px] leading-snug font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                          {cls.name}
+                        </span>
+                        <span className="block text-[13px] text-[#6e6e73] dark:text-[#b4b9c4] truncate">
+                          ប {fmtNum(boys)} / ស {fmtNum(girls)}
+                          {showClassYear ? ` • ${fmtNum(cls.academicYear)}` : ''}
+                        </span>
+                      </span>
+                      <span className="text-lg font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                        {fmtNum(activeSt.length)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            </AppleCard>
+            </div>
+          </AppleCard>
 
-            <AppleCard
-              title={`អវត្តមានថ្ងៃនេះ (${todayKey})`}
-              subtitle={
-                currentClass ? `ថ្នាក់ទី ${currentClass.name}` : undefined
-              }
-              headerAction={
-                <AppleButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => requestOpenRollCall(todayKey)}
-                >
-                  កត់វត្តមាន
-                </AppleButton>
-              }
-            >
-              {!todaySession ? (
-                <div className="py-6 flex flex-col items-center gap-2.5 text-center">
-                  <div className="text-xs text-[#86868b] dark:text-[#98989d]">
-                    មិនទាន់ហៅឈ្មោះសម្រាប់ថ្ងៃនេះទេ។
-                  </div>
-                  <AppleButton
-                    variant="primary"
-                    size="sm"
-                    onClick={() => requestOpenRollCall(todayKey)}
-                  >
-                    ហៅឈ្មោះថ្ងៃនេះ
-                  </AppleButton>
+          <AppleCard noPadding>
+            <div className="px-5 py-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    អវត្តមានច្រើនជាងគេប្រចាំខែ
+                  </h2>
+                  <p className="text-[13px] text-[#6e6e73] dark:text-[#b4b9c4]">
+                    {formatKhmerMonthYear(selectedMonth, useKhmerNumerals)}
+                    {currentClass ? ` • ថ្នាក់ទី ${currentClass.name}` : ''}
+                  </p>
                 </div>
-              ) : todayAbsences.length === 0 ? (
-                <div className="py-6 text-center text-xs text-[#34c759] font-medium">
-                  គ្មានសិស្សអវត្តមានទេ — មករៀនគ្រប់គ្នា!
-                </div>
-              ) : (
-                <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-                  {todayAbsences.map((item) => (
-                    <div
-                      key={item.student.id}
-                      className="py-2.5 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                          {item.student.nameKm}
-                        </div>
-                        <div className="text-[11px] text-[#86868b] font-mono">
-                          {fmtNum(item.student.studentId)}
-                        </div>
-                      </div>
-                      <AppleBadge
-                        variant={
-                          item.status === 'អច្ប'
-                            ? 'red'
-                            : item.status === 'ឈ'
-                              ? 'orange'
-                              : 'blue'
-                        }
-                        size="sm"
-                      >
-                        {item.status === 'ច្ប'
-                          ? 'មានច្បាប់ (ច្ប)'
-                          : item.status === 'អច្ប'
-                            ? 'អត់ច្បាប់ (អច្ប)'
-                            : 'ឈឺ (ឈ)'}
-                      </AppleBadge>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </AppleCard>
-          </div>
-
-          {/* Right Column: Top 3 Absentees This Month */}
-          <div className="lg:col-span-5">
-            <AppleCard
-              title="អវត្តមានច្រើនជាងគេប្រចាំខែ (Top 3)"
-              subtitle={`${formatKhmerMonthYear(selectedMonth, useKhmerNumerals)}${
-                currentClass ? ` • ថ្នាក់ទី ${currentClass.name}` : ''
-              }`}
-              headerAction={
                 <AppleButton
                   variant="ghost"
                   size="sm"
                   onClick={() => setActiveView('attendance')}
+                  className="!text-[#1f62ad] dark:!text-[#8cc0f7]"
                 >
                   មើលទាំងអស់
                 </AppleButton>
-              }
-            >
+              </div>
               {topAbsentees.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#86868b] dark:text-[#98989d]">
+                <div className="py-8 text-center text-sm text-[#6e6e73] dark:text-[#b4b9c4]">
                   មិនទាន់មានកំណត់ត្រាអវត្តមានក្នុងខែនេះទេ។
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {topAbsentees.map((entry, idx) => (
-                    <div
-                      key={entry.student.id}
-                      className="p-3 rounded-2xl bg-[#f5f5f7]/80 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.08] flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
-                            idx === 0
-                              ? 'bg-[#ff3b30] text-white'
-                              : idx === 1
-                                ? 'bg-[#ff9500] text-white'
-                                : 'bg-[#0071e3]/15 text-[#0071e3]'
-                          }`}
-                        >
-                          {fmtNum(idx + 1)}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                            {entry.student.nameKm}
-                          </div>
-                          <div className="text-[11px] text-[#86868b] mt-0.5">
-                            ច្ប {fmtNum(entry.summary.excused)} • អច្ប{' '}
-                            {fmtNum(entry.summary.unexcused)}
-                          </div>
+                <div className="mt-2">
+                  {topAbsentees.map(({ student, summary }) => (
+                    <div key={student.id} className="min-h-[48px] flex items-center gap-4">
+                      <span className="w-8 shrink-0 text-center text-[28px] leading-none font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                        {fmtNum(summary.total)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-sm font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                            {student.nameKm}
+                          </span>
+                          <span className="shrink-0 text-[13px] text-[#6e6e73] dark:text-[#b4b9c4]">
+                            ច្ប {fmtNum(summary.excused)} • អច្ប {fmtNum(summary.unexcused)}
+                          </span>
+                        </div>
+                        <div className="mt-1 h-2 rounded-full overflow-hidden flex bg-black/[0.1] dark:bg-white/[0.14]">
+                          <span
+                            className="bg-[#ff4f45]"
+                            style={{ width: `${(summary.unexcused / topMax) * 100}%` }}
+                          />
+                          <span
+                            className="bg-[#4a9cf8]"
+                            style={{ width: `${(summary.excused / topMax) * 100}%` }}
+                          />
                         </div>
                       </div>
-
-                      <AppleBadge variant="red" size="sm">
-                        សរុប {fmtNum(entry.summary.total)}
-                      </AppleBadge>
                     </div>
                   ))}
                 </div>
               )}
-            </AppleCard>
-          </div>
+            </div>
+          </AppleCard>
         </div>
       )}
     </div>

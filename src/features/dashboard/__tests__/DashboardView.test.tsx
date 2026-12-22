@@ -100,7 +100,7 @@ describe('DashboardView stats & backup reminder', () => {
       expect(card.textContent).toContain('ម៉ោង ');
       expect(screen.getAllByText('កែវ ម៉ាលី').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByTestId('today-absences-count').className).toContain('text-[#ff3b30]');
-    });
+    }, { timeout: 5000 });
   });
 
   it('shows មិនទាន់ហៅឈ្មោះ when today has no session, green 0 when taken with 0 absences, and storage persistence helper', async () => {
@@ -171,5 +171,51 @@ describe('DashboardView stats & backup reminder', () => {
     expect(document.body.textContent).not.toContain('ទិន្នន័យត្រូវបានរក្សាទុកលើ Cloud ដោយស្វ័យប្រវត្តិ');
     expect(document.body.textContent).not.toContain('ទាញយក .json បន្ថែម');
     expect(screen.queryByTestId('storage-persist-warning')).toBeNull();
+  });
+
+  it('shows the school-year graph and opens the roll call of the clicked day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 9) });
+    try {
+      const classId = await db.classes.add({
+        name: '៨A',
+        gradeLevel: 8,
+        academicYear: '2026-2027',
+        color: '#0071e3',
+        subjects: [],
+        createdAt: 1,
+      });
+      await db.attendanceSessions.put({ classId, date: '2026-12-21', savedAt: 1 });
+      await db.holidays.put({ date: '2026-11-09', label: 'បុណ្យឯករាជ្យ' });
+      useAppStore.setState({
+        selectedClassId: classId,
+        selectedMonth: '2026-12',
+        useKhmerNumerals: false,
+        pendingRollCallDate: null,
+        activeView: 'dashboard',
+      });
+
+      const { container } = render(<DashboardView profile={TEST_PROFILE} />);
+      const cell = (key: string) => container.querySelector<HTMLElement>(`[data-date="${key}"]`);
+
+      await waitFor(() => {
+        expect(cell('2026-12-21')?.dataset.state).toBe('taken');
+        expect(cell('2026-11-09')?.dataset.state).toBe('holiday');
+      }, { timeout: 5000 });
+      // A class without students has no average (never NaN)
+      expect(screen.getByTestId('attendance-year-average').textContent).toContain('—');
+      expect(screen.getByTestId('attendance-year-days').textContent).toContain('1');
+      expect(screen.getByTestId('attendance-year-tip').textContent).toContain('ថ្ងៃនេះ 22 ធ្នូ');
+
+      // Holidays and future days cannot be opened
+      fireEvent.click(cell('2026-11-09')!);
+      fireEvent.click(cell('2026-12-23')!);
+      expect(useAppStore.getState().pendingRollCallDate).toBeNull();
+
+      fireEvent.click(cell('2026-12-18')!);
+      expect(useAppStore.getState().pendingRollCallDate).toBe('2026-12-18');
+      expect(useAppStore.getState().activeView).toBe('attendance');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
