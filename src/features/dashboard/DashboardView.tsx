@@ -38,24 +38,17 @@ import { AppleCard } from '../../components/common/AppleCard';
 import { AppleButton } from '../../components/common/AppleButton';
 import { AppleBadge } from '../../components/common/AppleBadge';
 import { EmptyState } from '../../components/common/EmptyState';
-import { AttendanceYearGraph } from './AttendanceYearGraph';
+import { AttendanceYearGraph, DASHBOARD_PANEL_CLASS } from './AttendanceYearGraph';
 import { buildAttendanceYear, getAcademicYearBounds } from './attendanceYear';
 
 const WEEKDAY_NAMES = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'];
 
-// Glossy buttons of the hero (inline so they win over the glass button rules)
+// Glossy main button (inline so it wins over the glass button rules)
 const GLOSS_BLUE: React.CSSProperties = {
   backgroundImage: 'linear-gradient(180deg, #5aa8f7, #2873d0 55%, #1f62b8)',
   boxShadow:
     'inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(0,20,60,0.25), 0 10px 22px -8px rgba(20,80,180,0.75)',
 };
-const GLOSS_CLEAR: React.CSSProperties = {
-  backgroundColor: 'transparent',
-  backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.34), rgba(255,255,255,0.12))',
-  border: '1px solid rgba(255,255,255,0.5)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.6), 0 8px 18px -8px rgba(0,10,40,0.6)',
-};
-
 interface DashboardViewProps {
   profile: Profile;
 }
@@ -314,16 +307,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
       {/* Hero: greeting, the class's year of attendance, and today */}
       <section
         className={clsx(
-          'rounded-3xl border border-white/[0.35] bg-[#1753b0]/90 dark:bg-[#1d4ea0]/75 p-5 xl:px-6 text-white grid gap-5',
+          'ui-card rounded-3xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)] dark:border-white/[0.08] dark:bg-[#1c1c1e] p-5 xl:px-6 text-[#1d1d1f] dark:text-[#f5f5f7] grid gap-5',
           hasClasses && 'xl:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]'
         )}
-        style={{
-          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0) 45%)',
-          boxShadow: '0 18px 40px -14px rgba(20,50,120,0.55)',
-        }}
       >
         <div className="min-w-0">
-          <div className="text-sm text-[#dbe8ff]">
+          <div className="text-sm text-[#565c67] dark:text-[#b4b9c4]">
             ថ្ងៃ{todayWeekday} ទី{fmtNum(todayD)} ខែ{getKhmerMonthName(todayM)} {fmtNum(todayY)}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -331,16 +320,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
               សួស្ដី, {profile.teacherName}
             </h1>
             <AppleButton
-              variant="primary"
+              variant="secondary"
               icon={<CalendarCheck size={17} />}
               onClick={() => setActiveView('attendance')}
-              style={GLOSS_CLEAR}
-              className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-white"
+              className="!text-[#1f62ad] dark:!text-[#8cc0f7] [html[data-ui=glass]:not(.dark)_&]:!bg-white/70"
             >
               វត្តមានថ្ងៃនេះ
             </AppleButton>
           </div>
-          <p className="text-[13px] text-[#dbe8ff]">
+          <p className="text-[13px] text-[#565c67] dark:text-[#b4b9c4]">
             {profile.schoolName}
             {ministrySubtitle ? ` • ${ministrySubtitle}` : ''} • ឆ្នាំសិក្សា{' '}
             {fmtNum(profile.academicYear)}
@@ -360,8 +348,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile }) => {
 
         {currentClass && (
           <div
-            className="min-w-0 rounded-[20px] bg-white/[0.93] dark:bg-[#101626]/[0.72] px-5 py-4 flex flex-col justify-center text-[#1d1d1f] dark:text-[#f5f5f7]"
-            style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 16px 30px -16px rgba(0,8,30,0.6)' }}
+            className={clsx(DASHBOARD_PANEL_CLASS, 'min-w-0 px-5 py-4 flex flex-col justify-center')}
           >
             <h2 className="text-sm text-[#6e6e73] dark:text-[#b4b9c4]">អវត្តមានថ្ងៃនេះ</h2>
             {!todaySession ? (
